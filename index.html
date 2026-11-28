@@ -395,6 +395,14 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .dops .row .t1,.dops .row .t2{white-space:normal}.dops .card.flat>.row.nd{border-top:1px solid var(--line)}.dops .row{gap:6px}.dops .row>button.grow{gap:10px !important}.dops .row.sd{background:linear-gradient(var(--line),var(--line)) no-repeat 54px 0/calc(100% - 54px) 1px}
 .dleg{display:flex;gap:16px;font-size:13px;color:var(--muted);margin:-6px 4px 10px}.dleg span{display:inline-flex;align-items:center;gap:6px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.bpoche{padding:8px;gap:2px}.bpoche.p-none{--pb:var(--card);--pi:var(--muted)}
+.bp-head{display:flex;align-items:center;gap:10px;padding:4px 6px 8px}.bp-head .grow{min-width:0;display:flex;flex-direction:column}.bp-head .t1{font-size:17px;font-weight:700;color:var(--pi)}.bp-head .t2{font-size:13px;color:var(--pi)}
+.bp-tot{display:flex;flex-direction:column;align-items:flex-end;flex:none;text-align:right}.bp-tot span{font-size:12px;color:var(--pi)}.bp-tot b{font-family:var(--display);font-size:20px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}.bp-tot b.neg{color:var(--neg)}
+.bkids{background:var(--aov2);border-radius:16px;padding:0 12px}.bprow-w+.bprow-w{border-top:1px solid color-mix(in srgb,var(--pi) 15%,transparent)}
+.bprow{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;color:var(--ink);font:inherit;text-align:left;padding:11px 0;min-height:56px;cursor:pointer}.bprow .grow{min-width:0;display:flex;flex-direction:column;gap:5px}
+.bp-h{display:flex;align-items:flex-start;gap:8px}.bp-n{flex:1;min-width:0;font-size:15.5px;font-weight:700;line-height:1.25}.bp-r{flex:none;display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
+.bp-r .amt{font-size:16px}.bp-r .amt.neg{color:var(--neg)}.bp-r .amt.mut{color:var(--muted)}.bp-r small{font-size:11.5px;color:var(--muted)}.bp-s{font-size:13px;color:var(--muted);line-height:1.35}
+.bp-due{margin:-6px 0 10px 48px;border:0;background:none;color:var(--pi);font:inherit;font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;padding:4px 0;min-height:32px}
 .accp .row .t1{white-space:normal}.accp .sec-h .muted{font-size:13px}
 .aok{display:flex;align-items:center;gap:10px;padding:14px 16px;color:var(--muted);font-size:15px}.aok svg{color:var(--pos);flex:none}
 .amore{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:42px;font-size:15px}
@@ -1398,7 +1406,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 84;
+const APP_VERSION = 85;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1431,7 +1439,8 @@ const NEWS = {
   81: ["Page d'un compte sur une seule page : en-tête à sa couleur, puis ce qui reste à valider, ce qui est prévu jusqu'à la fin de la période et les opérations validées.", "La loupe en haut ouvre toutes les opérations (recherche, filtres, sélection). Le + du bas saisit sur le compte ouvert."],
   82: ["Échéancier plus clair : ce qu'il reste chaque mois après les échéances, la liste rangée par jour du mois, et le débit des cartes, le 50/50 et le prêt avec leur date et leur montant."],
   83: ["Analyses en questions : combien tu as mis de côté, où part ton argent, ce qui change, les mois à venir.", "Nouveau : « Ranger maintenant » pour donner une catégorie aux dépenses qui n'en ont pas, en un geste."],
-  84: ["Accueil plus lisible : la date une seule fois par jour, les noms en entier, une légende ◷ prévue · ○ à valider.", "Les budgets qui n'ont pas encore commencé montrent leur montant."]
+  84: ["Accueil plus lisible : la date une seule fois par jour, les noms en entier, une légende ◷ prévue · ○ à valider.", "Les budgets qui n'ont pas encore commencé montrent leur montant."],
+  85: ["Budgets : une poche à la couleur de chaque compte, avec ce qu'il reste en haut.", "Le montant habituel d'un budget s'affiche quand celui du mois est ajusté.", "Réorganiser, supprimer et les budgets masqués sont dans « ··· »."]
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","set","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -5080,29 +5089,73 @@ function Budgets() {
       ${due && html`<button class="benv-due" aria-label=${"Ajouter une date à " + b.name} onClick=${() => SHEET.open({type: "due", line: e.main[0].l.id})}><${Ic} n="cal" s=${14} />Ajouter une date</button>`}
     </div>`;
   };
+  /* v85 (maquette C) : une poche par compte, à sa couleur ; une ligne par budget : ce qui reste, la barre, le montant habituel s'il diffère de celui du mois */
+  const nm = addDays(eom(m), 1), mL = MOIS[Number(m.slice(5)) - 1];
+  const regAt = (lines, k) => r2(lines.filter(l => !l.income && isMonthly(l) && l.start <= k && (!l.end || l.end >= k)).reduce((s2, l) => s2 + baseAmt({...l, ov: {}}, k), 0));
+  const mvTxt = v => v > .004 ? " · dont " + fmt0(v) + " reçus" : v < -.004 ? " · " + fmt0(-v) + " versés" : "";
+  const brow = b => {
+    const lines = linesOf(b.id), e = envAt(lines, d), first = e.l || lines[0], open = () => NAV.push({v: "budget", id: b.id});
+    const par = e.main.length > 1 && e.main.every(x => cat(x.l.cat)?.parent && cat(x.l.cat).parent === cat(e.main[0].l.cat).parent) ? cat(e.main[0].l.cat).parent : null;
+    const mon = e.main.length > 0 && !e.income && e.main.every(x => isMonthly(x.l)), multi = !e.income && e.main.length > 1 && (new Set(e.main.map(x => x.pe)).size > 1 || e.main.some(x => x.l.first));
+    const soon = !e.main.length && lines.filter(l => l.start > d).map(l => l.start).sort()[0];
+    const spentT = (e.spent > .004 ? fmt0(e.spent) + " dépensés" : "rien de dépensé") + (e.plan > .004 ? " et " + fmt0(e.plan) + " à venir" : "");
+    let right = "", lab = "", sub = "", bar = false, neg = false, mut = false;
+    if (e.income) { right = fmt0(e.act); lab = "reçus"; sub = e.rest > 0 ? "encore " + fmt0(e.rest) + " attendus" : "objectif atteint"; }
+    else if (!e.main.length) { const r = soon ? regAt(lines, soon) : 0; right = r > .004 ? fmt0(r) : "—"; lab = r > .004 ? "par mois" : ""; mut = r <= .004;
+      sub = !lines.length ? "aucune catégorie pour l'instant" : soon ? "dès le " + dayShort(soon) + (soon.slice(0, 4) !== t.slice(0, 4) ? " " + soon.slice(0, 4) : "") : "rien en cours à cette date"; }
+    else if (mon && e.bud < .005 && e.act < .005) { const r = regAt(lines, nm); right = r > .004 ? fmt0(r) : "—"; lab = r > .004 ? "par mois" : ""; mut = r <= .004; sub = (r > .004 ? "dès le " + dayShort(nm) + " · " : "") + "rien en " + mL; }
+    else if (multi) { const nx = e.main.filter(x => x.l.first).map(x => ({x, d: dueDay(x.l, x.pe)})).filter(o => o.d >= t).sort((p, q) => p.d.localeCompare(q.d))[0];
+      right = fmt0(Math.abs(e.rest)); neg = e.rest < 0; lab = neg ? "dépassé" : ""; sub = (nx ? "prochaine : " + capF(lineName(nx.x.l)) + ", le " + dayShort(nx.d) + " · " : "") + e.main.length + " enveloppes"; }
+    else { const x0 = e.main[0], du = e.main.length === 1 && x0.l.first ? dueDay(x0.l, x0.pe) : null;
+      right = fmt0(Math.abs(e.rest)); neg = e.rest < 0; lab = neg ? "dépassé" : du ? "" : "il reste"; bar = true;
+      if (du) sub = "le " + dayShort(du) + " · " + spentT + mvTxt(envMoved(e));
+      else if (mon) { const r = regAt(lines, nm); sub = spentT + " sur " + fmt0(e.bud) + " en " + mL + mvTxt(envMoved(e)) + (r > .004 && Math.abs(r - e.bud) > .5 ? " · " + fmt0(r) + " par mois" : ""); }
+      else sub = spentT + " sur " + fmt0(e.bud) + " jusqu'au " + dayShort(e.pe) + mvTxt(envMoved(e)); }
+    const due = !e.income && e.main.length === 1 && yearlyUndated(e.main[0].l);
+    return html`<div class="bprow-w"><button class="bprow" onClick=${open}>${par ? html`<${CatGlyph} id=${par} box=${36} s=${17} />` : lineGlyph(first, null, 36, 17)}
+      <span class="grow"><span class="bp-h"><span class="bp-n">${b.name}${b.hidden ? html`<span class="tag">masqué</span>` : ""}</span><span class="bp-r"><b class=${"amt" + (neg ? " neg" : mut ? " mut" : "")}>${right}</b>${lab && html`<small>${lab}</small>`}</span></span>
+        ${bar && html`<${BudBar} col=${catColor(first?.cat)} tr="color-mix(in srgb, var(--pi) 14%, transparent)" pct=${e.bud > 0 ? e.spent / e.bud : e.spent > 0 ? 1 : 0} ppct=${e.bud > 0 ? e.plan / e.bud : 0} over=${e.act > e.bud + .004} h=${6} />`}
+        <span class="bp-s">${sub}</span></span></button>
+      ${due && html`<button class="bp-due" aria-label=${"Ajouter une date à " + b.name} onClick=${() => SHEET.open({type: "due", line: e.main[0].l.id})}><${Ic} n="cal" s=${14} />Ajouter une date</button>`}</div>`;
+  };
+  const accOf = b => (b.accounts || []).filter(id => A().acc[id]).sort((x, y) => order.indexOf(x) - order.indexOf(y))[0] || null;
+  const groups = []; for (const b of list) { const k = accOf(b); let g = groups.find(x => x.k === k); if (!g) groups.push(g = {k, list: []}); g.list.push(b); }
+  /* En tête de poche : ce qui reste ce mois-ci ; sinon ce qui commence le mois prochain ; sinon ce qui reste dans les enveloppes */
+  const ghead = g => { let hb2 = 0, ha2 = 0, hs2 = 0, hp2 = 0, yr = 0, ny = 0, allY = true; const vis = g.list.filter(b => !b.hidden);
+    for (const b of vis) { const ls = linesOf(b.id);
+      for (const l of ls) { if (l.income || !isMonthly(l)) continue; const x = lineAt(l, d); if (x) { hb2 += x.bud; ha2 += x.act; hs2 += x.spent; hp2 += x.plan; } }
+      const e = envAt(ls, d); if (!e.income && e.main.length && !e.main.every(x => isMonthly(x.l))) { yr += e.rest; ny++; if (!e.main.every(x => x.l.dur?.u === "y" || (x.l.dur?.u === "m" && Number(x.l.dur?.n) === 12))) allY = false; } }
+    if (hb2 > .004) { const r = r2(hb2 - ha2); return [m === curM ? (r >= 0 ? "Il reste ce mois-ci" : "Dépassé ce mois-ci") : m < curM ? (r >= 0 ? "Il t'est resté en " + mName : "Dépassé en " + mName) : "À dépenser en " + mName, fmt0(Math.abs(r)), fmt0(hs2) + " dépensés" + (hp2 > .004 ? " et " + fmt0(hp2) + " à venir" : "") + " sur " + fmt0(hb2), r < 0]; }
+    const up = r2(vis.reduce((s2, b) => s2 + regAt(linesOf(b.id), nm), 0));
+    if (up > .004 && !ny) return ["Dès le " + dayShort(nm), fmt0(up), "par mois, rien en " + mL, false];
+    if (ny) return [yr >= 0 ? "Il reste" : "Dépassé", fmt0(Math.abs(r2(yr))), ny + (ny > 1 ? " enveloppes" : " enveloppe") + (allY ? " de l'année" : " en cours"), yr < 0];
+    return ["", "", "", false]; };
+  const poche = g => { const a = g.k && A().acc[g.k], [lb, v, sb, ng] = ghead(g);
+    return html`<section class=${"bpoche apoche p-" + (a ? accFam(a) : "none")} aria-label=${a ? a.name : "Sur tous les comptes"}>
+      <div class="bp-head"><span class="aic">${a ? (a.type === "carte" ? html`<${Ic} n="card" s=${18} />` : html`<${IcSvg} k=${accGlyph(a)} s=${18} />`) : ALL_IC}</span>
+        <span class="grow"><span class="t1">${a ? a.name : "Sur tous les comptes"}</span>${sb && html`<span class="t2">${sb}</span>`}</span>
+        ${v && html`<span class="bp-tot"><span>${lb}</span><b class=${ng ? "neg" : ""}>${v}</b></span>`}</div>
+      <div class="bkids">${g.list.map(brow)}</div></section>`; };
+  const hasHidden = budgets(true).filter(mine).some(b => b.hidden);
+  const menu = [...(list.length > 1 ? [["swap", "Réorganiser", "L'ordre des budgets dans chaque compte", () => { setOrd(true); appTop(); }]] : []),
+    ...(list.length ? [["trash", "Supprimer des budgets", "Choisir les budgets à supprimer", () => setDel(true)]] : []),
+    ...(hasHidden ? [["layers", showHidden ? "Cacher les budgets masqués" : "Afficher les budgets masqués", "Ceux que tu as masqués dans leurs réglages", () => setSH(!showHidden)]] : [])];
   return html`
-    <${Top} title="Budgets" sub=${sub} right=${ord ? html`<button class="ibtn" aria-label="Terminer la réorganisation" onClick=${() => setOrd(false)}><${Ic} n="check" /></button>` : list.length > 0 && html`<button class=${"ibtn" + (del ? " on" : "")} aria-label=${del ? "Terminer" : "Supprimer des budgets"} onClick=${() => setDel(!del)}>${del ? html`<${Ic} n="check" />` : html`<${Ic} n="trash" />`}</button>`} />
+    <${Top} title="Budgets" sub=${sub} right=${ord ? html`<button class="ibtn" aria-label="Terminer la réorganisation" onClick=${() => setOrd(false)}><${Ic} n="check" /></button>` : del ? html`<button class="ibtn on" aria-label="Terminer" onClick=${() => setDel(false)}><${Ic} n="check" /></button>` : (list.length > 0 || hasHidden) && html`<button class="ibtn" aria-label="Plus d'actions" onClick=${() => SHEET.open({type: "menu", title: "Budgets", items: menu})}><${Ic} n="more" /></button>`} />
     <main class="scr wide">
-      <div style="display:flex;align-items:center;gap:10px"><span style="flex:1;min-width:0;display:flex"><${AccPill} cur=${sel} onPick=${setSel} allLbl="Tous les comptes" keep=${keep} /></span>
+      <div style="display:flex;align-items:center;gap:10px"><span style="flex:1;min-width:0;display:flex"><${AccPill} cur=${sel} onPick=${setSel} allLbl="Tous les comptes" keep=${keep} tint /></span>
         <label class="chip" style="position:relative;display:inline-flex;align-items:center;gap:4px;text-transform:capitalize;font-weight:600;flex:none">${mName}<span style="display:inline-flex;transform:rotate(-90deg)"><${Ic} n="back" s=${14} /></span>
         <input type="month" value=${m} onInput=${e => e.target.value && setM(e.target.value)} aria-label="Choisir le mois" style="position:absolute;inset:0;opacity:0;min-height:0;width:100%" /></label></div>
-      ${hb > 0 && !del && !ord && html`<section class="bhero" aria-label=${hLbl}>
-        <span class="lbl">${hLbl}</span>
-        <span class="big">${fmt0(Math.abs(hr))}</span>
-        <span class="bhbar" aria-hidden="true"><i style=${`width:${Math.min(100, hb > 0 ? ha / hb * 100 : 0)}%`}></i></span>
-        <span class="hint">${fmt0(hs)} dépensés${hp > .004 ? " et " + fmt0(hp) + " à venir" : ""} sur ${fmt0(hb)} prévus${dl > 0 && hr > 0 ? ", environ " + fmt0(hr / dl) + " par jour" : ""}</span>
-      </section>`}
       ${m !== curM && html`<button class="link" style="align-self:center" onClick=${() => setM(curM)}>Revenir à ce mois-ci</button>`}
       ${!del && !ord && html`<${RestBanners} only=${mine} />`}
       ${!del && !ord && bdgGroups().filter(g => g.list.some(mine)).map(g => html`<button class="row prow p-peach" onClick=${() => SHEET.open({type: "regroup", gkey: g.key})}><${Ic} n="layers" /><span class="grow"><div class="t1" style="white-space:normal">${g.list.length} budgets suivent la catégorie ${catName(g.cat)}</div><div class="t2" style="white-space:normal">Une dépense est déduite de chacun. Regroupe-les en un seul budget.</div></span><span style="color:var(--pi)">›</span></button>`)}
       ${ord && html`<div class="help">Monte ou descends les budgets : les vignettes suivent cet ordre.${new Set(list.map(pos)).size > 1 ? " Chaque budget se range parmi ceux de son compte." : ""}</div><div class="card">${list.map(ordRow)}</div>`}
-      ${list.length > 0 && !ord && html`<div class="bgrid">${list.map(card)}</div>`}
+      ${list.length > 0 && !ord && (del ? html`<div class="bgrid">${list.map(card)}</div>` : groups.map(poche))}
       ${!list.length && sel && budgets(true).length > 0 && html`<div class="card"><div class="empty"><b>Aucun budget sur ${accName(sel)}</b>Les budgets suivent les comptes choisis dans leurs réglages.<div class="btns" style="margin-top:14px;justify-content:center"><button class="btn" onClick=${() => setSel(null)}>Tous les comptes</button><button class="btn pri" onClick=${() => SHEET.open({type: "bdg"})}>Créer un budget</button></div></div></div>`}
       ${!list.length && !(sel && budgets(true).length > 0) && html`<div class="card"><div class="empty"><b>Pas encore de budget</b>Un budget est une enveloppe : un montant par mois (ou par an) pour une ou plusieurs catégories, sur les comptes que tu choisis. Ce qui reste à dépenser alimente ton Cash.<div style="margin-top:14px"><button class="btn pri" onClick=${() => SHEET.open({type: "bdg"})}>Créer un budget</button></div></div></div>`}
-      ${list.length > 1 && !del && html`<button class="link" style="align-self:center" onClick=${() => { setOrd(!ord); appTop(); }}>${ord ? "Terminer" : "Réorganiser"}</button>`}
-      ${list.length > 0 && !del && !ord && html`<p class="help" style="text-align:center">Touche un budget pour voir ses dépenses. Touche le montant ✎ pour le changer.</p>`}
+      ${ord && html`<button class="link" style="align-self:center" onClick=${() => setOrd(false)}>Terminer</button>`}
+      ${list.length > 0 && !del && !ord && html`<p class="help" style="text-align:center">Touche un budget pour ses dépenses et son montant ; une enveloppe de l'année pour le détail de ses dates.</p>`}
       <${QuickEntry} kind="bdg" acc=${mainAcc()} />
-      ${budgets(true).filter(mine).some(b => b.hidden) && html`<button class="link" onClick=${() => setSH(!showHidden)}>${showHidden ? "Cacher les budgets masqués" : "Afficher les budgets masqués"}</button>`}
     </main>`;
 }
 function BudgetView({id}) {
@@ -5803,7 +5856,7 @@ function Settings() {
 function MenuSheet({title, items, close}) {
   const go = f => { close(); setTimeout(f, 30); };
   const pct = prOn() ? Math.round(prRatio(ym(today())) * 100) : null, who = (PR()?.name || "").trim() || "l'autre";
-  const L = items === "joint" ? [
+  const L = Array.isArray(items) ? items : items === "joint" ? [
     ["users", "Remboursement 50/50", halfJoint() ? "Avec " + halfName() + (halfFrom() ? " · depuis le " + accName(halfFrom()) : "") : "Aucun compte joint", () => SHEET.open({type: "half"})],
     ["heart", "Au prorata des salaires", !halfJoint() ? "Aucun compte joint" : pct != null ? `Toi ${pct} % · ${who} ${100 - pct} % · le ${(Number(PR()?.day) || 1) === 1 ? "1er" : Number(PR()?.day)} du mois` : "Pas activé", () => NAV.push({v: "joint"})],
   ] : [

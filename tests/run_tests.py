@@ -1571,7 +1571,7 @@ def budgets_par_compte(br, url):
     pg.locator(".sheet .row", has_text="Joint").first.click()
     a.wait(500)
     body = a.body()
-    shown = [n for n in names if pg.locator(".benv-main", has_text=n).count()]
+    shown = [n for n in names if pg.locator(".bprow", has_text=n).count()]
     check(sorted(shown) == sorted(on_joint) and len(shown) < len(names), "budgets du Joint : %s (attendu %s)" % (shown, on_joint))
     check(a.js("return D.S().bdgAcc;") == joint, "choix non retenu")
     a.no_errors("budgets du Joint")
@@ -1584,7 +1584,7 @@ def budgets_par_compte(br, url):
     a.wait(400)
     pg.locator(".sheet .row", has_text="Tous les comptes").first.click()
     a.wait(500)
-    check(all(pg.locator(".benv-main", has_text=n).count() for n in names) and a.js("return D.S().bdgAcc;") is None, "retour à tous les comptes")
+    check(all(pg.locator(".bprow", has_text=n).count() for n in names) and a.js("return D.S().bdgAcc;") is None, "retour à tous les comptes")
     a.no_errors("budgets de tous les comptes")
     a.close()
 
@@ -1964,7 +1964,7 @@ def design_enveloppes(br, url):
         check(pg.locator("main .ktile.pc").count() == 3, "tuiles pastel : %d" % pg.locator("main .ktile.pc").count())
         check(pg.locator("main .bpill.pc").count() >= 1, "budgets de l'accueil sans couleur")
         a.js("D.NAV.tab('budgets')"); a.wait(600)
-        check(pg.locator(".benv.pc").count() == pg.locator(".benv-main").count() > 0, "enveloppes pastel")
+        check(pg.locator(".bpoche.apoche[class*=' p-']").count() == pg.locator(".bpoche").count() > 0, "poches de budgets sans couleur")
         a.js("D.NAV.tab('prev')"); a.wait(600)
         check(pg.locator("main section.card.rblock button[aria-pressed]").count() > 0, "prévisions hors du bloc jaune")
         bg, fg = a.js("const b = document.querySelector('.tab-plus button'), c = getComputedStyle(b); return [c.backgroundColor, c.color];")
@@ -2005,7 +2005,7 @@ def enveloppe_datee(br, url):
     check(len(e1) == 1 and e1[0][1] == -300, "la dépense rattachée doit se déduire de l'enveloppe : %s" % e1)
     check(abs(bal() - b0) < 0.01, "les 500 € doivent compter une seule fois : %s puis %s" % (b0, bal()))
     a.js("D.NAV.tab('budgets')"); a.wait(600)
-    check("le " in pg.locator("main .bwide", has_text="Projets").first.inner_text(), "date absente de la carte du budget")
+    check("le " in pg.locator("main .bprow", has_text="Projets").first.inner_text(), "date absente de la ligne du budget")
     # deux enveloppes dont la période est finie, avec un reste
     a.js("""const t = D.today(), f = D.addDays(t, -40), ops = [];
       for (const [id, c, amt, sp] of [['b', 'cat_t_b', 500, 380], ['c', 'cat_t_c', 100, 30]]) {
@@ -2069,8 +2069,8 @@ def budget_annuel_date(br, url):
     occ = a.js("return D.occurrences(D.addDays(arg, 5)).filter(o => o.kind === 'bud' && o.line === 'bud_y_a').map(o => [o.date, o.amount]);", due)
     check(occ == [[due, -300]], "reste retiré à la date : %s" % occ)
     check(btn("Cadeaux annuels").count() == 0, "le bouton doit disparaître une fois la date choisie")
-    card = pg.locator("main .bwide", has_text="Cadeaux annuels")
-    check(card.count() == 1 and card.locator(".bw-one .bw-chip").count() == 1 and "sur 300 €" in norm(card.inner_text()), "carte en ligne avec puce absente : %s" % [norm(x) for x in card.all_inner_texts()])
+    card = pg.locator("main .bprow", has_text="Cadeaux annuels")
+    check(card.count() == 1 and "le " in norm(card.inner_text()) and "300 €" in norm(card.inner_text()), "ligne du budget daté : %s" % [norm(x) for x in card.all_inner_texts()])
     # « Une seule fois » : pas de date passée
     btn("Sorties annuelles").click(); a.wait(500)
     sh = pg.locator(".sheet").last
@@ -2155,9 +2155,10 @@ def budgets_ordre(br, url):
       ops.push(['put', {k: 'bud', id: 'bud_o_' + i, budget: 'bdg_o_' + i, cat: null, amount: 100, income: false, start: D.today().slice(0, 8) + '01', end: null, dur: {n: 1, u: 'm'}, carry: false, hist: []}]); });
       ops.push(['put', {...D.S(), k: 'set', id: 'set_main', bdgAcc: arg}]); return D.Store.bulk(ops);""", liv); a.wait(500)
     a.js("D.NAV.tab('budgets')"); a.wait(600)
-    names = lambda: [x for x in a.js("return [...document.querySelectorAll('main .benv .t1, main .bwide-h .grow > span:first-child')].map(e => e.textContent.trim());") if x in ("Alpha", "Bravo", "Charlie")]
+    names = lambda: [x for x in a.js("return [...document.querySelectorAll('main .bprow .bp-n')].map(e => e.textContent.trim());") if x in ("Alpha", "Bravo", "Charlie")]
     check(names() == ["Alpha", "Bravo", "Charlie"], "ordre de départ : %s" % names())
-    pg.locator("main button.link", has_text="Réorganiser").click(); a.wait(400)
+    pg.locator('[aria-label="Plus d\'actions"]').click(); a.wait(400)
+    pg.locator(".sheet .row", has_text="Réorganiser").click(); a.wait(500)
     check(pg.locator('[aria-label="Monter Alpha"]').is_disabled(), "le premier budget peut encore monter")
     pg.click('[aria-label="Monter Charlie"]'); a.wait(400)
     pg.click('[aria-label="Monter Charlie"]'); a.wait(400)
@@ -2212,8 +2213,8 @@ def regrouper_budgets(br, url):
     r1 = rest()
     check(r1 == {"h": 500, "p": 300, "e": 1800}, "après : chaque enveloppe ne compte que ses dépenses : %s" % r1)
     a.js("D.NAV.tab('budgets')"); a.wait(600)
-    wide = pg.locator(".bwide", has_text="Vacances")
-    check(wide.count() == 1 and wide.locator(".bwide-r").count() == 3, "carte Vacances avec une ligne par séjour absente")
+    wide = pg.locator(".bprow", has_text="Vacances")
+    check(wide.count() == 1 and "3 enveloppes" in wide.inner_text(), "ligne Vacances sans ses 3 séjours : %s" % (wide.inner_text() if wide.count() else None))
     # fiche : catégorie Vacances → « Pour quel séjour ? »
     a.js("D.SHEET.open({type: 'op', kind: 'tx', acc: arg})", liv); a.wait(500)
     sh = pg.locator(".sheet").last
@@ -2419,6 +2420,46 @@ def page_compte(br, url):
 
 
 @test
+def budgets_poches(br, url):
+    """v85 (maquette C) : une poche par compte à sa couleur, ce qui reste en tête ; montant habituel quand celui du mois est ajusté ; budget à venir avec son montant ; « ··· » pour réorganiser, supprimer, budgets masqués."""
+    a = App(br, url)
+    a.import_ic(FICTIF)
+    pg = a.pg
+    norm = lambda x: x.replace("\u202f", " ").replace("\xa0", " ")
+    cour = a.acc_id("Courant")
+    lid = a.js("return Object.values(D.A().bud).find(l => D.A().cat[l.cat]?.name === 'Loisirs').id;")
+    k0 = a.js("return D.today().slice(0, 8) + '01';")
+    a.js("const l = D.A().bud[arg[0]]; return D.Store.put({...l, ov: {...(l.ov || {}), [arg[1]]: 12}});", [lid, k0]); a.wait(300)
+    a.js("""return D.Store.bulk([['put', {k: 'cat', id: 'cat_t_po', name: 'Sorties test', type: 'dep', parent: null}],
+      ['put', {k: 'bdg', id: 'bdg_t_po', name: 'Sorties', accounts: [arg], remaining: true, remAcc: arg, hidden: false, order: 40}],
+      ['put', {k: 'bud', id: 'bud_t_po', budget: 'bdg_t_po', cat: 'cat_t_po', amount: 300, income: false, start: (([y, m]) => (m === 12 ? y + 1 : y) + '-' + String(m === 12 ? 1 : m + 1).padStart(2, '0') + '-01')(D.today().split('-').map(Number)), end: null, dur: {n: 1, u: 'm'}, carry: false, hist: []}]]);""", cour); a.wait(300)
+    a.js("D.NAV.tab('budgets')"); a.wait(700)
+    pk = pg.locator("main .bpoche")
+    check(pk.count() >= 2, "poches : %d" % pk.count())
+    classes = pk.evaluate_all("els => els.map(e => e.className)")
+    check(all(" p-" in c for c in classes), "poche sans couleur : %s" % classes)
+    heads = [norm(x) for x in pg.locator("main .bpoche .bp-head").all_inner_texts()]
+    check(any("Il reste" in h or "Dépassé" in h or "Dès le" in h for h in heads), "en-têtes de poche : %s" % heads)
+    lo = pg.locator("main .bprow", has_text="Loisirs")
+    habit = a.js("return Math.round(D.baseAmt({...D.A().bud[arg], ov: {}}, '2099-01-01'));", lid)
+    check(lo.count() == 1 and ("%d € par mois" % habit) in norm(lo.inner_text()).replace("\u202f", " ") and "sur 12 €" in norm(lo.inner_text()), "montant habituel absent : %s" % (norm(lo.inner_text()) if lo.count() else None))
+    so = pg.locator("main .bprow", has_text="Sorties")
+    check(so.count() == 1 and "300 €" in norm(so.inner_text()) and "par mois" in so.inner_text() and "dès le " in so.inner_text(), "budget à venir : %s" % (norm(so.inner_text()) if so.count() else None))
+    check(pg.locator('main [aria-label="Supprimer des budgets"]').count() == 0, "la corbeille est encore dans l'en-tête")
+    pg.locator('[aria-label="Plus d\'actions"]').click(); a.wait(400)
+    items = pg.locator(".sheet .row .t1").all_inner_texts()
+    check("Réorganiser" in items and "Supprimer des budgets" in items, "menu « ··· » : %s" % items)
+    pg.locator(".sheet .row", has_text="Supprimer des budgets").click(); a.wait(500)
+    check(pg.locator("main .btn.danger", has_text="Supprimer").count() > 0, "mode suppression absent")
+    pg.locator('[aria-label="Terminer"]').click(); a.wait(400)
+    check(pg.locator("main .bpoche").count() >= 2, "retour aux poches")
+    pg.locator("main .bprow", has_text="Loisirs").click(); a.wait(600)
+    check("Réglages" in a.body(), "la ligne n'ouvre pas le budget")
+    a.no_errors("budgets en poches")
+    a.close()
+
+
+@test
 def accueil_retouches(br, url):
     """v84 (maquette A) : pastille du compte à sa couleur ; « Validées » en bouton ; légende ; la date une seule fois par jour ; « prévue » n'est plus écrit ; budget pas encore commencé avec son montant."""
     a = App(br, url)
@@ -2538,7 +2579,7 @@ def budgets_enveloppe(br, url):
     pg.evaluate("location.hash = '#budgets'")
     a.wait(800)
     body = a.body()
-    check("Il te reste à dépenser ce mois-ci" in body and "Il reste" in body, "liste des budgets : %s" % body[:300])
+    check("Il reste ce mois-ci" in body and "il reste" in body, "liste des budgets : %s" % body[:300])
     a.no_errors("liste des budgets")
     lid = a.js("return Object.values(D.A().bud).find(l => D.A().cat[l.cat]?.name === 'Loisirs').id;")
     amt = lambda d: a.js("return D.baseAmt(D.A().bud[arg[0]], arg[1]);", [lid, d])
@@ -2551,18 +2592,17 @@ def budgets_enveloppe(br, url):
         pg.locator(".sheet .btn.pri", has_text="Enregistrer").click()
         a.wait(500)
 
-    # depuis la liste : le crayon du montant ouvre directement la fenêtre
-    pg.locator('.benv-amt[aria-label*="Loisirs"]').click()
+    # v85 : la ligne du budget ouvre son écran ; la ligne « Montant » ouvre la fenêtre du montant
+    pg.locator('.bprow', has_text="Loisirs").click()
+    a.wait(600)
+    check("Dépenses de novembre" in a.body() and "Réglages" in a.body(), "écran du budget : %s" % a.body()[:300])
+    a.no_errors("écran du budget")
+    pg.locator(".benv-mrow").click()
     a.wait(400)
     check("À partir de quand ?" in a.body(), "fenêtre du montant absente")
     a.no_errors("fenêtre du montant")
     sheet(250, "Ce mois-ci seulement")
     check(near(amt("2026-11-01"), 250) and near(amt("2026-12-01"), habit) and near(amt("2026-10-01"), oct0), "ce mois-ci seulement : nov. %s, déc. %s (attendu 250 puis %s)" % (amt("2026-11-01"), amt("2026-12-01"), habit))
-    # depuis l'écran du budget : la ligne « Montant »
-    pg.locator('.benv-main', has_text="Loisirs").click()
-    a.wait(600)
-    check("Dépenses de novembre" in a.body() and "Réglages" in a.body(), "écran du budget : %s" % a.body()[:300])
-    a.no_errors("écran du budget")
     pg.locator(".benv-mrow").click()
     a.wait(400)
     check("Revenir à %d" % round(habit) in a.body().replace("\u202f", " ").replace("\xa0", " "), "bouton « Revenir » absent alors que novembre est ajusté")
@@ -2596,7 +2636,7 @@ def budgets_enveloppe(br, url):
     bid = a.js("return D.A().bud[arg].budget;", lid)
     a.js("D.Store.put({k: 'bud', id: 'bud_t2', budget: arg, cat: '__other__', amount: 50, income: false, carry: false, start: '2026-11-01', end: null, dur: {n: 1, u: 'm'}, hist: []});", bid)
     a.wait(400)
-    pg.locator('.benv-amt[aria-label*="Loisirs"]').click()
+    pg.locator('.bprow', has_text="Loisirs").click()
     a.wait(500)
     check(pg.locator(".benv-li").count() == 2 and "Catégories" in a.body(), "budget à 2 catégories : %d lignes" % pg.locator(".benv-li").count())
     pg.locator('.benv-amt[aria-label*="autres catégories"]').click()
@@ -2754,7 +2794,7 @@ def virement_deux_categories(br, url):
     body = norm(pg.locator("main").last.inner_text())
     check("· 150 € versés" in body and "Versés de " in body and "→ Courant · Extra test" in body, "écran du budget de départ : %r" % body[:600])
     a.js("D.NAV.tab('comptes')"); a.wait(200); a.js("return D.Store.put({...D.S(), k: 'set', id: 'set_main', bdgAcc: ''});"); a.js("D.NAV.tab('budgets')"); a.wait(600)
-    cards = norm(" | ".join(pg.locator("main .benv").all_inner_texts()))
+    cards = norm(" | ".join(pg.locator("main .bprow").all_inner_texts()))
     check("150 reçus" in cards.replace(" €", "") and "150 versés" in cards.replace(" €", ""), "vignettes : %r" % cards[:600])
     # réouverture : rien ne change, les deux catégories restent
     a.js("D.SHEET.open({type: 'op', kind: 'tx', src: D.A().tx[arg]})", t["id"]); a.wait(500)
