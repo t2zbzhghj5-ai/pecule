@@ -392,6 +392,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .acyc{margin-top:10px;background:var(--aov2);border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;position:relative}
 .acyc-r{display:flex;justify-content:space-between;gap:8px;font-size:14px}.acyc-s{font-size:12px;color:var(--pi)}
 .acyc-bar{height:6px;border-radius:3px;background:color-mix(in srgb,var(--pi) 15%,transparent);overflow:hidden}.acyc-bar i{display:block;height:6px;background:var(--pi)}
+.dops .row .t1,.dops .row .t2{white-space:normal}.dops .card.flat>.row.nd{border-top:1px solid var(--line)}.dops .row{gap:6px}.dops .row>button.grow{gap:10px !important}.dops .row.sd{background:linear-gradient(var(--line),var(--line)) no-repeat 54px 0/calc(100% - 54px) 1px}
+.dleg{display:flex;gap:16px;font-size:13px;color:var(--muted);margin:-6px 4px 10px}.dleg span{display:inline-flex;align-items:center;gap:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .accp .row .t1{white-space:normal}.accp .sec-h .muted{font-size:13px}
 .aok{display:flex;align-items:center;gap:10px;padding:14px 16px;color:var(--muted);font-size:15px}.aok svg{color:var(--pos);flex:none}
 .amore{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:42px;font-size:15px}
@@ -1395,7 +1398,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 83;
+const APP_VERSION = 84;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1427,7 +1430,8 @@ const NEWS = {
   80: ["Écran Comptes plus clair : chaque compte dans une poche de sa couleur, avec ce qu'il restera après le prévu ; chaque carte avec son prochain débit.", "En haut : ce que tu as à la banque aujourd'hui, et ce que les cartes prendront à leur prochain débit."],
   81: ["Page d'un compte sur une seule page : en-tête à sa couleur, puis ce qui reste à valider, ce qui est prévu jusqu'à la fin de la période et les opérations validées.", "La loupe en haut ouvre toutes les opérations (recherche, filtres, sélection). Le + du bas saisit sur le compte ouvert."],
   82: ["Échéancier plus clair : ce qu'il reste chaque mois après les échéances, la liste rangée par jour du mois, et le débit des cartes, le 50/50 et le prêt avec leur date et leur montant."],
-  83: ["Analyses en questions : combien tu as mis de côté, où part ton argent, ce qui change, les mois à venir.", "Nouveau : « Ranger maintenant » pour donner une catégorie aux dépenses qui n'en ont pas, en un geste."]
+  83: ["Analyses en questions : combien tu as mis de côté, où part ton argent, ce qui change, les mois à venir.", "Nouveau : « Ranger maintenant » pour donner une catégorie aux dépenses qui n'en ont pas, en un geste."],
+  84: ["Accueil plus lisible : la date une seule fois par jour, les noms en entier, une légende ◷ prévue · ○ à valider.", "Les budgets qui n'ont pas encore commencé montrent leur montant."]
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","set","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -2441,16 +2445,16 @@ function StIcon({s}) {
   if (s === "importee") return html`<span style="width:16px;height:16px;border-radius:50%;border:2px solid var(--accent);display:block;background:color-mix(in srgb,var(--accent) 20%,transparent)"></span>`;
   return html`<span style="width:16px;height:16px;border-radius:50%;border:2px solid var(--line);display:block"></span>`;
 }
-function TxRow({t, a, run, sel, onSel, showAcc, dateCol}) {
+function TxRow({t, a, run, sel, onSel, showAcc, dateCol, sameDay, noPv, cls}) {
   const v = a ? amtFor(t, a) : t.amount;
   const s = sideSt(t, a || t.account);
   const open = () => onSel ? onSel(t) : t.kind === "bud" && t.virtual ? NAV.push({v: "line", id: t.line}) : t.virtual ? SHEET.open({type:"op", kind:"tx", occ:t, acc:a}) : SHEET.open({type:"op", kind:"tx", src:t, acc:a});
   const toggle = e => { e.stopPropagation(); if (t.virtual) { if (t.kind === "bud") { toast("Prévision de budget : elle se recalcule toute seule"); return; } validateOcc(t); toast("Échéance validée"); return; } if (s === "prevue") { Store.put(setBoth(t, "saisie")); toast("Passée en « créée »"); } else if (s === "saisie" || s === "importee") { Store.put(setBoth(t, "pointee")); if (t.date > today()) askToday([t.id]); else toast("Validée : comptée dans le solde"); } else if (s === "pointee") { Store.put(setBoth(t, "saisie")); toast("Repassée en « créée »"); } else if (s === "verrouillee") toast("Opération verrouillée par un relevé"); };
-  return html`<div class=${"row" + (t.virtual || s === "prevue" ? " planned" : "") + (s === "annulee" ? " cancel" : "")} style=${"padding-right:8px" + (t.hl ? `;box-shadow:inset 4px 0 0 ${t.hl};background:color-mix(in srgb, ${t.hl} 7%, transparent)` : "")}>
+  return html`<div class=${"row" + (t.virtual || s === "prevue" ? " planned" : "") + (s === "annulee" ? " cancel" : "") + (cls ? " " + cls : "")} style=${"padding-right:8px" + (t.hl ? `;box-shadow:inset 4px 0 0 ${t.hl};background:color-mix(in srgb, ${t.hl} 7%, transparent)` : "")}>
     ${onSel && html`<span class=${"check" + (sel ? " on" : "")} onClick=${open}>${sel && html`<${Ic} n="check" s=${14} w=${3} />`}</span>`}
     <button class="grow" style="display:flex;align-items:center;gap:12px;background:none;border:0;padding:0;text-align:left;min-width:0" onClick=${open}>
-      ${dateCol ? html`<span class="dcol"><b>${P(t.date).getDate()}</b><span>${dateCol === "m" ? monthShort(t.date) : P(t.date).toLocaleDateString("fr-FR", {weekday: "short"})}</span></span>` : html`<${CatIcon} id=${t.splits?.[0]?.cat} t=${t} />`}
-      <span class="grow"><div class="t1">${t.name}</div><div class="t2">${showAcc ? accName(t.account) + " · " : ""}${t.virtual ? (t.edited ? "prévue, modifiée · " : "prévue · ") : s === "prevue" ? "prévue · " : ""}${t.payee ? t.payee + " · " : ""}${txDesc(t, a || t.account)}${t.project ? " · " + t.project : ""}${(t.shares || []).length ? " · partagée" : ""}</div></span>
+      ${dateCol ? (sameDay ? html`<span class="dcol"><span class="sr">${dayShort(t.date)}</span></span>` : html`<span class="dcol"><b>${P(t.date).getDate()}</b><span>${dateCol === "m" ? monthShort(t.date) : P(t.date).toLocaleDateString("fr-FR", {weekday: "short"})}</span></span>`) : html`<${CatIcon} id=${t.splits?.[0]?.cat} t=${t} />`}
+      <span class="grow"><div class="t1">${t.name}</div><div class="t2">${showAcc ? accName(t.account) + " · " : ""}${t.virtual ? (t.edited ? (noPv ? "modifiée · " : "prévue, modifiée · ") : noPv ? "" : "prévue · ") : s === "prevue" && !noPv ? "prévue · " : ""}${t.payee ? t.payee + " · " : ""}${txDesc(t, a || t.account)}${t.project ? " · " + t.project : ""}${(t.shares || []).length ? " · partagée" : ""}</div></span>
       <span class="amt ${v > 0 ? "pos" : ""}">${fmt(v, true)}${run != null && html`<small>${dateCol ? "puis " : ""}${fmt(run)}</small>`}</span>
     </button>
     <button class="st" onClick=${toggle} aria-label=${t.virtual ? "Valider l'échéance" : s === "prevue" ? "Statut : Prévue. Passer en créée" : "Statut : " + STATUS[s]} title=${STATUS[s]}><${StIcon} s=${s} /></button>
@@ -3141,7 +3145,7 @@ function BudgetCursors({id, cardIds, card}) {
     <div class="hscroll">${rows.map(r => { const c = `color-mix(in srgb, ${r.col} var(--bmix), white)`, over = r.act > r.tot, left = r2(r.tot - r.act), done = !over && !r.soon && left < 0.005, pct = Math.min(1, r.act / r.tot);
       return html`<button class=${"bpill pc p-" + pfam(r.col)} onClick=${() => NAV.push({v: "budget", id: r.bd.id})} aria-label=${r.bd.name + " : " + (r.soon ? "commence le " + dayShort(r.soon) : over ? "dépassé de " + fmt(-left) : done ? "épuisé" : "reste " + fmt(left))}>
         <span class="bpn" style="display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;width:100%"><span style="overflow:hidden;text-overflow:ellipsis">${r.bd.name}</span></span>
-        <span style=${"font-size:15px;font-weight:700;color:" + (over ? "var(--neg)" : done || r.soon ? "var(--muted)" : "var(--ink)")}>${r.soon ? "Dès le " + dayShort(r.soon) : over ? "−" + fmt(-left) : done ? "Épuisé" : fmt(left)}</span>
+        <span style=${"font-size:15px;font-weight:700;color:" + (over ? "var(--neg)" : done ? "var(--muted)" : "var(--ink)")}>${r.soon ? fmt0(r.tot) : over ? "−" + fmt(-left) : done ? "Épuisé" : fmt(left)}${r.soon && html`<span style="display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-top:1px">à partir du ${dayShort(r.soon)}</span>`}</span>
         <span style="display:block;width:100%;height:6px;border-radius:3px;overflow:hidden;background:var(--track)"><span style=${`display:block;height:6px;border-radius:3px;width:${pct * 100}%;background:${over ? "var(--neg)" : "var(--pi)"};opacity:${done ? .45 : 1}`}></span></span>
       </button>`; })}</div></section>`;
   return body;
@@ -3393,7 +3397,7 @@ function AccPickSheet({close, cur, onPick, allLbl, keep}) {
 function Accounts() {
   const main = mainAcc();
   return html`
-    <header class="top" style="align-items:center;gap:8px"><span style="display:flex;align-items:center;gap:6px;min-width:0;flex:1"><${AccPill} /></span><span class="muted" style="font-size:13px;font-weight:500;white-space:nowrap">${(d => d.charAt(0).toUpperCase() + d.slice(1))(P(today()).toLocaleDateString("fr-FR", {weekday: "short", day: "numeric", month: "short"}))}</span><button class="hbtn" style="width:40px;height:40px;font-size:18px;font-weight:700;flex:none" aria-label="Guide de Pécule" onClick=${() => NAV.push({v: "guide"})}>?</button></header>
+    <header class="top" style="align-items:center;gap:8px"><span style="display:flex;align-items:center;gap:6px;min-width:0;flex:1"><${AccPill} tint /></span><span class="muted" style="font-size:13px;font-weight:500;white-space:nowrap">${(d => d.charAt(0).toUpperCase() + d.slice(1))(P(today()).toLocaleDateString("fr-FR", {weekday: "short", day: "numeric", month: "short"}))}</span><button class="hbtn" style="width:40px;height:40px;font-size:18px;font-weight:700;flex:none" aria-label="Guide de Pécule" onClick=${() => NAV.push({v: "guide"})}>?</button></header>
     <main class="scr wide dash" style="gap:20px">
       <div class="dash-full"><${UpdBanner} /><${BackupNudge} /><${DataNudge} /><${Half50Banner} /><${RestBanners} /></div>
       <div class="dash-l"><${Glance} />
@@ -3424,12 +3428,15 @@ function DashOps({id}) {
   if (pend.length) G.push({k: "v", l: "À valider", x: pend});
   for (const x of up) { const k = x.date <= sun ? "w" : ym(x.date) === ym(t) ? "m" : ym(x.date); let g = G.find(y => y.k === k);
     if (!g) G.push(g = {k, l: k === "w" ? "Cette semaine" : k === "m" ? "Plus tard en " + MOIS[Number(ym(t).slice(5)) - 1] : monthLabel(k), x: []}); g.x.push(x); }
-  return html`<section>
+  /* v84 (maquette A) : « Validées » en bouton, légende des pictogrammes, la date une seule fois par jour, noms en entier, « prévue » dit par le pictogramme */
+  return html`<section class="dops">
     <div class="sec-h" style="align-items:center"><h2 style="display:flex;align-items:center;gap:8px">Ce qui arrive</h2>
-      <span style="display:flex;align-items:center;gap:10px"><button class="link" style="font-size:14px" aria-pressed=${past} onClick=${() => setPast(!past)}>${past ? "Masquer les validées" : "Afficher les validées"}</button>
+      <span style="display:flex;align-items:center;gap:8px;flex:none"><button class=${"chip-s" + (past ? " on" : "")} aria-pressed=${past} onClick=${() => setPast(!past)}>Validées</button>
       <select aria-label="Jusqu'où afficher les opérations" value=${sp} onChange=${e => Store.put({...S(), k: "set", id: "set_main", dashSpan: e.target.value})} style="width:auto;min-height:34px;height:34px;padding:0 26px 0 10px;font-size:13px;font-weight:700;border-radius:10px">
         <option value="m1">1 mois</option><option value="m3">3 mois</option><option value="m6">6 mois</option><option value="m9">9 mois</option><option value="m12">12 mois</option></select></span></div>
-    ${G.length ? G.map(g => html`<div style="margin-bottom:14px"><div class="fgh">${g.l}</div><div class="card flat">${g.x.length ? g.x.map(x => html`<${TxRow} t=${x} a=${id} dateCol=${g.k === "v" || g.k === "p" ? "m" : true} run=${run && g.k !== "p" ? (g.k === "v" ? runV : run)[x.id] ?? null : null} />`) : html`<div class="empty">Aucune opération validée depuis le ${dayShort(from)}.</div>`}</div></div>`) : html`<div class="card"><div class="empty"><b>Rien de prévu sur la période</b></div></div>`}
+    ${G.some(g => g.x.length) && html`<div class="dleg"><span><${StIcon} s="prevue" />prévue</span><span><${StIcon} s="saisie" />à valider</span></div>`}
+    ${G.length ? G.map(g => html`<div style="margin-bottom:14px"><div class="fgh">${g.l}</div><div class="card flat">${g.x.length ? g.x.map((x, i) => { const sd = i > 0 && g.x[i - 1].date === x.date;
+      return html`<${TxRow} t=${x} a=${id} dateCol=${g.k === "v" || g.k === "p" ? "m" : true} sameDay=${sd} noPv cls=${i === 0 ? "" : sd ? "sd" : "nd"} run=${run && g.k !== "p" ? (g.k === "v" ? runV : run)[x.id] ?? null : null} />`; }) : html`<div class="empty">Aucune opération validée depuis le ${dayShort(from)}.</div>`}</div></div>`) : html`<div class="card"><div class="empty"><b>Rien de prévu sur la période</b></div></div>`}
   </section>`;
 }
 /* Prévisions : restant en fin de période, sur 12 mois, en barres */

@@ -2419,6 +2419,42 @@ def page_compte(br, url):
 
 
 @test
+def accueil_retouches(br, url):
+    """v84 (maquette A) : pastille du compte à sa couleur ; « Validées » en bouton ; légende ; la date une seule fois par jour ; « prévue » n'est plus écrit ; budget pas encore commencé avec son montant."""
+    a = App(br, url)
+    a.import_ic(FICTIF)
+    pg = a.pg
+    cour = a.acc_id("Courant")
+    a.js("""return D.Store.bulk([['put', {k: 'cat', id: 'cat_t_acc', name: 'Sorties test', type: 'dep', parent: null}],
+      ['put', {k: 'bdg', id: 'bdg_t_acc', name: 'Sorties', accounts: [arg], remaining: true, remAcc: arg, hidden: false, order: 40}],
+      ['put', {k: 'bud', id: 'bud_t_acc', budget: 'bdg_t_acc', cat: 'cat_t_acc', amount: 300, income: false, start: (([y, m]) => (m === 12 ? y + 1 : y) + '-' + String(m === 12 ? 1 : m + 1).padStart(2, '0') + '-01')(D.today().split('-').map(Number)), end: null, dur: {n: 1, u: 'm'}, carry: false, hist: []}]]);""", cour); a.wait(300)
+    a.js("D.NAV.tab('comptes')"); a.wait(400)
+    a.pick("Courant")
+    pill = pg.locator('header [aria-label^="Changer de compte"]')
+    check("tinted p-" in pill.get_attribute("class"), "pastille du compte sans sa couleur : %s" % pill.get_attribute("class"))
+    soon = pg.locator(".bpill", has_text="Sorties")
+    check(soon.count() == 1 and "300" in soon.inner_text() and "à partir du" in soon.inner_text(), "budget à venir sans montant : %s" % (soon.inner_text() if soon.count() else None))
+    check(pg.locator(".dops", has_text="Afficher les validées").count() == 0, "« Afficher les validées » encore là")
+    val = pg.locator(".dops .sec-h button", has_text="Validées")
+    check(val.count() == 1 and val.get_attribute("aria-pressed") == "false", "bouton « Validées » absent")
+    leg = pg.locator(".dops .dleg")
+    check(leg.count() == 1 and "prévue" in leg.inner_text() and "à valider" in leg.inner_text(), "légende absente")
+    rows = pg.evaluate("""() => [...document.querySelectorAll('.dops .card.flat')].map(c => [...c.querySelectorAll(':scope > .row')].map(r => ({cls: r.className, b: r.querySelector('.dcol b')?.innerText || null, sr: r.querySelector('.dcol .sr')?.innerText || null, t2: r.querySelector('.t2').innerText})))""")
+    flat = [r for g in rows for r in g]
+    check(any("sd" in r["cls"].split() for r in flat), "aucune ligne du même jour : %s" % flat)
+    for g in rows:
+        for k, r in enumerate(g):
+            sd = "sd" in r["cls"].split()
+            check(sd == (r["b"] is None), "date affichée ou manquante à tort : %s" % r)
+            check(not sd or (r["sr"] and k > 0), "ligne du même jour sans date lisible : %s" % r)
+    check(not any(r["t2"].startswith("prévue") for r in flat), "« prévue » encore écrit : %s" % [r["t2"] for r in flat])
+    val.click(); a.wait(300)
+    check(val.get_attribute("aria-pressed") == "true" and pg.locator(".dops .fgh", has_text="Validées depuis").count() == 1, "« Validées » n'affiche pas les validées")
+    a.no_errors("accueil retouches")
+    a.close()
+
+
+@test
 def echeancier_jour_par_jour(br, url):
     """v82 (maquette A) : en haut rentrées, sorties et ce qu'il reste ; mensuelles rangées par jour du mois ; « Calculé par Pécule » avec date et montant ; pastille du compte à sa couleur."""
     a = App(br, url)
