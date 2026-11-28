@@ -1817,7 +1817,7 @@ def echeance_date_de_fin(br, url):
     row = pg.locator("main button.row", has_text="Cours de piano").first
     check(row.count() == 1 and "jusqu'au 5 févr. 2027" in row.inner_text(), "fin absente de la ligne : %r" % (row.inner_text() if row.count() else None))
     row.click(); a.wait(400)
-    check("Jusqu'au 5 févr. 2027" in pg.locator(".sheet").inner_text(), "fin absente de la fiche")
+    check("Jusqu'à" in pg.locator(".sheet").inner_text() and "le 5 févr. 2027" in pg.locator(".sheet").inner_text(), "fin absente de la fiche")
     a.js("D.SHEET.close()"); a.wait(200)
     # prorata : échéance du joint de janvier à mars 2027
     a.js("D.NAV.push({v: 'joint'});"); a.wait(400)
@@ -1867,7 +1867,7 @@ def echeance_sauf_mois(br, url):
     check("Navigo compté pour 11 mois sur 12" in pg.locator("main").inner_text(), "total du mois sans la mention 11/12")
     row.click(); a.wait(400)
     sh = pg.locator(".sheet")
-    check("de chaque mois, sauf août" in sh.inner_text() and sh.locator(".ystrip .c.off").count() == 1 and sh.locator(".ystrip .c").count() == 12, "fiche : %r" % sh.inner_text()[:200])
+    check("de chaque mois, sauf en août" in sh.inner_text() and sh.locator(".ystrip .c.off").count() == 1 and sh.locator(".ystrip .c").count() == 12, "fiche : %r" % sh.inner_text()[:200])
     a.js("D.SHEET.close()"); a.wait(200)
     # valider juillet : la prochaine date passe directement à septembre
     a.js("D.Store.put({...D.A().sch.sch_t_nav, next: '2027-07-05'});"); a.wait(200)
@@ -2464,6 +2464,46 @@ def budgets_poches(br, url):
     pg.locator("main .bprow", has_text="Loisirs").click(); a.wait(600)
     check("Réglages" in a.body(), "la ligne n'ouvre pas le budget")
     a.no_errors("budgets en poches")
+    a.close()
+
+
+@test
+def echeance_fiche(br, url):
+    """v87 (maquette A) : la fiche d'une échéance (compte, catégorie à choisir d'un geste, coût par an, jusqu'à quand, prochaines dates, « Sauter le … ») ; le formulaire rangé (Quand, Jusqu'à quand, Plus de réglages)."""
+    a = App(br, url)
+    a.import_ic(FICTIF)
+    pg = a.pg
+    norm = lambda x: x.replace("\u202f", " ").replace("\xa0", " ")
+    cour = a.acc_id("Courant")
+    nxt = a.js("return D.addDays(D.today(), 6);")
+    a.js("D.Store.put({k: 'sch', id: 'sch_t_fi', account: arg[0], name: 'Abonnement test', amount: -10, splits: [{amount: -10, cat: null}], freq: {n: 1, u: 'm'}, next: arg[1], anchor: Number(arg[1].slice(8)), pay: 'prelevement', offM: [((Number(arg[1].slice(5, 7)) + 1) % 12) + 1]});", [cour, nxt]); a.wait(300)
+    a.js("D.SHEET.open({type: 'schDetail', id: 'sch_t_fi'})"); a.wait(500)
+    sh = pg.locator(".sheet").last
+    txt = norm(sh.inner_text())
+    check("sans catégorie" in txt and "Par an" in txt and "110,00 €" in txt and "11 prélèvements" in txt and "sans fin" in txt, "fiche : %r" % txt[:400])
+    check(", sauf en " in txt and "prélèvement" in txt, "rythme ou mode de paiement absents : %r" % txt[:200])
+    check(sh.locator("button", has_text="Sauter le ").count() == 1 and sh.locator("button", has_text="Suspendre").count() == 1, "boutons « Sauter le … » / « Suspendre » absents")
+    check(sh.locator(".sdn").count() == 3, "trois prochaines dates : %d" % sh.locator(".sdn").count())
+    sh.locator(".sd-pick").click(); a.wait(300)
+    btn = sh.locator(".fpgrid .catbtn").nth(1)
+    cname = btn.inner_text().strip()
+    btn.click(); a.wait(400)
+    got = a.js("return D.A().sch.sch_t_fi.splits[0].cat;")
+    check(got and a.js("return D.A().cat[arg].name;", got) in cname, "catégorie non enregistrée depuis la fiche : %s / %r" % (got, cname))
+    a.no_errors("fiche d'une échéance")
+    sh.locator(".sheet-h button, header button", has_text="Modifier").first.click() if sh.locator(".sheet-h button, header button", has_text="Modifier").count() else pg.locator(".sheet button", has_text="Modifier").first.click()
+    a.wait(600)
+    f = pg.locator(".sheet").last
+    ftxt = f.inner_text()
+    check("Quand" in ftxt and "Jusqu'à quand" in ftxt and "Plus de réglages" in ftxt and "Passer automatiquement" not in ftxt, "formulaire rangé : %r" % ftxt[:500])
+    check(f.locator('.fchips button[aria-pressed="true"]', has_text="Chaque mois").count() == 1 and f.locator('.fchips button[aria-pressed="true"]', has_text="Sans fin").count() == 1, "rythme ou fin non choisis")
+    f.locator(".fchips button", has_text="Un nombre de fois").click(); a.wait(200)
+    f.locator("#op-left").fill("3")
+    f.locator(".fchips button", has_text="Tous les 2 mois").click(); a.wait(200)
+    pg.locator('.sheet button:has-text("Enregistrer")').last.click(); a.wait(500)
+    s = a.js("return D.A().sch.sch_t_fi;")
+    check(s["left"] == 3 and s["freq"] == {"n": 2, "u": "m"}, "échéance enregistrée : left %s, freq %s" % (s.get("left"), s.get("freq")))
+    a.no_errors("formulaire rangé")
     a.close()
 
 

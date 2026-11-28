@@ -407,6 +407,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .bp-h{display:flex;align-items:flex-start;gap:8px}.bp-n{flex:1;min-width:0;font-size:15.5px;font-weight:700;line-height:1.25}.bp-r{flex:none;display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
 .bp-r .amt{font-size:16px}.bp-r .amt.neg{color:var(--neg)}.bp-r .amt.mut{color:var(--muted)}.bp-r small{font-size:11.5px;color:var(--muted)}.bp-s{font-size:13px;color:var(--muted);line-height:1.35}
 .bp-due{margin:-6px 0 10px 48px;border:0;background:none;color:var(--pi);font:inherit;font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;padding:4px 0;min-height:32px}
+.sdc{padding:0;overflow:hidden}.sdr{display:flex;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid var(--line);min-height:56px}.sdr:first-child{border-top:0}.sdn{min-height:48px}
+.sdl{font-size:15px;color:var(--muted)}.sdv{display:flex;flex-direction:column;align-items:flex-end;text-align:right;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}.sdv small{font-size:12.5px;font-weight:500;color:var(--muted)}
+.sdv-b{border:0;background:none;color:var(--ink);font:inherit;font-weight:600;padding:6px 0;min-height:36px}.sd-pick{border:0;background:var(--p-peach);color:var(--pi-peach);border-radius:10px;padding:6px 12px;font:inherit;font-size:14px;font-weight:700;min-height:36px}
+.fchips{display:flex;flex-wrap:wrap;gap:6px}.fchips .chip-s:not(.on){background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}.flink-s{display:block;font-size:12.5px;font-weight:500;color:var(--muted);margin-top:2px}
 .accp .row .t1{white-space:normal}.accp .sec-h .muted{font-size:13px}
 .aok{display:flex;align-items:center;gap:10px;padding:14px 16px;color:var(--muted);font-size:15px}.aok svg{color:var(--pos);flex:none}
 .amore{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:42px;font-size:15px}
@@ -1410,7 +1414,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 86;
+const APP_VERSION = 87;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1445,7 +1449,8 @@ const NEWS = {
   83: ["Analyses en questions : combien tu as mis de côté, où part ton argent, ce qui change, les mois à venir.", "Nouveau : « Ranger maintenant » pour donner une catégorie aux dépenses qui n'en ont pas, en un geste."],
   84: ["Accueil plus lisible : la date une seule fois par jour, les noms en entier, une légende ◷ prévue · ○ à valider.", "Les budgets qui n'ont pas encore commencé montrent leur montant."],
   85: ["Budgets : une poche à la couleur de chaque compte, avec ce qu'il reste en haut.", "Le montant habituel d'un budget s'affiche quand celui du mois est ajusté.", "Réorganiser, supprimer et les budgets masqués sont dans « ··· »."],
-  86: ["Prévisions plus lisibles : « il te restera », des montants sur les barres, des lignes repères et la tendance d'un mois à l'autre.", "Plus de comparaison avec le solde d'aujourd'hui, qui inquiétait pour rien."]
+  86: ["Prévisions plus lisibles : « il te restera », des montants sur les barres, des lignes repères et la tendance d'un mois à l'autre.", "Plus de comparaison avec le solde d'aujourd'hui, qui inquiétait pour rien."],
+  87: ["La fiche d'une échéance dit tout : compte, catégorie (à choisir d'un geste), coût sur un an, jusqu'à quand, parts et prochaines dates.", "Le formulaire d'une échéance est rangé : Quoi, Quand, Jusqu'à quand, puis « Plus de réglages »."]
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","set","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -4303,7 +4308,7 @@ function OpSheet({kind, src, occ, acc, preset, close}) {
     name: init.name || "", date: isSch ? (preset?.next || init.next || today()) : init.date, account: init.account || defAcc,
     to: tr0 ? sp0[0].to : "", amt: amtStr(init.amount), cat: sp0.length === 1 ? sp0[0].cat || null : null, cat2: tr0 ? sp0[0].cat2 || (sp0[0].arr?.[0]?.cat || null) : null, c2t: false, arrOn: !!(tr0 && sp0[0].arr?.length > 1), arr: tr0 && sp0[0].arr?.length > 1 ? sp0[0].arr.map(x => ({cat: x.cat || null, amt: amtStr(x.amount)})) : [], mt: !!base,
     split: sp0.length > 1 || hf0.length > 0, splits: sp0.map(s => ({cat: s.cat || null, to: s.to || "", tr: !!s.to, amt: partStr(s.amount * (init.amount > 0 ? 1 : -1)), memo: s.memo || "", bm: s.bm || 0, nobud: !!s.nobud, refund: !!s.refund, feed: !!s.feed, noRep: !!s.noRep, noAvg: !!s.noAvg, owner: s.owner || null, bdg: s.bdg || null})),
-    opt: (s => ({bm: s.bm || 0, nobud: !!s.nobud, refund: !!s.refund, feed: !!s.feed, noRep: !!s.noRep, noAvg: !!s.noAvg, owner: s.owner || null, bdg: s.bdg || null}))(sp0[0] || {}), vdate: init.vdate || "", payee: init.payee || "", project: init.project || "", hl: init.hl || "", more: !!(init.vdate || init.project || init.hl || init.payee || init.comment || init.shares?.length || init.repay || init.num || (init.st && init.st !== "saisie" && !(base && base.virtual)) || (sp0[0] && (sp0[0].bm || sp0[0].nobud || sp0[0].refund || sp0[0].noRep))),
+    opt: (s => ({bm: s.bm || 0, nobud: !!s.nobud, refund: !!s.refund, feed: !!s.feed, noRep: !!s.noRep, noAvg: !!s.noAvg, owner: s.owner || null, bdg: s.bdg || null}))(sp0[0] || {}), vdate: init.vdate || "", payee: init.payee || "", project: init.project || "", hl: init.hl || "", more: !isSch && !!(init.vdate || init.project || init.hl || init.payee || init.comment || init.shares?.length || init.repay || init.num || (init.st && init.st !== "saisie" && !(base && base.virtual)) || (sp0[0] && (sp0[0].bm || sp0[0].nobud || sp0[0].refund || sp0[0].noRep))),
     pay: init.pay || "cb", num: init.num || "", comment: init.comment || "", st: init.st || "saisie", st2: init.st2 || "saisie",
     shares: init.shares || [], repay: init.repay || "", half: !!init.half, hc: JSON.parse(JSON.stringify(init.halfCat || {})), prorata: !!init.prorata, rep: false, freq: init.freq || {n: 1, u: "m"}, offM: init.offM || [], end: init.end || "", left: init.left ?? "",
     auto: !!init.auto, paused: !!init.paused,
@@ -4461,11 +4466,11 @@ function OpSheet({kind, src, occ, acc, preset, close}) {
         <span class="fkch">${ks.map(k => html`<button type="button" class=${"chip-k" + (f.cat === k.id ? " on" : "")} aria-pressed=${f.cat === k.id ? "true" : "false"} onClick=${() => set("cat", k.id)}><${CatGlyph} id=${k.id} box=${28} s=${15} />${k.name}</button>`)}</span>
         <span class="fkh">${f.cat === par ? "Sans choix, elle ne compte dans aucune de ces enveloppes." : "Elle ne comptera que dans " + catName(par) + " › " + catName(f.cat) + "."}</span></div>`; })(cat(f.cat)?.parent || f.cat)}
       <div class="frow"><span class="fic p-sky"><${Ic} n="wallet" s=${18} /></span><label class="fl" for="op-acc">Compte</label><${AccSelect} id="op-acc" v=${f.account} set=${v => set("account", v)} /></div>
-      <div class="frow"><span class="fic p-lilac"><${Ic} n="cal" s=${18} /></span><label class="fl" for="op-date">${isSch ? "Prochaine échéance" : "Date"}</label><input id="op-date" class="fin" type="date" value=${f.date} onInput=${e => set("date", e.target.value)} onChange=${e => e.target.value && set("date", e.target.value)} /></div>
+      ${!isSch && html`<div class="frow"><span class="fic p-lilac"><${Ic} n="cal" s=${18} /></span><label class="fl" for="op-date">Date</label><input id="op-date" class="fin" type="date" value=${f.date} onInput=${e => set("date", e.target.value)} onChange=${e => e.target.value && set("date", e.target.value)} /></div>`}
     </div>`}
     ${mode === "transfer" && html`<div class="fcard">
       <div class="frow"><span class="fic p-butter"><${Ic} n="tag" s=${18} /></span><label class="fl" for="op-name">Libellé</label><input id="op-name" class="fin" value=${f.name} onInput=${e => onName(e.target.value)} placeholder=${mode === "transfer" ? "Virement" : "Monoprix, loyer…"} autocomplete="off" /></div>
-      <div class="frow"><span class="fic p-lilac"><${Ic} n="cal" s=${18} /></span><label class="fl" for="op-date">${isSch ? "Prochaine échéance" : "Date"}</label><input id="op-date" class="fin" type="date" value=${f.date} onInput=${e => set("date", e.target.value)} onChange=${e => e.target.value && set("date", e.target.value)} /></div>
+      ${!isSch && html`<div class="frow"><span class="fic p-lilac"><${Ic} n="cal" s=${18} /></span><label class="fl" for="op-date">Date</label><input id="op-date" class="fin" type="date" value=${f.date} onInput=${e => set("date", e.target.value)} onChange=${e => e.target.value && set("date", e.target.value)} /></div>`}
     </div>
     <span class="fside">Au départ</span>
     <div class="fcard">
@@ -4508,25 +4513,20 @@ function OpSheet({kind, src, occ, acc, preset, close}) {
             <button type="button" class="link" onClick=${() => set("splits", [...f.splits, {cat: null, to: "", tr: true, amt: total > 0 ? amtStr(Math.max(0, total - splitSum)) : "", memo: ""}])}>+ Ajouter un virement</button></span>
           </div>`}
           ${hfP.length > 0 && html`<${HalfBlock} parts=${hfP} date=${base?.h50k ? base.h50k + "-01" : f.date} onCat=${(p, c) => setHfOv(o => ({...o, [p.hf + ":" + p.hi]: c}))} />`}</div>`}
-    <div class="fhead">Options</div>
+    <div class="fhead">${isSch ? "Quand" : "Options"}</div>
     <div class="fcard fopts">
     ${isSch ? html`
-      <div class="grid2">
+      <div class="frow" style="padding:0"><span class="fic p-lilac"><${Ic} n="cal" s=${18} /></span><label class="fl" for="op-date">Prochaine fois</label><input id="op-date" class="fin" type="date" value=${f.date} onInput=${e => set("date", e.target.value)} onChange=${e => e.target.value && set("date", e.target.value)} /></div>
+      ${(fk => html`<div class="fchips" role="group" aria-label="Rythme">${SCH_FREQS.map(([k, l, fr]) => html`<button type="button" class=${"chip-s" + (fk === k ? " on" : "")} aria-pressed=${fk === k} onClick=${() => k === "o" ? set("fother", true) : setF(y => ({...y, freq: fr, fother: false}))}>${l}</button>`)}</div>
+      ${fk === "o" && html`<div class="grid2">
         <${Field} label="Tous les" id="op-fn"><input id="op-fn" type="number" min="1" inputmode="numeric" value=${f.freq.n} onInput=${e => set("freq", {...f.freq, n: e.target.value})} /></${Field}>
         <${Field} label="Unité" id="op-fu"><select id="op-fu" value=${f.freq.u} onChange=${e => set("freq", {...f.freq, u: e.target.value})}><option value="d">jours</option><option value="w">semaines</option><option value="m">mois</option><option value="y">ans</option></select></${Field}>
-      </div>
+      </div>`}`)(f.fother ? "o" : (SCH_FREQS.find(([k, l, fr]) => fr && Number(f.freq.n) === fr.n && f.freq.u === fr.u) || ["o"])[0])}
       ${f.freq.u === "m" && html`<div class="offm p-mint">
         <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="t1">Sauf en</span>${f.offM.length > 0 && Number(f.freq.n) === 1 && html`<span class="offm-n">${12 - f.offM.length} mois sur 12</span>`}</div>
         <div class="offm-g" role="group" aria-label="Mois sans prélèvement">${MOIS_C.map((m, i) => { const on = f.offM.includes(i + 1); return html`<button type="button" class=${on ? "on" : ""} aria-pressed=${on} aria-label=${(on ? "Ne plus sauter " : "Sauter ") + MOIS_L[i]} onClick=${() => on ? set("offM", f.offM.filter(x => x !== i + 1)) : f.offM.length < 11 && set("offM", [...f.offM, i + 1].sort((a, b) => a - b))}>${m}</button>`; })}</div>
         <div class="offm-h">${f.offM.length ? "Pas de prélèvement en " + monthsList(f.offM) + ", chaque année." : "Touche un mois pour le sauter, chaque année."}</div>
-      </div>`}
-      <div class="grid2">
-        <${Field} label="Fin (facultatif)" id="op-end"><input id="op-end" type="date" value=${f.end || ""} onInput=${e => set("end", e.target.value)} /></${Field}>
-        <${Field} label="Échéances restantes" id="op-left"><input id="op-left" type="number" min="0" inputmode="numeric" placeholder="illimité" value=${f.left} onInput=${e => set("left", e.target.value)} /></${Field}>
-      </div>
-      <${Toggle} on=${f.auto} set=${v => set("auto", v)} label="Passer automatiquement" sub="L'opération est créée le jour de l'échéance, sans attendre ta validation." />
-      ${base && html`<${Toggle} on=${f.paused} set=${v => set("paused", v)} label="Suspendre" sub="Plus d'occurrences prévues tant que c'est activé." />`}
-      ${prSchOk(f.account, mode === "transfer" ? f.to : null) && html`<${Toggle} on=${!!f.prorata} set=${v => set("prorata", v)} label="Au prorata des salaires" sub=${f.prorata ? `Comptée chaque mois dans ton virement au ${accName(halfJoint())} et la ligne ${(PR().name || "").trim() || "de l'autre personne"} (${Math.round(prRatio(ym(today())) * 100)} / ${100 - Math.round(prRatio(ym(today())) * 100)})` : "Partager cette échéance au prorata de vos salaires"} />`}`
+      </div>`}`
     : html`
       ${!occ && html`<${Toggle} on=${f.st === "pointee" || f.st === "verrouillee"} set=${v => set("st", v ? "pointee" : "saisie")} label="Déjà passée à la banque" sub=${f.st === "pointee" || f.st === "verrouillee" ? "Comptée dans le solde validé" : f.st === "prevue" ? "Prévue : rien n'est encore débité" : "Comptée dans le solde validé une fois cochée"} />`}
       ${!isSch && !occ && mode === "expense" && isJointAcc(f.account) && html`<${Toggle} on=${!!f.half} set=${v => set("half", v)} label="Remboursement 50/50" sub=${f.half ? `Sa part s'ajoute à « Virement au ${accName(halfJoint())} (50/50) » depuis ton ${accName(halfFrom())} et à « ${halfLine()} », le ${dayShort1(halfDate(ym(f.date))).replace(/\.$/, "")}.` : null} />
@@ -4538,8 +4538,17 @@ function OpSheet({kind, src, occ, acc, preset, close}) {
           <${Field} label="Jusqu'au" id="op-re"><input id="op-re" type="date" value=${f.end} onInput=${e => set("end", e.target.value)} /></${Field}>
         </div>`}`}`}
     </div>
-    <button type="button" class="link flink" onClick=${() => set("more", !f.more)}>${f.more ? "Moins d'options" : "Plus d'options"}</button>
+    ${isSch && html`<div class="fhead">Jusqu'à quand</div>
+    <div class="fcard fopts">
+      ${(uk => html`<div class="fchips" role="group" aria-label="Jusqu'à quand">${[["none", "Sans fin"], ["date", "Jusqu'au…"], ["n", "Un nombre de fois"]].map(([k, l]) => html`<button type="button" class=${"chip-s" + (uk === k ? " on" : "")} aria-pressed=${uk === k} onClick=${() => setF(y => ({...y, until: k, ...(k === "none" ? {end: "", left: ""} : k === "date" ? {left: ""} : {end: ""})}))}>${l}</button>`)}</div>
+      ${uk === "date" && html`<${Field} label="Dernière fois le" id="op-end"><input id="op-end" type="date" value=${f.end || ""} onInput=${e => set("end", e.target.value)} /></${Field}>`}
+      ${uk === "n" && html`<${Field} label="Encore combien de fois ?" id="op-left"><input id="op-left" type="number" min="0" inputmode="numeric" placeholder="par exemple 6" value=${f.left} onInput=${e => set("left", e.target.value)} /></${Field}>`}`)(f.until || (f.end ? "date" : String(f.left ?? "").trim() !== "" ? "n" : "none"))}
+      ${prSchOk(f.account, mode === "transfer" ? f.to : null) && html`<${Toggle} on=${!!f.prorata} set=${v => set("prorata", v)} label="Au prorata des salaires" sub=${f.prorata ? `Comptée chaque mois dans ton virement au ${accName(halfJoint())} et la ligne ${(PR().name || "").trim() || "de l'autre personne"} (${Math.round(prRatio(ym(today())) * 100)} / ${100 - Math.round(prRatio(ym(today())) * 100)})` : "Partager cette échéance au prorata de vos salaires"} />`}
+    </div>`}
+    <button type="button" class="link flink" onClick=${() => set("more", !f.more)}>${isSch ? (f.more ? "Moins de réglages" : html`<span style="display:flex;flex-direction:column;align-items:flex-start;text-align:left">Plus de réglages<span class="flink-s">passer automatiquement, suspendre, budget, note…</span></span>`) : f.more ? "Moins d'options" : "Plus d'options"}</button>
     ${f.more && html`<div class="fcard fmore">
+      ${isSch && html`<${Toggle} on=${f.auto} set=${v => set("auto", v)} label="Passer automatiquement" sub="L'opération est créée le jour de l'échéance, sans attendre ta validation." />
+      ${base && html`<${Toggle} on=${f.paused} set=${v => set("paused", v)} label="Suspendre" sub="Plus d'occurrences prévues tant que c'est activé." />`}`}
       ${!isSch && html`      ${html`<${Field} label=${mode === "transfer" ? "Statut côté " + accName(f.account) : "Statut"}><${Seg} v=${f.st === "verrouillee" ? "pointee" : f.st} set=${v => set("st", v)} opts=${[["prevue","Prévue"], ["saisie","Créée"], ...(f.st === "importee" ? [["importee","Importée"]] : []), ["pointee","Validée"],["annulee","Annulée"]]} /></${Field}>`}
       ${mode === "transfer" && f.to && html`<${Field} label=${"Statut côté " + accName(f.to)}><${Seg} v=${f.st2 === "verrouillee" ? "pointee" : f.st2} set=${v => set("st2", v)} opts=${[["prevue","Prévue"],["saisie","Créée"],["pointee","Validée"]]} /></${Field}>`}`}
       <${Field} label="Note" id="op-com"><textarea id="op-com" value=${f.comment} onInput=${e => set("comment", e.target.value)} placeholder="Facultatif"></textarea></${Field}>
@@ -4869,24 +4878,42 @@ function CopySheet({title, text, close}) {
 
 /* ============ Échéancier ============ */
 const SCH_ACC = {v: ""};
+const SCH_FREQS = [["m1", "Chaque mois", {n: 1, u: "m"}], ["m2", "Tous les 2 mois", {n: 2, u: "m"}], ["y1", "Chaque année", {n: 1, u: "y"}], ["o", "Autre…", null]];
 function SchDetail({id, aid, close}) {
-  const x = A().sch[id]; if (!x) { close(); return null; }
+  const x = A().sch[id], [pick, setPick] = useState(false); if (!x) { close(); return null; }
   const v = amtFor(x, aid || x.account), np = nextPending(x), list = [];
   if (np) { let d = np, left = x.left != null ? x.left : null, g = 0; while (list.length < 3 && d && g++ < 60) { if (x.end && d > x.end) break; if (left != null && left <= 0) break; if (isOff(x, d)) { d = step(d, x.freq, x.anchor); continue; } if (!(x.skips || []).includes(d) && !A().tx["tx_s_" + x.id + "_" + d]) list.push(d); if (left != null) left--; d = step(d, x.freq, x.anchor); } }
-  const isM = x.freq?.u === "m" && (Number(x.freq.n) || 1) === 1, tr = (x.splits || []).find(sp => sp.to);
-  const when = (isM && np ? "Le " + (Number(np.slice(8)) === 1 ? "1er" : Number(np.slice(8))) + " de chaque mois" + (offOf(x) ? "," + offLabel(x) : "") : freqLabel(x.freq) + offLabel(x)) + " · " + (tr ? accName(x.account) + " → " + accName(tr.to) : accName(x.account));
-  return html`<${Sheet} title=${x.name} close=${close} left=${html`<button class="link" onClick=${close}>Fermer</button>`}>
-    <div style="text-align:center;padding:4px 0 6px">
+  const isM = x.freq?.u === "m" && (Number(x.freq.n) || 1) === 1, tr = (x.splits || []).find(sp => sp.to), day = np ? Number(np.slice(8)) : Number(x.anchor) || 0;
+  /* v87 (maquette A) : la fiche dit tout d'un coup d'œil : compte, catégorie, coût sur un an, jusqu'à quand, parts, prochaines dates */
+  const when = (isM && day ? "Le " + (day === 1 ? "1er" : day) + " de chaque mois" : freqLabel(x.freq)) + (offOf(x) ? ", sauf en " + monthsList(offOf(x)) : "");
+  const n = Number(x.freq?.n) || 1, u = x.freq?.u || "m", perY = u === "m" ? 12 / n - (n === 1 && offOf(x) ? offOf(x).length : 0) : u === "y" ? 1 / n : u === "w" ? 52 / n : 365 / n;
+  const sps = x.splits || [], sp0 = sps.length === 1 ? sps[0] : null, sg = x.amount < 0 ? -1 : 1;
+  const word = x.pay === "prelevement" ? "prélèvements" : x.pay === "virement" ? "virements" : "fois", payL = PAY[x.pay] && x.pay !== "autre" ? PAY[x.pay].toLowerCase() : "";
+  const until = x.end ? (x.left != null ? "encore " + x.left + " fois, jusqu'au " + dayY(x.end) : "le " + dayY(x.end)) : x.left != null ? "encore " + x.left + " fois" : "sans fin";
+  const dup = sps.length > 1 && sps.some((p, i) => !p.memo && sps.some((q, j) => j !== i && !q.memo && !p.to && !q.to && (p.cat || null) === (q.cat || null)));
+  const yS = d => P(d).toLocaleDateString("fr-FR", {weekday: "short"}) + " " + dayShort(d) + (d.slice(0, 4) !== today().slice(0, 4) ? " " + d.slice(0, 4) : "");
+  const amtAt = d => { const o = (x.ov || {})[d]; return o && o.amount != null ? (aid && aid !== x.account ? -o.amount : o.amount) : null; };
+  const setCat = c => { Store.put({...x, splits: [{...sp0, cat: c || null, bdg: null}]}); setPick(false); toast(c ? "Catégorie : " + catName(c) : "Sans catégorie"); };
+  return html`<${Sheet} title=${x.name} close=${close} left=${html`<button class="link" onClick=${close}>Fermer</button>`} right=${html`<button class="link" onClick=${() => { close(); setTimeout(() => SHEET.open({type: "op", kind: "sch", src: x}), 40); }}>Modifier</button>`}>
+    <div style="text-align:center;padding:4px 0 2px">
       <div style=${"font-family:var(--display);font-size:40px;font-weight:700;letter-spacing:-0.02em;color:" + (v > 0 ? "var(--pos)" : "var(--ink)")}>${fmt(v, true)}</div>
-      <div class="muted" style="font-size:14px">${when}</div>
-      ${(x.left != null || x.end) && html`<div class="muted" style="font-size:13px;margin-top:2px">${x.left != null ? "Encore " + x.left + " fois" + (x.end ? ", jusqu'au " + dayY(x.end) : "") : "Jusqu'au " + dayY(x.end)}</div>`}
+      <div class="muted" style="font-size:15px">${when}</div>
     </div>
+    <div class="card sdc">
+      <div class="sdr"><span class="fic p-sky"><${Ic} n=${tr && sp0 ? "swap" : "wallet"} s=${18} /></span><span class="grow sdl">Compte</span><span class="sdv">${tr && sp0 ? accName(x.account) + " → " + accName(tr.to) : accName(x.account)}${payL && html`<small>${payL}</small>`}</span></div>
+      ${sp0 && !sp0.to && html`<div class="sdr"><span class="fic p-mint"><${Ic} n="tag" s=${18} /></span><span class="grow sdl">Catégorie</span>${sp0.cat ? html`<button class="sdv sdv-b" onClick=${() => setPick(!pick)} aria-expanded=${pick}>${catName(sp0.cat)}</button>` : html`<span class="sdv muted" style="font-weight:600">sans catégorie</span><button class="sd-pick" onClick=${() => setPick(!pick)} aria-expanded=${pick}>Choisir</button>`}</div>
+        ${pick && html`<div class="fpgrid" style="margin:0 12px 12px"><${CatGrid} v=${sp0.cat || null} income=${x.amount > 0} onPick=${setCat} /></div>`}`}
+      ${perY > 0 && html`<div class="sdr"><span class="fic p-butter"><${Ic} n="repeat" s=${18} /></span><span class="grow sdl">Par an</span><span class="sdv">${fmt(r2(Math.abs(v) * perY) * (v > 0 ? 1 : 1))}${Number.isInteger(perY) && html`<small>${perY} ${perY > 1 ? word : word === "fois" ? "fois" : word.replace(/s$/, "")}</small>`}</span></div>`}
+      <div class="sdr"><span class="fic p-lilac"><${Ic} n="target" s=${18} /></span><span class="grow sdl">Jusqu'à</span><span class="sdv">${until}</span></div>
+    </div>
+    ${sps.length > 1 && html`<div><div class="fgh" style="padding:0 2px 8px">Ventilation · ${sps.length} parts</div><div class="card sdc">${sps.map(p => html`<div class="sdr">${p.to ? html`<span class="fic p-sky"><${Ic} n="swap" s=${16} /></span>` : html`<${CatGlyph} id=${p.cat} box=${32} s=${16} />`}<span class="grow"><span class="t1" style="display:block;font-size:15px;font-weight:600">${p.to ? "→ " + accName(p.to) + (p.cat ? " · " + catName(p.cat) : "") : p.cat ? catName(p.cat) : "sans catégorie"}</span>${p.memo && html`<span class="muted" style="font-size:13px">${p.memo}</span>`}</span><span class="sdv">${fmt(r2(p.amount * sg))}</span></div>`)}</div>
+      ${dup && html`<p class="help" style="margin:8px 2px 0">Plusieurs parts portent le même nom : « Modifier », puis « Options de la part », pour donner une note à chacune.</p>`}</div>`}
     ${offOf(x) && isM && html`<div><div class="fgh" style="padding:0 2px 8px">Sur une année</div><div class="ystrip" role="img" aria-label=${"Prélevée " + (12 - offOf(x).length) + " mois sur 12, pas en " + monthsList(offOf(x))}>${MOIS_C.map((m, i) => { const off = offOf(x).includes(i + 1); return html`<span class="yc"><span class=${"c" + (off ? " off" : "")}><${Ic} n=${off ? "x" : "check"} s=${13} w=${2.4} /></span><span class=${"m" + (off ? " off" : "")}>${m.replace(".", "")}</span></span>`; })}</div></div>`}
-    ${list.length > 0 && html`<div><div class="fgh" style="padding:0 2px 8px">Prochaines dates</div><div style="display:flex;gap:8px">${list.map(d => html`<span style="flex:1;text-align:center;padding:10px 0;border-radius:12px;background:color-mix(in srgb,var(--ink) 7%,transparent);font-size:14px;font-weight:600">${dayShort(d)}${d.slice(0, 4) !== today().slice(0, 4) ? " " + d.slice(2, 4) : ""}</span>`)}</div></div>`}
+    ${list.length > 0 && html`<div><div class="fgh" style="padding:0 2px 8px">${list.length > 1 ? "Les " + list.length + " prochaines" : "La prochaine"}</div><div class="card sdc">${list.map(d => { const o = amtAt(d); return html`<div class="sdr sdn"><span class="grow" style="font-size:15px;font-weight:600">${yS(d)}${o != null && html`<span class="muted" style="font-size:12.5px;font-weight:500"> · modifiée</span>`}</span><span class="sdv">${fmt(o != null ? o : v, true)}</span></div>`; })}</div></div>`}
     ${!np && html`<div class="help" style="text-align:center">${x.paused ? "Échéance suspendue." : "Plus de date à venir."}</div>`}
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px">
-      <button class="btn pri" onClick=${() => { close(); setTimeout(() => SHEET.open({type: "op", kind: "sch", src: x}), 40); }}>Modifier</button>
-      ${np ? html`<button class="btn" onClick=${() => { Store.put({...x, skips: [...(x.skips || []), np]}); close(); toast("Le " + dayShort(np) + " est sauté"); }}>Sauter la prochaine</button>` : html`<button class="btn" onClick=${() => { Store.put({...x, paused: !x.paused}); close(); }}>${x.paused ? "Reprendre" : "Suspendre"}</button>`}
+    <div style=${"display:grid;gap:10px;margin-top:6px;grid-template-columns:" + (np ? "1fr 1fr" : "1fr")}>
+      ${np && html`<button class="btn" onClick=${() => { Store.put({...x, skips: [...(x.skips || []), np]}); close(); toast("Le " + dayShort(np) + " est sauté"); }}>Sauter le ${dayShort(np)}</button>`}
+      <button class="btn" onClick=${() => { Store.put({...x, paused: !x.paused}); close(); toast(x.paused ? "Échéance reprise" : "Échéance suspendue"); }}>${x.paused ? "Reprendre" : "Suspendre"}</button>
     </div>
     <button class="link" style="color:var(--neg);font-size:15px;padding:12px;width:100%" onClick=${() => confirmIt("Supprimer cette échéance ?", "Les opérations déjà passées restent dans tes comptes.", "Supprimer", () => { Store.del(x); close(); toast("Échéance supprimée"); })}>Supprimer l'échéance</button>
   </${Sheet}>`;
