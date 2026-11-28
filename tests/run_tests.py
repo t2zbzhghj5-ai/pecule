@@ -1691,7 +1691,7 @@ def alerte_cinquante_cinquante(br, url):
 
 @test
 def previsions_variation(br, url):
-    """Prévisions : sous le montant, l'écart avec la barre d'avant (entourée), ou avec aujourd'hui pour la première."""
+    """Prévisions : sous le montant, l'écart avec la barre d'avant (entourée) ; v86 : plus de comparaison avec aujourd'hui, tendance et montants sur les barres."""
     a = App(br, url)
     a.import_ic(FICTIF)
     pg = a.pg
@@ -1715,7 +1715,15 @@ def previsions_variation(br, url):
         check(pg.locator(".pring").count() == 1, "barre d'avant non entourée")
     bars.nth(0).click()
     a.wait(300)
-    check("aujourd'hui" in line() and pg.locator(".pring").count() == 0, "première barre : %r" % line())
+    check(pg.locator(".pvar").count() == 0 and pg.locator(".pring").count() == 0, "première barre : plus de comparaison avec aujourd'hui")
+    # v86 (maquette A) : « il te restera », tendance, lignes repères, montants sur les barres, pastille du compte à sa couleur
+    card = pg.locator("main section.card.rblock").inner_text().replace("\u202f", " ").replace("\xa0", " ")
+    check("il te restera" in card and "chaque mois" in card or "stable" in card, "phrase de tendance : %r" % card[-200:])
+    check(pg.locator("main .pbl").count() >= 3, "montants sur les barres : %d" % pg.locator("main .pbl").count())
+    check("par rapport à aujourd'hui" not in a.body() and "Touche une barre" not in a.body(), "anciens textes encore là")
+    check("tinted p-" in (pg.locator('header [aria-label^="Changer de compte"]').get_attribute("class") or ""), "pastille du compte sans sa couleur")
+    pg.locator("main .seg button", has_text="24 mois").click(); a.wait(500)
+    check(bars.count() >= 24 and a.js("return D.S().prevSpan;") == 24, "24 mois : %d barres" % bars.count())
     a.no_errors("prévisions, écart entre deux mois")
     a.close()
 

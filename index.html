@@ -349,6 +349,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .h50cmp .card.on{border:2px solid var(--accent);padding:9px 11px}
 .tag.acc{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .pvar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px;min-height:24px;margin-top:2px}
+.ptag{align-self:flex-start;margin-top:6px;font-size:12px;font-weight:700;background:var(--track);color:var(--pi-butter);border-radius:8px;padding:3px 8px}.ptrend{font-size:14px;line-height:1.4;margin-top:10px}.ptrend b{color:var(--pn-butter)}
+.pgl{position:absolute;right:0;border-top:1px dashed color-mix(in srgb,var(--pi-butter) 30%,transparent)}.pgl-l{position:absolute;left:0;font-size:10px;line-height:14px;color:var(--pi-butter);text-align:right;white-space:nowrap;pointer-events:none}
+.pbl{position:absolute;left:50%;transform:translateX(-50%);font-size:10px;font-weight:700;color:var(--pi-butter);white-space:nowrap;pointer-events:none}.pbl.on{color:var(--pn-butter)}
+.plinks{display:grid;grid-template-columns:1fr 1fr;gap:10px}.plink{border:0;border-radius:20px;padding:14px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:var(--pb);color:var(--pi);font:inherit;text-align:left;min-height:44px}.plink b{font-size:16px}.plink span{font-size:13px;line-height:1.3}
 .pvar-v{display:inline-flex;align-items:center;gap:4px;font-weight:700;font-variant-numeric:tabular-nums}
 .pring{position:absolute;left:-3px;right:-3px;border:1.5px solid;border-radius:8px;pointer-events:none}
 .st-card{display:flex;align-items:center;gap:12px;padding:14px;width:100%;text-align:left;color:inherit;font:inherit;min-height:68px;border:0;background:var(--surface)}
@@ -1406,7 +1410,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 85;
+const APP_VERSION = 86;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1440,7 +1444,8 @@ const NEWS = {
   82: ["Échéancier plus clair : ce qu'il reste chaque mois après les échéances, la liste rangée par jour du mois, et le débit des cartes, le 50/50 et le prêt avec leur date et leur montant."],
   83: ["Analyses en questions : combien tu as mis de côté, où part ton argent, ce qui change, les mois à venir.", "Nouveau : « Ranger maintenant » pour donner une catégorie aux dépenses qui n'en ont pas, en un geste."],
   84: ["Accueil plus lisible : la date une seule fois par jour, les noms en entier, une légende ◷ prévue · ○ à valider.", "Les budgets qui n'ont pas encore commencé montrent leur montant."],
-  85: ["Budgets : une poche à la couleur de chaque compte, avec ce qu'il reste en haut.", "Le montant habituel d'un budget s'affiche quand celui du mois est ajusté.", "Réorganiser, supprimer et les budgets masqués sont dans « ··· »."]
+  85: ["Budgets : une poche à la couleur de chaque compte, avec ce qu'il reste en haut.", "Le montant habituel d'un budget s'affiche quand celui du mois est ajusté.", "Réorganiser, supprimer et les budgets masqués sont dans « ··· »."],
+  86: ["Prévisions plus lisibles : « il te restera », des montants sur les barres, des lignes repères et la tendance d'un mois à l'autre.", "Plus de comparaison avec le solde d'aujourd'hui, qui inquiétait pour rien."]
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","set","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -3454,28 +3459,43 @@ function Previsions() {
   const pv = (() => { if (!a || a.type === "pret") return {out: [], now: null}; const ser = dailySeries([id], t, addMonths(t, N + 1)), byD = {}; for (const p of ser) byD[p[0]] = p[1];
     const out = []; let E = accPeriod(a)[1], k = 0; while (out.length < N && k++ < N * 3 + 4) { if (byD[E] != null) out.push([E, byD[E]]); E = accPeriod({...a, restEnd: null}, addDays(E, 1))[1]; } return {out, now: byD[t] ?? null}; })(), pts = pv.out;
   const [sel, setSel] = useState(() => Math.max(0, a ? pts.findIndex(p => p[0] === restEndOf(a)) : 0)), i0 = Math.min(sel, Math.max(0, pts.length - 1));
-  /* Écart avec la période d'avant (ou avec aujourd'hui pour la première barre) */
-  const prevV = i0 > 0 ? pts[i0 - 1]?.[1] : pv.now, dv = pts.length && prevV != null ? r2(pts[i0][1] - prevV) : null, prevL = i0 > 0 && pts[i0 - 1] ? "au " + dayShort(pts[i0 - 1][0]) : "à aujourd'hui";
-  const vals = pts.map(p => p[1]), mn = Math.min(0, ...vals), mx = Math.max(0, ...vals), H = 170, sc = v => (v - mn) / ((mx - mn) || 1) * (H - 10), zero = Math.round(H - 5 - sc(0));
-  return html`<header class="top" style="align-items:center"><${AccPill} /></header>
+  /* v86 (maquette A) : l'écart se compare à la barre d'avant ; plus de comparaison avec le solde d'aujourd'hui pour la première */
+  const prevV = i0 > 0 ? pts[i0 - 1]?.[1] : null, dv = pts.length && prevV != null ? r2(pts[i0][1] - prevV) : null, prevL = i0 > 0 && pts[i0 - 1] ? "au " + dayShort(pts[i0 - 1][0]) : "";
+  const vals = pts.map(p => p[1]), mn = Math.min(0, ...vals), mx = Math.max(0, ...vals), H = 170, TOP = 18, sc = v => (v - mn) / ((mx - mn) || 1) * (H - TOP - 6), zero = Math.round(H - 4 - sc(0));
+  const yr = d => d.slice(0, 4) !== t.slice(0, 4) ? " " + d.slice(0, 4) : "", dS = d => dayShort(d) + yr(d);
+  /* Lignes repères (1 000 €, 2 000 €…) : un pas rond, trois lignes au plus */
+  const gstep = (() => { const r = mx - mn; if (r <= 0) return 0; const p10 = Math.pow(10, Math.floor(Math.log10(r / 3))); for (const m of [1, 2, 5, 10]) if (r / (m * p10) <= 3) return m * p10; return 10 * p10; })();
+  const glines = []; if (gstep) for (let g = Math.ceil(mn / gstep) * gstep; g <= mx; g += gstep) if (Math.abs(g) > .5) glines.push(g);
+  const GL = glines.length ? 30 : 0, fmtK = g => Math.abs(g) >= 1000 && Math.abs(g) % 1000 === 0 ? (g < 0 ? "−" : "") + Math.abs(g) / 1000 + " k€" : fmt0(g).replace(/\s/g, "\u202f");
+  const iMin = vals.indexOf(Math.min(...vals)), labeled = new Set([0, pts.length - 1, i0, ...(N === 12 ? [3, 6, 9] : [])]);
+  /* Tendance : écart moyen d'une période à l'autre */
+  const avg = pts.length > 1 ? (vals[vals.length - 1] - vals[0]) / (vals.length - 1) : 0, avgR = Math.abs(avg) >= 50 ? Math.round(avg / 10) * 10 : Math.round(avg);
+  const neg = pts.filter(p => p[1] < 0), last = pts[pts.length - 1];
+  const dEnd = pts.length ? Number(pts[0][0].slice(8)) : 0, monthEnd = pts.length > 0 && pts.every(p => p[0] === eom(ym(p[0])));
+  const sub = monthEnd ? "Ce qu'il te restera à chaque fin de mois" : "Ce qu'il te restera chaque " + (dEnd === 1 ? "1er" : dEnd) + " du mois";
+  return html`<header class="top" style="align-items:center"><${AccPill} tint /></header>
   <main class="scr wide" style="gap:14px">
-    <div style="padding:0 4px"><h1 style="margin:4px 0 2px;font-family:var(--display);font-size:28px;font-weight:700;letter-spacing:-0.02em">Prévisions</h1><div class="muted" style="font-size:14px">Restant en fin de période, sur ${N} mois</div>
-      <div role="group" aria-label="Durée des prévisions" style="display:flex;gap:6px;margin-top:10px">${[12, 24, 36].map(n => html`<button class=${"chip-s" + (N === n ? " on" : "")} aria-pressed=${N === n} onClick=${() => { setSel(0); Store.put({...S(), k: "set", id: "set_main", prevSpan: n}); }}>${n} mois</button>`)}</div></div>
+    <div style="padding:0 4px"><h1 style="margin:4px 0 2px;font-family:var(--display);font-size:28px;font-weight:700;letter-spacing:-0.02em">Prévisions</h1><div class="muted" style="font-size:14px">${pts.length ? sub : "Ce qu'il te restera, période après période"}</div></div>
     ${pts.length ? html`<section class="card rblock pv" style="padding:20px 18px 16px">
-      <div class="muted" style="font-size:13px">Restant au ${dayShort(pts[i0][0])} ${pts[i0][0].slice(0, 4)}</div>
-      <div style=${"font-family:var(--display);font-size:40px;font-weight:700;letter-spacing:-.03em;line-height:1.15;color:" + (pts[i0][1] < 0 ? "var(--neg)" : "var(--pn-butter)")}>${fmt(pts[i0][1])}</div>
+      <div style="font-size:14px">Le ${dS(pts[i0][0])}, il te restera</div>
+      <div style=${"font-family:var(--display);font-size:42px;font-weight:700;letter-spacing:-.03em;line-height:1.12;color:" + (pts[i0][1] < 0 ? "var(--neg)" : "var(--pn-butter)")}>${fmt(pts[i0][1])}</div>
+      ${pts.length > 1 && i0 === iMin && html`<span class="ptag">le plus bas des ${pts.length} mois</span>`}
       ${dv != null && html`<div class="pvar">${Math.abs(dv) < .005 ? html`<span class="muted">Identique ${prevL}</span>` : html`<span class="pvar-v" style=${"color:color-mix(in srgb, " + (dv > 0 ? "var(--pos)" : "var(--low)") + " 72%, var(--ink))"}><${Ic} n=${dv > 0 ? "up" : "down"} s=${15} />${fmt(dv, true)}</span><span class="muted">par rapport ${prevL}</span>`}</div>`}
-      <div style=${`position:relative;height:${H}px;margin-top:14px;display:grid;grid-template-columns:repeat(${pts.length},minmax(0,1fr));gap:${gap}px`}>
+      <div style="position:relative;margin-top:12px">
+      ${glines.map(g => { const y = Math.round(H - 4 - sc(g)); return html`<div aria-hidden="true" class="pgl" style=${`top:${y}px;left:${GL}px`}></div><span aria-hidden="true" class="pgl-l" style=${`top:${y - 7}px;width:${GL - 5}px`}>${fmtK(g)}</span>`; })}
+      <div style=${`position:relative;height:${H}px;margin-left:${GL}px;display:grid;grid-template-columns:repeat(${pts.length},minmax(0,1fr));gap:${gap}px`}>
         <div aria-hidden="true" style=${`position:absolute;left:0;right:0;top:${zero}px;border-top:1.5px dashed color-mix(in srgb,var(--pi-butter) 40%,transparent)`}></div>
         ${pts.map((p, i) => { const h = Math.max(3, Math.abs(sc(p[1]) - sc(0))), top = p[1] >= 0 ? zero - h : zero, col = p[1] < 0 ? "var(--pv-neg)" : i === i0 ? "var(--pn-butter)" : "var(--pv-bar)";
-          return html`<button onClick=${() => setSel(i)} aria-pressed=${i === i0} aria-label=${dayShort(p[0]) + " : " + fmt(p[1])} style=${`position:relative;height:${H}px;border:0;background:none;padding:0`}><span style=${`position:absolute;left:0;right:0;top:${top}px;height:${h}px;border-radius:7px;background:${col}`}></span>${i === i0 - 1 && html`<span class="pring" aria-hidden="true" style=${`top:${top - 4}px;height:${h + 8}px;border-color:var(--pn-butter);border-width:2px;border-radius:10px`}></span>`}</button>`; })}
-      </div>
-      <div style=${`display:grid;grid-template-columns:repeat(${pts.length},minmax(0,1fr));gap:${gap}px;margin-top:6px`}>${pts.map((p, i) => html`<span style=${"font-size:10px;text-align:center;white-space:nowrap;overflow:visible;color:" + (i === i0 ? "var(--pn-butter);font-weight:700" : "var(--pi-butter)")}>${step === 1 || i % step === 0 ? monthShort(p[0]).replace(".", "") : ""}</span>`)}</div>
-    </section>
-    <div class="help" style="padding:0 4px">Touche une barre pour voir la période : l'écart se compare à la barre d'avant (entourée). En rose, les périodes où le compte passerait sous zéro.</div>` : html`<div class="card"><div class="empty">Pas de prévision pour ce compte.</div></div>`}
-    <div style="display:flex;flex-direction:column;gap:8px">
-      <button class="row prow p-sky" onClick=${() => NAV.tab("echeancier")}><${Ic} n="repeat" /><span class="grow"><div class="t1">Échéancier</div><div class="t2">Prélèvements, virements et revenus programmés</div></span><span style="color:var(--pi)">›</span></button>
-      <button class="row prow p-lilac" onClick=${() => NAV.tab("analyses")}><${Ic} n="chart" /><span class="grow"><div class="t1">Analyses</div><div class="t2">Dépenses par catégorie, évolution du solde</div></span><span style="color:var(--pi)">›</span></button>
+          return html`<button onClick=${() => setSel(i)} aria-pressed=${i === i0} aria-label=${dayShort(p[0]) + " : " + fmt(p[1])} style=${`position:relative;height:${H}px;border:0;background:none;padding:0`}><span style=${`position:absolute;left:0;right:0;top:${top}px;height:${h}px;border-radius:7px;background:${col}`}></span>${labeled.has(i) && html`<span class=${"pbl" + (i === i0 ? " on" : "")} aria-hidden="true" style=${`top:${(p[1] >= 0 ? top : zero) - 15}px`}>${fmt0(p[1]).replace(/\s?€$/, "")}</span>`}${i === i0 - 1 && html`<span class="pring" aria-hidden="true" style=${`top:${top - 4}px;height:${h + 8}px;border-color:var(--pn-butter);border-width:2px;border-radius:10px`}></span>`}</button>`; })}
+      </div></div>
+      <div style=${`display:grid;grid-template-columns:repeat(${pts.length},minmax(0,1fr));gap:${gap}px;margin-top:6px;margin-left:${GL}px`}>${pts.map((p, i) => html`<span style=${"font-size:10px;text-align:center;white-space:nowrap;overflow:visible;color:" + (i === i0 ? "var(--pn-butter);font-weight:700" : "var(--pi-butter)")}>${step === 1 || i % step === 0 ? monthShort(p[0]).replace(".", "") : ""}</span>`)}</div>
+      ${pts.length > 1 && html`<div class="ptrend">${Math.abs(avg) < 5 ? html`Ensuite, à peu près stable : <b>${fmt0(last[1])}</b> le ${dS(last[0])}.` : avg > 0 ? html`Ensuite, environ <b>+${fmt0(avgR)} de plus chaque mois</b> : ${fmt0(last[1])} le ${dS(last[0])}.` : html`Ensuite, environ <b>${fmt0(-avgR)} de moins chaque mois</b> : ${fmt0(last[1])} le ${dS(last[0])}.`}</div>`}
+      ${neg.length > 0 && html`<div class="ptrend" style="color:var(--neg);font-weight:600">${neg.length === 1 ? "Un mois sous zéro" : neg.length + " mois sous zéro"}, d'abord le ${dS(neg[0][0])} (${fmt0(neg[0][1])}).</div>`}
+    </section>` : html`<div class="card"><div class="empty">Pas de prévision pour ce compte.</div></div>`}
+    <${Seg} v=${String(N)} set=${v => { setSel(0); Store.put({...S(), k: "set", id: "set_main", prevSpan: Number(v)}); }} opts=${[["12", "12 mois"], ["24", "24 mois"], ["36", "36 mois"]]} />
+    <div class="plinks">
+      <button class="plink p-sky" onClick=${() => NAV.tab("echeancier")}><${Ic} n="repeat" s=${20} /><b>Échéancier</b><span>Ce qui revient chaque mois</span></button>
+      <button class="plink p-lilac" onClick=${() => NAV.tab("analyses")}><${Ic} n="chart" s=${20} /><b>Analyses</b><span>Où part ton argent, ce que tu mets de côté</span></button>
     </div>
   </main>`;
 }
