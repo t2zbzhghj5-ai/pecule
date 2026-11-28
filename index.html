@@ -402,6 +402,19 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .schsum .v{font-family:var(--display);font-size:16px;font-weight:700;white-space:nowrap;letter-spacing:-.01em}.schsum .v.pos{color:var(--pos)}.schsum .v.bad{color:var(--neg)}
 .schsum-r{background:var(--aov);border-radius:12px;padding:4px 6px;margin:-4px 0}.schsum-r .v{font-weight:800}.schsum .n{font-size:13px;color:var(--pi)}
 .sch2 .row .t1,.sch2 .row .t2{white-space:normal}.sch2 .sec-h .muted{font-size:13px}
+/* v83 : Analyses, une question par carte */
+.rq{background:var(--card);border-radius:24px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}.rq[class*=" p-"]{background:var(--pb)}
+.rq-t{margin:0;font-size:15px;font-weight:700;color:var(--muted);line-height:1.3}.rq[class*=" p-"] .rq-t{color:var(--pi)}
+.rq-big{font-family:var(--display);font-size:34px;font-weight:800;letter-spacing:-.02em;line-height:1.1}.rq-big.bad{color:var(--neg)}
+.rq-s{font-size:14px;color:var(--muted);line-height:1.4}.rq[class*=" p-"] .rq-s{color:var(--pi)}.rq-l{align-self:flex-start;font-size:15px;padding:4px 0}.rq-go{align-self:flex-start}
+.rq-bar{border:0;background:none;padding:0;font:inherit;color:var(--ink);text-align:left;display:flex;flex-direction:column;gap:4px;cursor:pointer}
+.rq-bl{display:flex;justify-content:space-between;gap:8px;font-size:15px}.rq-bt{display:block;height:8px;border-radius:4px;background:var(--surface2);overflow:hidden}.rq-bt i{display:block;height:8px;border-radius:4px}
+.rq-ch{border:0;background:none;padding:6px 0;font:inherit;color:var(--ink);display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;text-align:left;cursor:pointer;font-size:15px}
+.rq-ch .up{color:var(--neg);font-weight:700}.rq-ch .down{color:var(--pos);font-weight:700}.rq-ch .muted{font-size:13px;width:100%}
+.rgr-bar{display:block;height:8px;border-radius:4px;background:var(--aov);overflow:hidden}.rgr-bar i{display:block;height:8px;background:var(--pi)}
+.rgr-it{padding:12px 14px;display:flex;flex-direction:column;gap:8px}.rgr-it+.rgr-it{border-top:1px solid var(--line)}.rgr-it.ok{opacity:.65}
+.rgr-h{display:flex;align-items:center;gap:10px}.rgr-ch .chip:not(.on){background:var(--surface);border:1px solid var(--line)}.rgr-h .t1{white-space:normal}.rgr-ch{display:flex;flex-wrap:wrap;gap:6px}
+.rgr-ok{display:flex;align-items:center;gap:8px;color:var(--pos);font-weight:600;font-size:14px}.rgr-ok .link{margin-left:auto}
 .p-peach{--pb:var(--p-peach);--pi:var(--pi-peach)}.p-mint{--pb:var(--p-mint);--pi:var(--pi-mint)}.p-rose{--pb:var(--p-rose);--pi:var(--pi-rose)}
 /* v64 : budget à plusieurs enveloppes (séjours) en pleine largeur ; choix du séjour dans la fiche */
 .bwide{grid-column:1/-1;background:var(--card);border-radius:26px;display:flex;flex-direction:column;min-width:0}
@@ -1382,7 +1395,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 82;
+const APP_VERSION = 83;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1413,7 +1426,8 @@ const NEWS = {
   79: ["Sécurité des données : Pécule te prévient tout de suite si l'enregistrement échoue, et ne remplace jamais des données qu'il n'arrive pas à lire.", "Une copie de tes données est gardée avant chaque mise à jour, restauration, import ou effacement : Réglages › Sauvegarde › Copies de sécurité."],
   80: ["Écran Comptes plus clair : chaque compte dans une poche de sa couleur, avec ce qu'il restera après le prévu ; chaque carte avec son prochain débit.", "En haut : ce que tu as à la banque aujourd'hui, et ce que les cartes prendront à leur prochain débit."],
   81: ["Page d'un compte sur une seule page : en-tête à sa couleur, puis ce qui reste à valider, ce qui est prévu jusqu'à la fin de la période et les opérations validées.", "La loupe en haut ouvre toutes les opérations (recherche, filtres, sélection). Le + du bas saisit sur le compte ouvert."],
-  82: ["Échéancier plus clair : ce qu'il reste chaque mois après les échéances, la liste rangée par jour du mois, et le débit des cartes, le 50/50 et le prêt avec leur date et leur montant."]
+  82: ["Échéancier plus clair : ce qu'il reste chaque mois après les échéances, la liste rangée par jour du mois, et le débit des cartes, le 50/50 et le prêt avec leur date et leur montant."],
+  83: ["Analyses en questions : combien tu as mis de côté, où part ton argent, ce qui change, les mois à venir.", "Nouveau : « Ranger maintenant » pour donner une catégorie aux dépenses qui n'en ont pas, en un geste."]
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","set","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -3180,45 +3194,6 @@ function monoPath(P) {
 }
 function niceStep(range, n) { const raw = range / Math.max(1, n), p = Math.pow(10, Math.floor(Math.log10(raw || 1))); for (const k of [1, 2, 2.5, 5, 10]) if (k * p >= raw) return k * p; return 10 * p; }
 const fmtAxis = v => { const a = Math.abs(v), sg = v < 0 ? "−" : ""; if (a >= 1e6) return sg + (Math.round(a / 1e5) / 10).toString().replace(".", ",") + " M€"; if (a >= 1000) return sg + (Math.round(a / 100) / 10).toString().replace(".", ",") + " k€"; return sg + Math.round(a) + " €"; };
-function ZeroChart({series, pts, span = 12}) {
-  const [sel, setSel] = useState(1);
-  if (!series || series.length < 2 || !pts || pts.length < 2) return null;
-  const W = 340, H = 158, top = 14, bot = 18, L = 42, R = 10;
-  const vals = pts.map(p => p[1]), loV = Math.min(...vals), hiV = Math.max(...vals);
-  // Échelle « zoomée » autour de 0 : 100, 200, 500, 1 k, 2 k, 5 k… sont régulièrement espacés
-  const C = 50, tf = v => Math.sign(v) * Math.log10(1 + Math.abs(v) / C);
-  const NICE = [100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5, 1e6];
-  const mx = hiV > 0 ? (NICE.find(v => v >= hiV) || hiV) : 100, mn = loV < -100 ? -(NICE.find(v => v >= -loV) || -loV) : -100;
-  const t0 = P(series[0][0]).getTime(), t1 = P(series[series.length - 1][0]).getTime(), mxT = tf(mx), mnT = tf(mn);
-  const xd = d => L + (P(d).getTime() - t0) / ((t1 - t0) || 1) * (W - L - R), y = v => top + (H - top - bot) * (mxT - tf(v)) / ((mxT - mnT) || 1), y0 = y(0);
-  const Pt = pts.map(p => [xd(p[0]), y(p[1])]);
-  const line = Pt.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1)).join(""), area = line + `L${Pt[Pt.length - 1][0]},${y0}L${Pt[0][0]},${y0}Z`;
-  const id0 = "z" + Math.random().toString(36).slice(2, 7);
-  let yt = [0, ...NICE.filter(v => v <= mx), ...NICE.filter(v => v <= -mn).map(v => -v)];
-  const gap = l => { const ys = l.map(y).sort((a, b) => a - b); let g = Infinity; for (let i = 1; i < ys.length; i++) g = Math.min(g, ys[i] - ys[i - 1]); return g; };
-  const keepEnds = v => v === mx || v === mn || v === 0;
-  if (gap(yt) < 11) yt = yt.filter(v => keepEnds(v) || ![2e3, 2e4, 2e5].includes(Math.abs(v)));
-  if (gap(yt) < 11) yt = yt.filter(v => keepEnds(v) || Math.abs(v) !== 200);
-  if (gap(yt) < 11) yt = yt.filter(v => keepEnds(v) || /^10*$/.test(String(Math.abs(v))));
-  const months = []; { let k = ymAdd(ym(series[0][0]), 1); const every = span <= 6 ? 1 : span <= 12 ? 2 : span <= 24 ? 3 : 0; let n = 0; while (k + "-01" <= series[series.length - 1][0]) { months.push([k + "-01", every ? n % every === 0 : k.endsWith("-01")]); k = ymAdd(k, 1); n++; } }
-  const si = Math.min(Math.max(1, sel), pts.length - 1), sp = pts[si];
-  const showAll = pts.length <= 7;
-  return html`<div style="position:relative">
-    <svg class="chart" viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${"Restant prévu chaque mois : " + pts.slice(1).map(p => dayShort(p[0]) + " " + fmt0(p[1])).join(", ")}>
-    <defs><clipPath id=${id0 + "a"}><rect x="0" y="0" width=${W} height=${y0} /></clipPath><clipPath id=${id0 + "b"}><rect x="0" y=${y0} width=${W} height=${H} /></clipPath></defs>
-    ${yt.map(v => html`<line x1=${L} x2=${W - R} y1=${y(v)} y2=${y(v)} stroke=${v === 0 ? "var(--ink)" : "var(--line)"} stroke-width=${v === 0 ? 1.4 : 1} opacity=${v === 0 ? .6 : 1} stroke-dasharray=${v === 0 ? "" : "3 4"} /><text x=${L - 6} y=${y(v) + 4} text-anchor="end" style=${v === 0 ? "font-weight:800;fill:var(--ink)" : ""}>${fmtAxis(v)}</text>`)}
-    ${months.map(([d, lab]) => html`<line x1=${xd(d)} x2=${xd(d)} y1=${H - bot} y2=${H - bot + 3} stroke="var(--muted)" opacity=".5" />${lab && html`<text x=${xd(d)} y=${H - 5} text-anchor="middle">${span > 24 ? d.slice(0, 4) : monthShort(d)}</text>`}`)}
-    <path d=${area} fill="var(--accent)" opacity=".12" clip-path=${`url(#${id0}a)`} />
-    <path d=${area} fill="var(--low)" opacity=".16" clip-path=${`url(#${id0}b)`} />
-    <path d=${line} fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linejoin="round" clip-path=${`url(#${id0}a)`} />
-    <path d=${line} fill="none" stroke="var(--low)" stroke-width="2.4" stroke-linejoin="round" clip-path=${`url(#${id0}b)`} />
-    ${Pt.map((p, i) => { const v = pts[i][1], on = i === si; return html`
-      <circle cx=${p[0]} cy=${p[1]} r=${on ? 5.5 : i === 0 ? 3.5 : 4} fill=${i === 0 ? "var(--surface)" : v < 0 ? "var(--low)" : "var(--accent)"} stroke=${i === 0 ? "var(--accent)" : "var(--surface)"} stroke-width="2" />
-      ${i > 0 && (showAll || on) && html`${on && !showAll && html`<text x=${Math.min(Math.max(p[0], L + 18), W - 22)} y=${v < 0 ? Math.min(p[1] + 28, H - bot - 3) : Math.max(p[1] - 21, 10)} text-anchor="middle" style="font-size:9.5px;font-weight:600;fill:var(--muted);paint-order:stroke;stroke:var(--surface);stroke-width:4px">${dayShort(pts[i][0])}</text>`}<text x=${Math.min(Math.max(p[0], L + 18), W - 22)} y=${v < 0 ? Math.min(p[1] + 16, H - bot - 3) : Math.max(p[1] - 9, 10)} text-anchor="middle" style=${"font-size:10.5px;font-weight:" + (on ? 800 : 700) + ";paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round;fill:" + (v < 0 ? "var(--neg)" : "var(--ink)")}>${fmtAxis(v)}</text>`}
-      ${i > 0 && html`<circle cx=${p[0]} cy=${p[1]} r="13" fill="transparent" style="cursor:pointer" onClick=${() => setSel(i)} />`}`; })}
-    </svg>
-  </div>`;
-}
 /* Courbe épurée de la maquette : zéro en pointillés, bleu au-dessus, orange en dessous, point bas marqué */
 function MaqChart({pts}) {
   if (!pts || pts.length < 2) return null;
@@ -5506,15 +5481,127 @@ function CatTx({cat: cid, k, income, bud, months, accs}) {
 /* ============ Analyses ============ */
 const REP = {acc: ""};
 const repIn = id => !REP.acc || id === REP.acc;
+/* v83 : Analyses, maquette C « une question par carte » (canevas « Pécule — analyses ») : chaque carte répond à une question et ouvre le détail
+   (repMonths, repCats, repRanger, repChanges) ; l'onglet Soldes disparaît (c'est Prévisions) ; Bilan du mois, Et si… et Mes rapports en clair */
+const repK = () => REP.k || ym(today());
+/* rentrées, dépenses par catégorie principale et dépenses sans catégorie d'un mois (mêmes règles que l'écran des catégories) */
+function repMonth(k) {
+  return memo("repMonth" + k + "|" + REP.acc, () => {
+    let inc = 0; const cats = {}, none = [];
+    for (const t of Object.values(A().tx)) { if (t.st === "annulee" || !t.date.startsWith(k) || !A().acc[t.account] || !repIn(t.account)) continue;
+      (t.splits || []).forEach((sp, i) => { if (noStat(sp) || sp.noRep) return;
+        if (sp.amount > 0 && !sp.refund) { inc += sp.amount; return; }
+        const key = catTop(sp.cat) || "none"; cats[key] = (cats[key] || 0) - sp.amount;
+        if (!sp.cat && sp.amount < 0 && !sp.to) none.push({key: t.id + ":" + i, id: t.id, i, v: -sp.amount}); }); }
+    for (const x in cats) cats[x] = r2(cats[x]);
+    const exp = r2(Object.values(cats).reduce((a, b) => a + b, 0));
+    return {inc: r2(inc), exp, net: r2(inc - exp), cats, none: none.sort((a, b) => b.v - a.v), noneV: cats.none || 0};
+  });
+}
+const repStart = () => S().start ? ym(S().start) : ym(today());
+/* rentrées et dépenses prévues d'un mois à venir (opérations saisies + échéances), comme « Mois après mois » */
+function repPlanned(k) {
+  let inc = 0, exp = 0;
+  for (const t of Object.values(A().tx)) { if (t.st === "annulee" || !t.date.startsWith(k) || !A().acc[t.account] || !repIn(t.account)) continue; for (const sp of t.splits || []) { if (noStat(sp) || sp.noRep) continue; sp.amount > 0 && !sp.refund ? inc += sp.amount : exp -= sp.amount; } }
+  for (const o of occurrences(eom(k))) { if (!o.date.startsWith(k) || !repIn(o.account)) continue; for (const sp of o.splits || []) { if (noStat(sp)) continue; sp.amount > 0 ? inc += sp.amount : exp -= sp.amount; } }
+  return {inc: r2(inc), exp: r2(exp)};
+}
+function RepAccPill() {
+  const [, set] = useState(0);
+  return html`<${AccPill} cur=${REP.acc || null} allLbl="Tous les comptes" onPick=${v => { REP.acc = v || ""; set(n => n + 1); }} />`;
+}
+function RepMonthNav({k, set}) {
+  const cur = ym(today()), first = repStart();
+  return html`<div class="mnav"><button class="ibtn plain" aria-label="Mois précédent" disabled=${k <= first} onClick=${() => set(ymAdd(k, -1))}><${Ic} n="back" /></button><strong style="text-transform:capitalize">${monthLabel(k)}</strong><button class="ibtn plain" aria-label="Mois suivant" disabled=${k >= cur} onClick=${() => set(ymAdd(k, 1))}><span style="display:inline-flex;transform:scaleX(-1)"><${Ic} n="back" /></span></button></div>`;
+}
 function Reports() {
-  const [tab, setTab] = useState("cat"), [acc, setAcc0] = useState(REP.acc); const setAcc = v => { REP.acc = v; setAcc0(v); };
-  if (acc && !A().acc[acc]) setAcc("");
-  return html`<${Top} title=${html`<label style="position:relative;display:inline-flex;align-items:center;gap:8px;max-width:100%"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${acc ? accName(acc) : "Analyses"}</span><span class="muted" style="font-size:15px">▼</span><select aria-label="Comptes analysés" value=${acc} onChange=${e => setAcc(e.target.value)} style="position:absolute;inset:0;opacity:0;min-height:0;font-size:16px"><option value="">Tous les comptes</option>${accList().map(a => html`<option value=${a.id}>${a.emoji} ${a.name}</option>`)}</select></label>`} sub=${acc ? "Analyses" : "Tous les comptes"} right=${html`<button class="ibtn" aria-label="Bilan du mois" onClick=${() => NAV.push({v: "close"})}><${Ic} n="cal" /></button><button class="ibtn" aria-label="Et si… (simulateur)" onClick=${() => SHEET.open({type: "sim"})}><${Ic} n="magic" /></button>`} />
-    <main class="scr" key=${acc}><${Seg} v=${tab} set=${setTab} opts=${[["cat", "Dépenses"], ["flux", "Flux"], ["solde", "Soldes"], ["mine", "Rapports"]]} />
-    ${tab === "cat" ? html`<${RepCat} />` : tab === "flux" ? html`<${RepFlux} />` : tab === "solde" ? html`<${RepBal} />` : html`<${MyReports} />`}</main>`;
+  const [k, setK0] = useState(repK()), [, bump] = useState(0); const setK = v => { REP.k = v; setK0(v); };
+  if (REP.acc && !A().acc[REP.acc]) REP.acc = "";
+  const m = repMonth(k), mois = MOIS[Number(k.slice(5)) - 1], who = REP.acc ? accName(REP.acc) : "tous comptes";
+  /* mois en cours : prévu compris jusqu'à la fin du mois, comme « Mois après mois » */
+  const isCur = k === ym(today()), q1 = isCur ? repPlanned(k) : {inc: m.inc, exp: m.exp}, net = r2(q1.inc - q1.exp);
+  const top = Object.entries(m.cats).filter(([c, v]) => c !== "none" && v > 0).sort((a, b) => b[1] - a[1]), t5 = top.slice(0, 5), max = t5[0]?.[1] || 1;
+  const prev = ymAdd(k, -1), hasPrev = prev >= repStart(), pm = hasPrev ? repMonth(prev) : null;
+  const chg = pm ? Object.keys({...m.cats, ...pm.cats}).filter(c => c !== "none").map(c => [c, r2((m.cats[c] || 0) - (pm.cats[c] || 0))]).filter(([, d]) => Math.abs(d) >= 1).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3) : [];
+  const nk = ymAdd(k, 1), np = repPlanned(nk);
+  const Q = ({t, cls, children}) => html`<section class=${"rq" + (cls ? " " + cls : "")}><h2 class="rq-t">${t}</h2>${children}</section>`;
+  const go = (v, x) => NAV.push({v, k, ...(x || {})});
+  return html`<${Top} title="Analyses" />
+    <main class="scr rep3" onClick=${() => bump(n => n + 1)}>
+      <div style="display:flex"><${RepAccPill} /></div>
+      <${RepMonthNav} k=${k} set=${setK} />
+      <${Q} t=${`Combien as-tu mis de côté en ${mois} ?`} cls="p-lilac">
+        <div class=${"rq-big" + (net < 0 ? " bad" : "")}>${fmt(net, true)}</div>
+        <div class="rq-s">Rentrées ${fmt(q1.inc, true)} · dépenses ${fmt(-q1.exp, true)}, ${who}${isCur ? ", prévu compris jusqu'à la fin du mois" : ""}.</div>
+        <button class="link rq-l" onClick=${() => go("repMonths")}>Mois après mois ›</button></${Q}>
+      <${Q} t="Où part ton argent ?">
+        ${t5.length ? t5.map(([c, v]) => html`<button class="rq-bar" onClick=${() => NAV.push({v: "catTx", cat: c, k})}><span class="rq-bl"><span>${catName(c)}</span><b>${fmt(v)}</b></span><span class="rq-bt" aria-hidden="true"><i style=${`width:${Math.max(2, v / max * 100)}%;background:${catColor(c)}`}></i></span></button>`) : html`<div class="rq-s">Aucune dépense rangée dans une catégorie ce mois-ci.</div>`}
+        <button class="link rq-l" onClick=${() => go("repCats")}>Toutes les catégories ›</button></${Q}>
+      ${m.none.length > 0 && html`<${Q} t="Qu'est-ce qui reste à ranger ?" cls="p-peach">
+        <div class="rq-s" style="color:var(--ink)"><b>${fmt(m.noneV)}</b> de dépenses n'${m.none.length > 1 ? "ont" : "a"} pas de catégorie : ${m.exp > 0 ? Math.round(m.noneV / m.exp * 100) : 0} % du mois. Les ranger rendra tout le reste plus juste.</div>
+        <button class="btn pri rq-go" onClick=${() => go("repRanger")}>Ranger maintenant</button></${Q}>`}
+      <${Q} t="Qu'est-ce qui change ?">
+        ${!hasPrev ? html`<div class="rq-s">Dès ${MOIS[Number(ymAdd(repStart(), 1).slice(5)) - 1]}, Pécule comparera chaque catégorie au mois d'avant (ce qui monte, ce qui baisse).</div>`
+          : chg.length ? html`${chg.map(([c, d]) => html`<button class="rq-ch" onClick=${() => NAV.push({v: "catTx", cat: c, k, months: [prev, k]})}><span class="grow">${catName(c)}</span><span class=${d > 0 ? "up" : "down"}>${d > 0 ? "▲ +" : "▼ "}${fmt(d)}</span><span class="muted">${fmt(pm.cats[c] || 0)} → ${fmt(m.cats[c] || 0)}</span></button>`)}<div class="rq-s">Par rapport à ${MOIS[Number(prev.slice(5)) - 1]}.</div>`
+          : html`<div class="rq-s">Rien de notable par rapport à ${MOIS[Number(prev.slice(5)) - 1]}.</div>`}</${Q}>
+      <${Q} t="Et les mois à venir ?">
+        <div class="rq-s" style="color:var(--ink)"><span style="text-transform:capitalize">${MOIS[Number(nk.slice(5)) - 1]}</span> prévu : <b>${fmt(np.inc, true)}</b> de rentrées, <b>${fmt(-np.exp, true)}</b> de dépenses.</div>
+        <button class="link rq-l" onClick=${() => go("repMonths")}>Mois après mois ›</button></${Q}>
+      <section><div class="sec-h"><h2>Aller plus loin</h2></div>
+        <div class="card">
+          <button class="row" onClick=${() => NAV.push({v: "close"})}><span class="ic sm" style="background:var(--surface2)"><${Ic} n="cal" s=${18} /></span><span class="grow"><div class="t1">Bilan du mois</div><div class="t2">le mois écoulé en une page</div></span><span class="muted">›</span></button>
+          <button class="row" onClick=${() => SHEET.open({type: "sim"})}><span class="ic sm" style="background:var(--surface2)"><${Ic} n="magic" s=${18} /></span><span class="grow"><div class="t1">Et si… ?</div><div class="t2">simuler une dépense, une hausse de salaire</div></span><span class="muted">›</span></button>
+          <button class="row" onClick=${() => NAV.push({v: "repMine"})}><span class="ic sm" style="background:var(--surface2)"><${Ic} n="layers" s=${18} /></span><span class="grow"><div class="t1">Mes rapports</div><div class="t2">tes vues sur mesure</div></span><span class="muted">›</span></button>
+        </div></section>
+    </main>`;
+}
+function RepCatsView() {
+  return html`<${Top} title="Où part ton argent ?" back /><main class="scr"><div style="display:flex"><${RepAccPill} /></div><${RepCat} /></main>`;
+}
+function RepMonthsView() {
+  return html`<${Top} title="Mois après mois" back /><main class="scr"><div style="display:flex"><${RepAccPill} /></div><${RepFlux} /></main>`;
+}
+function RepMineView() {
+  return html`<${Top} title="Mes rapports" back /><main class="scr"><${MyReports} /></main>`;
+}
+/* catégories proposées pour une dépense sans catégorie : règles, mêmes libellés, échéances, libellés qui commencent pareil */
+function catSuggest(t, sp) {
+  const out = [], add = c => { if (c && cat(c) && !out.includes(c)) out.push(c); };
+  const g = applyRules({k: "tx", account: t.account, name: t.name, amount: sp.amount, splits: [{cat: null, amount: sp.amount}]}, {isNew: true}); add(g.splits?.[0]?.cat);
+  const n = norm(t.name).trim(), w = n.split(/\s+/)[0] || "", cnt = {}, cntW = {};
+  for (const x of Object.values(A().tx)) { if (x.id === t.id) continue; const nx = norm(x.name).trim();
+    for (const y of x.splits || []) { if (!y.cat || Math.sign(y.amount) !== Math.sign(sp.amount)) continue;
+      if (nx === n) cnt[y.cat] = (cnt[y.cat] || 0) + 1; else if (w.length >= 4 && nx.split(/\s+/)[0] === w) cntW[y.cat] = (cntW[y.cat] || 0) + 1; } }
+  Object.entries(cnt).sort((a, b) => b[1] - a[1]).forEach(([c]) => add(c));
+  for (const x of Object.values(A().sch)) if (norm(x.name).trim() === n) add(x.splits?.[0]?.cat);
+  Object.entries(cntW).sort((a, b) => b[1] - a[1]).forEach(([c]) => add(c));
+  /* sinon, tes catégories de dépenses les plus utilisées ces deux derniers mois */
+  if (out.length < 3) { const since = ymAdd(ym(today()), -1), used = {};
+    for (const x of Object.values(A().tx)) if (ym(x.date) >= since) for (const y of x.splits || []) if (y.cat && y.amount < 0 && !y.to) used[y.cat] = (used[y.cat] || 0) + 1;
+    Object.entries(used).sort((a, b) => b[1] - a[1]).forEach(([c]) => out.length < 3 && add(c)); }
+  return out.slice(0, 3);
+}
+function RepRanger({k: k0}) {
+  const k = k0 || repK(), [keys] = useState(() => repMonth(k).none.map(x => x.key)), [open, setOpen] = useState(null), [grid, setGrid] = useState(null);
+  const items = keys.map(key => { const [id, i] = key.split(":"), t = A().tx[id], sp = t?.splits?.[Number(i)]; return t && sp ? {key, t, i: Number(i), sp} : null; }).filter(Boolean);
+  const done = items.filter(x => x.sp.cat).length, tot = r2(items.reduce((a, x) => a - x.sp.amount, 0));
+  const setCat = (x, c) => { const t = A().tx[x.t.id]; if (!t) return; Store.put({...t, splits: t.splits.map((y, j) => j === x.i ? (({bdg, ...r}) => ({...r, cat: c}))(y) : y)}); setOpen(null); setGrid(null); };
+  const mois = MOIS[Number(k.slice(5)) - 1];
+  return html`<${Top} title="À ranger" back />
+    <main class="scr rgr">
+      <section class="rq p-peach"><div class="rq-s" style="color:var(--ink)">${items.length ? html`<b>${items.length} ${items.length > 1 ? "dépenses" : "dépense"}</b> sans catégorie en ${mois} · <b>${fmt(tot)}</b>` : html`Aucune dépense sans catégorie en ${mois}.`}</div>
+        ${items.length > 0 && html`<span class="rgr-bar" aria-hidden="true"><i style=${`width:${Math.round(done / items.length * 100)}%`}></i></span><div class="rq-s">${done} ${done > 1 ? "rangées" : "rangée"} sur ${items.length} · les plus grosses d'abord</div>`}</section>
+      ${items.length > 0 && html`<div class="help" style="margin-top:-4px">Les catégories proposées viennent de tes autres opérations ; rien n'est rangé sans ton choix.</div>`}
+      ${items.length > 0 && html`<div class="card">${items.map(x => { const ok = !!x.sp.cat && open !== x.key, sug = ok ? [] : catSuggest(x.t, x.sp);
+        return html`<div class=${"rgr-it" + (ok ? " ok" : "")} key=${x.key}>
+          <div class="rgr-h"><span class="grow"><div class="t1">${x.t.name}</div><div class="t2">${dayShort(x.t.date)} · ${accName(x.t.account)}</div></span><b class="amt">${fmt(x.sp.amount)}</b></div>
+          ${ok ? html`<div class="rgr-ok"><${Ic} n="check" s=${16} w=${2.6} />${catName(x.sp.cat)}<button class="link" style="font-size:14px" onClick=${() => setOpen(x.key)}>Changer</button></div>`
+            : html`<div class="rgr-ch">${sug.map(c => html`<button class=${"chip" + (x.sp.cat === c ? " on" : "")} onClick=${() => setCat(x, c)}>${catName(c)}</button>`)}<button class="chip" onClick=${() => setGrid(grid === x.key ? null : x.key)}>Autre…</button></div>
+              ${grid === x.key && html`<div class="fpgrid"><${CatGrid} v=${x.sp.cat || null} income=${false} onPick=${c => c && setCat(x, c)} /></div>`}`}</div>`; })}</div>`}
+    </main>`;
 }
 function RepCat() {
-  const [k, setK] = useState(ym(today())), [span, setSpan] = useState(1), [parent, setParent] = useState(null), [inc, setInc] = useState(false);
+  const [k, setK0] = useState(repK()), [span, setSpan] = useState(1), [parent, setParent] = useState(null), [inc, setInc] = useState(false); const setK = v => { REP.k = v; setK0(v); };
   const months = Array.from({length: span}, (_, i) => ymAdd(k, i - span + 1));
   const sums = {};
   for (const t of Object.values(A().tx)) { if (t.st === "annulee" || !months.includes(ym(t.date)) || !A().acc[t.account] || !repIn(t.account)) continue;
@@ -5524,62 +5611,32 @@ function RepCat() {
   const total = r2(parts.reduce((s, p) => s + p.v, 0));
   return html`
     <div class="mnav"><button class="ibtn plain" aria-label="Période précédente" onClick=${() => setK(ymAdd(k, -span))}><${Ic} n="back" /></button><strong>${span === 1 ? monthLabel(k) : monthShort(months[0]) + " → " + monthLabel(k)}</strong><button class="ibtn plain" aria-label="Période suivante" onClick=${() => setK(ymAdd(k, span))} style="transform:scaleX(-1)"><${Ic} n="back" /></button></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">${[[1, "1 mois"], [3, "3 mois"], [12, "12 mois"]].map(([n, l]) => html`<button class=${"chip" + (span === n ? " on" : "")} onClick=${() => setSpan(n)}>${l}</button>`)}<span class="grow"></span><button class=${"chip" + (inc ? " on" : "")} onClick=${() => { setInc(!inc); setParent(null); }}>${inc ? "Revenus ⇄" : "Dépenses ⇄"}</button></div>
+    <${Seg} v=${inc ? "inc" : "exp"} set=${v => { setInc(v === "inc"); setParent(null); }} opts=${[["exp", "Dépenses"], ["inc", "Revenus"]]} />
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${[[1, "1 mois"], [3, "3 mois"], [12, "12 mois"]].map(([n, l]) => html`<button class=${"chip" + (span === n ? " on" : "")} onClick=${() => setSpan(n)}>${l}</button>`)}</div>
     <section class="card" style="padding:16px;display:flex;flex-direction:column;align-items:center;gap:8px">
       ${parent && html`<button class="link" style="align-self:flex-start" onClick=${() => setParent(null)}>‹ Toutes les catégories</button>`}
       <${Donut} parts=${parts} total=${total} label=${parent ? catName(parent) : inc ? "de revenus" : "de dépenses"} />
       ${span > 1 && total > 0 && html`<div class="t2">soit ${fmt(total / span)} par mois</div>`}
     </section>
-    <div class="card">${parts.length ? parts.map(p => html`<button class="row" onClick=${() => !parent && p.id && kids(p.id).length ? setParent(p.id) : p.id && NAV.push({v: "catTx", cat: p.id, k, months})}>
+    <div class="card">${parts.length ? parts.map(p => html`<button class="row" onClick=${() => !parent && p.id && kids(p.id).length ? setParent(p.id) : p.id ? NAV.push({v: "catTx", cat: p.id, k, months}) : !inc && span === 1 && NAV.push({v: "repRanger", k})}>
       <${CatIcon} id=${p.id} sm /><span class="grow"><div class="t1">${p.id ? catName(p.id) : "sans catégorie"}</div><div class="progress" style="margin-top:6px;height:6px"><i style=${`width:${p.v / parts[0].v * 100}%;background:${p.c}`}></i></div></span>
       <span class="amt">${fmt(p.v)}<small>${Math.round(p.v / total * 100)} %</small></span></button>`) : html`<div class="empty">Aucune ${inc ? "rentrée" : "dépense"} sur cette période.</div>`}</div>`;
 }
 function RepFlux() {
-  const cur = ym(today());
-  const rows = Array.from({length: 7}, (_, i) => ymAdd(cur, i - 5)).map(k => {
+  const cur = ym(today()), from = repStart() > ymAdd(cur, -5) ? repStart() : ymAdd(cur, -5), ks = [];
+  for (let k = from; k <= ymAdd(cur, 1); k = ymAdd(k, 1)) ks.push(k);
+  const rows = ks.map(k => {
     let inc = 0, exp = 0;
     for (const t of Object.values(A().tx)) { if (t.st === "annulee" || !t.date.startsWith(k) || !A().acc[t.account] || !repIn(t.account)) continue; for (const s of t.splits || []) { if (noStat(s) || s.noRep) continue; s.amount > 0 && !s.refund ? inc += s.amount : exp -= s.amount; } }
     if (k >= cur) for (const o of occurrences(eom(k))) { if (!o.date.startsWith(k) || !repIn(o.account)) continue; for (const s of o.splits || []) { if (noStat(s)) continue; s.amount > 0 ? inc += s.amount : exp -= s.amount; } }
     return {k, inc: r2(inc), exp: r2(exp), cur: k === cur, future: k > cur};
   });
-  const past = rows.filter(r => !r.future && !r.cur), avgNet = past.length ? past.reduce((s, r) => s + r.inc - r.exp, 0) / past.length : 0;
+  const cr = rows.find(r => r.cur) || {inc: 0, exp: 0}, past = rows.filter(r => !r.future && !r.cur), avgNet = past.length ? past.reduce((s, r) => s + r.inc - r.exp, 0) / past.length : 0;
   return html`<section class="card" style="padding:16px 12px 10px"><${Bars} rows=${rows} />
       <div class="legend" style="margin:8px 4px 0"><span><i style="background:var(--pos)"></i>Revenus</span><span><i style="background:var(--accent)"></i>Dépenses</span><span>clair = prévu</span></div></section>
-    <div class="tiles"><div class="tile"><div class="k">Épargne moyenne / mois</div><div class=${"v " + (avgNet < 0 ? "bad" : "pos")}>${fmt0(avgNet)}</div></div><div class="tile"><div class="k">Ce mois, prévu inclus</div><div class=${"v " + (rows[5].inc - rows[5].exp < 0 ? "bad" : "")}>${fmt0(rows[5].inc - rows[5].exp)}</div></div></div>
-    <div class="card">${rows.slice().reverse().map(r => html`<div class="row"><span class="grow"><div class="t1" style="text-transform:capitalize">${monthLabel(r.k)}${r.future || r.cur ? html`<span class="tag">${r.cur ? "en cours" : "prévu"}</span>` : ""}</div><div class="t2">+${fmt0(r.inc)} · −${fmt0(r.exp)}</div></span><span class=${"amt " + (r.inc - r.exp >= 0 ? "pos" : "bad")}>${fmt(r.inc - r.exp, true)}</span></div>`)}</div>`;
+    <div class="tiles"><div class="tile"><div class="k">Mis de côté en moyenne</div>${past.length ? html`<div class=${"v " + (avgNet < 0 ? "bad" : "pos")}>${fmt0(avgNet)}</div>` : html`<div class="v" style="font-size:14px;font-weight:600">dès le premier mois complet</div>`}</div><div class="tile"><div class="k">Ce mois, prévu compris</div><div class=${"v " + (cr.inc - cr.exp < 0 ? "bad" : "")}>${fmt0(cr.inc - cr.exp)}</div></div></div>
+    <div class="card">${rows.slice().reverse().map(r => html`<div class="row"><span class="grow"><div class="t1"><span style="text-transform:capitalize">${monthLabel(r.k)}</span>${r.future || r.cur ? html`<span class="tag">${r.cur ? "en cours" : "prévu"}</span>` : ""}</div><div class="t2">+${fmt0(r.inc)} · −${fmt0(r.exp)}</div></span><span class=${"amt " + (r.inc - r.exp >= 0 ? "pos" : "bad")}>${fmt(r.inc - r.exp, true)}</span></div>`)}</div>`;
 }
-function RepBal() {
-  const [sel, setSel] = useState("cash"), [mode, setMode] = useState("sch"), [freq, setFreq] = useState("m");
-  const cur = ym(today()), t = today();
-  const accs = accList();
-  const ids = REP.acc ? [REP.acc] : sel === "cash" ? accs.filter(inCash).map(a => a.id) : sel === "all" ? accs.filter(inTotal).map(a => a.id) : [sel];
-  const start = S().start || t;
-  const ks = freq === "y" ? [] : Array.from({length: 10}, (_, i) => ymAdd(cur, i - 6)).filter(k => eom(k) >= addDays(start, -1));
-  const pts = []; let splitAt = 0;
-  const past3 = [1, 2, 3].map(i => ymAdd(cur, -i)).filter(k => eom(k) >= addDays(start, -1));
-  const avgNet = past3.length ? past3.reduce((s, k) => s + ids.reduce((a, id) => a + (idx()[id] || []).filter(([x]) => x.st !== "annulee" && x.date.startsWith(k) && !(x.splits || []).some(sp => sp.noAvg)).reduce((b, [, v]) => b + v, 0), 0), 0) / past3.length : 0;
-  if (freq === "y") {
-    const Y = Number(t.slice(0, 4));
-    for (let y = Y - 4; y < Y; y++) if (`${y}-12-31` >= addDays(start, -1)) pts.push({l: String(y), d: `${y}-12-31`, v: r2(ids.reduce((s, id) => s + balance(id, {upTo: `${y}-12-31`}), 0))});
-    splitAt = pts.length; pts.push({l: "auj.", d: t, v: r2(ids.reduce((s, id) => s + balance(id, {upTo: t}), 0))});
-    for (let y = Y; y <= Y + 2; y++) { const E = `${y}-12-31`;
-      if (mode === "sch") { const occ = occurrences(E); pts.push({l: "fin " + y, d: E, v: r2(ids.reduce((s, id) => s + balance(id, {upTo: E}) + occ.reduce((a, o) => a + amtFor(o, id), 0), 0))}); }
-      else { const prev = pts[pts.length - 1].v, months = y === Y ? daysBetween(t, E) / 30.44 : 12; pts.push({l: "fin " + y, d: E, v: r2(prev + avgNet * months)}); } }
-  }
-  for (const k of ks) {
-    if (k < cur) pts.push({l: monthShort(k), d: k < cur ? eom(k) : eom(k), v: r2(ids.reduce((s, id) => s + balance(id, {upTo: eom(k)}), 0))});
-    else { if (k === cur) { splitAt = pts.length; pts.push({l: "auj.", d: t, v: r2(ids.reduce((s, id) => s + balance(id, {upTo: t}), 0))}); }
-      if (mode === "sch") { const E = eom(k), occ = occurrences(E); pts.push({l: monthShort(k), d: k < cur ? eom(k) : eom(k), v: r2(ids.reduce((s, id) => s + balance(id, {upTo: E}) + occ.reduce((a, o) => a + amtFor(o, id), 0), 0))}); }
-      else { const prev = pts[pts.length - 1].v; const frac = k === cur ? (daysBetween(t, eom(k)) / dim(...k.split("-").map(Number))) : 1; pts.push({l: monthShort(k), d: k < cur ? eom(k) : eom(k), v: r2(prev + avgNet * frac)}); } }
-  }
-  return html`${!REP.acc && html`<${Field} label="Comptes" id="rb-a"><select id="rb-a" value=${sel} onChange=${e => setSel(e.target.value)}><option value="cash">Comptes du quotidien</option><option value="all">Patrimoine (tous les comptes)</option>${accs.map(a => html`<option value=${a.id}>${a.name}</option>`)}</select></${Field}>`}
-    <${Seg} v=${freq} set=${setFreq} opts=${[["m", "Par mois"], ["y", "Par année (patrimoine)"]]} />
-    <${Seg} v=${mode} set=${setMode} opts=${[["sch", "Prévision : échéancier"], ["avg", "Prévision : moyenne"]]} />
-    ${mode === "avg" && html`<div class="help">Chaque mois futur ajoute la variation moyenne des 3 derniers mois complets : ${past3.length ? fmt(avgNet, true) + " par mois" : "pas encore assez d'historique (affiché à 0)"}.</div>`}
-    <section class="card" style="padding:14px 10px 8px">${(() => { const P2 = pts.filter(p => p.d).map(p => [p.d, p.v]).sort((x, y) => x[0].localeCompare(y[0])); return P2.length > 1 ? html`<${ZeroChart} series=${P2} pts=${P2} span=${freq === "y" ? 60 : 12} />` : null; })()}</section>
-    <div class="card">${pts.map((p, i) => html`<div class="row" style="min-height:44px"><span class="grow t1" style=${i === splitAt ? "color:var(--accent)" : ""}>${p.l === "auj." ? "Aujourd'hui" : p.l.startsWith("fin") ? "F" + p.l.slice(1) : "Fin " + p.l}${i > splitAt ? html`<span class="tag">prévu</span>` : ""}</span><span class=${"amt " + (p.v < 0 ? "bad" : "")}>${fmt(p.v)}</span></div>`)}</div>`;
-}
-
 /* ============ Rapports personnalisés ============ */
 const REP_TYPES = {table: "Tableau", compare: "Comparatif", pie: "Camembert", bars: "Barres"};
 const REP_GROUPS = {cat: "Catégorie", top: "Catégorie principale", payee: "Tiers", acc: "Compte", owner: "Personne", project: "Projet", pay: "Moyen de paiement", total: "Aucun (total)"};
@@ -6499,6 +6556,10 @@ function View({v}) {
     case "close": return html`<${MonthClose} k=${v.k} />`;
     case "report": return html`<${ReportView} id=${v.id} />`;
     case "repTx": return html`<${RepTx} ...${v} />`;
+    case "repCats": return html`<${RepCatsView} />`;
+    case "repMonths": return html`<${RepMonthsView} />`;
+    case "repMine": return html`<${RepMineView} />`;
+    case "repRanger": return html`<${RepRanger} k=${v.k} />`;
     case "stmt": return html`<${StatementView} ...${v} />`;
   }
   return null;

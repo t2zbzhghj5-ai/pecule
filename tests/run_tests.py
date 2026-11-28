@@ -35,7 +35,7 @@ import fixture_icompta  # noqa: E402
 
 # ---------------------------------------------------------------- serveur (avec accès de test aux calculs)
 HOOK = ('window.__dbg = {A, S, Store, Hist, NAV, SHEET, occurrences, balance, amtFor, accList, today, budgets, lineAt, cardNext, cardPending, '
-        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan};\n')
+        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned};\n')
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -295,7 +295,8 @@ def all_screens(a):
     views = [{"v": "settings"}, {"v": "cats"}, {"v": "rules"}, {"v": "people"}, {"v": "data"}, {"v": "prefs"}, {"v": "hidden"}, {"v": "accList"},
              {"v": "health"}, {"v": "hist"}, {"v": "guide"}, {"v": "joint"}, {"v": "close"}, {"v": "acc", "id": ids["acc"]}, {"v": "acc", "id": ids["card"]},
              {"v": "budget", "id": ids["bdg"]}, {"v": "line", "id": ids["line"]}, {"v": "allTx"}, {"v": "stmts", "id": ids["acc"]},
-             {"v": "catTx", "cat": ids["cat"], "k": "2026-11", "months": ["2026-10", "2026-11"]}]
+             {"v": "catTx", "cat": ids["cat"], "k": "2026-11", "months": ["2026-10", "2026-11"]},
+             {"v": "repCats"}, {"v": "repMonths"}, {"v": "repMine"}, {"v": "repRanger", "k": "2026-11"}]
     for v in views:
         a.js("D.NAV.push(arg);", v)
         a.wait(500)
@@ -2445,6 +2446,49 @@ def echeancier_jour_par_jour(br, url):
     loan = pg.locator(".sch-auto button.row", has_text="Échéance Prêt")
     check(loan.count() == 1 and "€" in loan.inner_text(), "mensualité du prêt absente de « Calculé par Pécule »")
     a.no_errors("échéancier jour par jour")
+    a.close()
+
+
+@test
+def analyses_questions(br, url):
+    """v83 (maquette C) : Analyses en questions ; mis de côté = rentrées − dépenses ; « Ranger maintenant » range une dépense sans catégorie en un geste ; Soldes retiré."""
+    a = App(br, url)
+    a.import_ic(FICTIF)
+    pg = a.pg
+    norm = lambda s: s.replace("\u202f", " ").replace("\xa0", " ")
+    num = lambda s: float(norm(s).replace(" ", "").replace("€", "").replace("−", "-").replace("+", "").replace(",", "."))
+    c = a.acc_id("Courant")
+    a.js("D.Store.put({k: 'tx', id: 'tx_rg1', account: arg, date: '2026-11-09', name: 'Boulangerie Paul', amount: -12.4, splits: [{amount: -12.4, cat: null}], st: 'saisie'});", c)
+    divers = a.js("return Object.values(D.A().cat).find(x => x.name === 'Divers').id;")
+    a.js("D.Store.put({k: 'tx', id: 'tx_rg0', account: arg[0], date: '2026-10-20', name: 'Boulangerie Paul', amount: -8, splits: [{amount: -8, cat: arg[1]}], st: 'pointee'});", [c, divers])
+    a.wait(300)
+    pg.evaluate("location.hash = '#analyses'")
+    a.wait(700)
+    heads = pg.locator("main .rq-t").all_inner_texts()
+    check(heads[:2] == ["Combien as-tu mis de côté en novembre ?", "Où part ton argent ?"] and "Qu'est-ce qui reste à ranger ?" in heads and "Qu'est-ce qui change ?" in heads and "Et les mois à venir ?" in heads, "questions : %s" % heads)
+    check(pg.locator(".seg", has_text="Soldes").count() == 0 and "Soldes" not in pg.inner_text("main"), "l'onglet Soldes est encore là")
+    s1 = norm(pg.locator("main .rq").first.inner_text())
+    m = a.js("const p = D.repPlanned('2026-11'); return [p.inc, p.exp, Math.round((p.inc - p.exp) * 100) / 100];")
+    check(abs(num(pg.locator(".rq-big").inner_text()) - m[2]) < 0.011 and "prévu compris" in s1, "mis de côté : %s / %r" % (m, s1))
+    for lbl in ["Bilan du mois", "Et si… ?", "Mes rapports"]:
+        check(pg.locator("main button.row", has_text=lbl).count() == 1, "lien « %s » absent" % lbl)
+    pg.locator("button", has_text="Ranger maintenant").click()
+    a.wait(500)
+    it = pg.locator(".rgr-it", has_text="Boulangerie Paul")
+    check(it.count() == 1, "dépense sans catégorie absente de « À ranger »")
+    chip = it.locator(".chip", has_text="Divers")
+    check(chip.count() == 1, "catégorie proposée absente : %r" % it.inner_text())
+    chip.click()
+    a.wait(400)
+    check(a.js("return D.A().tx.tx_rg1.splits[0].cat;") == divers, "catégorie non enregistrée")
+    check("Divers" in pg.locator(".rgr-it", has_text="Boulangerie Paul").inner_text() and pg.locator(".rgr-it.ok").count() >= 1, "ligne non passée en rangée")
+    a.js("D.NAV.pop();"); a.wait(300)
+    a.js("D.NAV.push({v: 'repCats'});"); a.wait(400)
+    check(pg.locator(".seg button", has_text="Revenus").count() == 1 and "⇄" not in pg.inner_text("main"), "« Dépenses / Revenus » pas en clair")
+    a.js("D.NAV.push({v: 'repMonths'});"); a.wait(400)
+    rows = pg.locator("main .card .row .t1").all_inner_texts()
+    check(rows and all(("2026" in r) for r in rows) and not any(r.lower().startswith(("juin", "juillet", "août")) for r in rows) and not any("en Cours" in r for r in rows), "mois après mois : %s" % rows)
+    a.no_errors("analyses en questions")
     a.close()
 
 
