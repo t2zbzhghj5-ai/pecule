@@ -26,12 +26,13 @@ reste sur la machine ; rien n'est écrit dans le dépôt (`tests/out/` est ignor
 | `cartes_coherence` | Validé + à valider + prévus = prochain débit ; même montant sur l'accueil et dans « Choisir un compte » |
 | `ecrans_iphone` | Tous les onglets, écrans et fenêtres sur iPhone : aucune erreur, aucun NaN, pas de débordement |
 | `ecrans_mac_sombre` | Idem sur grand écran, thème sombre, menu latéral |
-| `saisie_assistant` | Bouton + : dépense, revenu, virement ; catégorie et soldes |
+| `saisie_assistant` | Bouton + (une seule page) : dépense, revenu, virement ; catégorie et soldes |
+| `saisie_une_page` | v88 : une habitude remplit libellé, catégorie, compte et montant ; 5 catégories en pastilles ; Enregistrer grisé sans montant ou sans compte d'arrivée ; « Plus d'options » reprend la saisie ; « Coller » ouvre le champ de texte |
 | `pas_de_zoom_saisie` | iPhone (écran tactile) : tous les champs du + et du formulaire sont en 16 px au moins, pour que Safari ne zoome pas en les touchant |
 | `fiche_saisie` | Fiche de saisie (maquette A) : bloc du montant, 4 lignes, options ; champs retirés absents ; « Déjà passée à la banque » valide ; date de débit seulement pour une carte |
-| `saisie_autre_date` | Bouton + : « Autre date » dans un autre mois (dépense) et 1re date d'une échéance gardées même si le champ change sans événement (comme sur l'iPhone) |
-| `saisie_texte_et_suggestions` | Texte collé « Boulangerie 4,20 € hier » ; libellés proposés dès la 1re lettre |
-| `saisie_echeance` | Bouton + › Échéance : création et occurrences |
+| `saisie_autre_date` | Bouton + : « Autre date… » dans un autre mois (dépense) et 1re date d'une échéance (« Échéance », en bas du +) gardées même si le champ change sans événement (comme sur l'iPhone) |
+| `saisie_texte_et_suggestions` | « Coller » puis « Boulangerie 4,20 € hier » : montant, libellé et date remplis ; libellés proposés dès la 1re lettre |
+| `saisie_echeance` | Bouton + › « Échéance » : la fiche reprend la saisie ; fin avant la prochaine refusée ; création et occurrences |
 | `cinquante_cinquante` | 50/50 ajouté au virement et à l'opération de la partenaire ; décocher ; mois suivant en prévu |
 | `cinquante_cinquante_depuis_le_courant` | 50/50 : un livret qui vire parfois vers le joint en fin de mois n'est jamais pris pour le compte d'où part ta moitié |
 | `cinquante_cinquante_sans_compte_joint` | Compte joint indiqué explicitement, jamais deviné par son nom : sans compte joint (cas de Marie), rien du 50/50 ; l'interrupteur « Compte joint » de la fiche du compte l'active |
