@@ -830,20 +830,13 @@ function QuickEntry({acc, sch, kind: kind0}) {
 /* Saisie sur une seule page (v88, maquette A) : montant, chez qui, pour quoi, payé avec, quand, puis Enregistrer.
    v89 (à la demande de l'utilisateur) : le champ « Colle une notification ou écris… » revient en haut, avec Coller et Analyser.
    v90 (maquette B « une ligne par question ») : montant sur une ligne (.qk-amt), rubriques espacées (.qk-sec), pastilles sur une ligne qui défile (.qk-line).
-   Tes libellés, catégories et comptes les plus utilisés viennent en premier, en pastilles. */
+   Tes libellés et catégories les plus utilisés viennent en premier, en pastilles ; les comptes suivent leur ordre (v92). */
 const qkOk = id => { const a = A().acc[id]; return !!a && !a.hidden && a.type !== "pret"; };
 const qkCats = inc => memo("qkc" + (inc ? 1 : 0), () => { const r = {}, y = {}, d0 = addDays(today(), -61), d1 = addDays(today(), -365), t0 = today();
   for (const t of Object.values(A().tx)) { if (t.kind || t.date < d1 || t.date > t0 || t.st === "annulee" || isTransfer(t) || (inc ? t.amount <= 0 : t.amount >= 0)) continue;
     for (const s of t.splits || []) { const c = s.cat && cat(s.cat); if (!c || s.hf) continue; const k = c.parent && budKids(c.parent).length ? c.parent : c.id;
       y[k] = (y[k] || 0) + 1; if (t.date >= d0) r[k] = (r[k] || 0) + 1; } }
   return Object.keys(y).sort((a, b) => (r[b] || 0) - (r[a] || 0) || y[b] - y[a]); });
-const qkAccs = mode => memo("qka" + mode, () => { const m = {}, d0 = addDays(today(), -91), all = {};
-  for (const t of Object.values(A().tx)) { if (t.kind || t.date < d0 || t.st === "annulee" || !qkOk(t.account)) continue;
-    const tr = isTransfer(t); if (mode === "transfer" ? !tr : tr || (mode === "income" ? t.amount <= 0 : t.amount >= 0)) continue;
-    all[t.account] = (all[t.account] || 0) + 1;
-    if (mode !== "expense" || t.pay === "cb" || A().acc[t.account].type === "carte") m[t.account] = (m[t.account] || 0) + 1; }
-  const use = Object.keys(m).length ? m : all;
-  return Object.entries(use).sort((a, b) => b[1] - a[1]).map(x => x[0]); });
 const qkHabits = mode => memo("qkh" + mode, () => { const m = {}, d0 = addDays(today(), -120), t0 = today();
   for (const t of Object.values(A().tx)) { const k = norm(t.name || "").trim(); if (!k || t.kind || t.h50 || t.date < d0 || t.date > t0 || t.st === "annulee") continue;
     const tr = isTransfer(t); if (mode === "transfer" ? !tr : tr || (mode === "income" ? t.amount <= 0 : t.amount >= 0)) continue;
@@ -853,8 +846,10 @@ const QK_INC = /salaire|pension|allocation|\bcaf\b|rembourse|prime|revenu|divide
 const QK_T = {expense: ["Dépense", "Nouvelle dépense", "peach"], income: ["Revenu", "Nouveau revenu", "mint"], transfer: ["Virement", "Nouveau virement", "sky"]};
 function QuickSheet({acc, close}) {
   const t = today(), whenD = [t, addDays(t, -1)];
-  const defAcc = m => (acc && qkOk(acc) ? acc : null) || qkAccs(m)[0] || mainAcc() || accList()[0]?.id;
-  const [w, setW] = useState(() => ({mode: "expense", amt: "", name: "", picked: null, cat: null, to: null, account: defAcc("expense"), accT: !!acc, when: 0, date: t, allC: false, accO: false}));
+  /* v92 : le compte proposé suit l'ordre des comptes (Comptes › Réorganiser) : celui de la page ouverte, sinon le premier de la liste */
+  const accOrd = accList().filter(x => qkOk(x.id)).map(x => x.id);
+  const defAcc = () => (acc && qkOk(acc) ? acc : null) || accOrd[0] || mainAcc() || accList()[0]?.id;
+  const [w, setW] = useState(() => ({mode: "expense", amt: "", name: "", picked: null, cat: null, to: null, account: defAcc(), accT: !!acc, when: 0, date: t, allC: false}));
   const up = p => setW(x => ({...x, ...p}));
   const dRef = useRef(null), aRef = useRef(null);
   const n = calc(w.amt), ok = n > 0, inc = w.mode === "income", isTr = w.mode === "transfer";
@@ -897,7 +892,7 @@ function QuickSheet({acc, close}) {
   const catChips = (() => { let l = qkCats(inc).filter(id => cat(id)); for (const k of [1, 0]) if (l.length < 5) l = [...l, ...cats().filter(c => !c.parent && fitC(c, k) && !l.includes(c.id)).map(c => c.id)];
     l = l.slice(0, 5); const s = w.cat && top(w.cat); return s && !l.includes(s) ? [s, ...l.slice(0, 4)] : l; })();
   const pickCat = id => up({cat: w.cat && top(w.cat) === id ? null : id, allC: false});
-  const accChips = (() => { const l = (isTr ? qkAccs("transfer") : qkAccs(w.mode)).filter(qkOk).slice(0, 3); return w.account && !l.includes(w.account) ? [...l, w.account] : l; })();
+  const accChips = w.account && !accOrd.includes(w.account) ? [...accOrd, w.account] : accOrd;
   const toChips = accList().filter(x => x.id !== w.account && x.type !== "pret");
   const accIc = id => A().acc[id]?.type === "carte" ? "card" : "wallet";
   const date = w.when === 3 ? w.date : whenD[w.when];
@@ -942,8 +937,7 @@ function QuickSheet({acc, close}) {
       ${w.allC && html`<div class="fpgrid"><${CatGrid} v=${w.cat} income=${inc} onPick=${x => up({cat: x, allC: false})} /></div>`}</div>`}
     ${isTr && html`<div class="qk-sec">${head("Vers quel compte ?")}<div class="qk-line" aria-label="Compte qui reçoit">${toChips.map(x => chip(w.to === x.id, x.name, () => up({to: x.id}), html`<${Ic} n=${accIc(x.id)} s=${16} />`))}</div></div>`}
     <div class="qk-sec">${head(isTr ? "Depuis" : inc ? "Reçu sur" : "Payé avec")}
-      <div class="qk-line" aria-label="Compte">${accChips.map(id => chip(w.account === id, accName(id), () => setAcc(id), html`<${Ic} n=${accIc(id)} s=${16} />`))}${chip(w.accO, "Autre…", () => up({accO: !w.accO}))}</div>
-      ${w.accO && html`<select id="qk-acc" aria-label="Compte" class="qk-in" value=${w.account} onChange=${e => setAcc(e.target.value)}>${accList().filter(x => x.type !== "pret").map(x => html`<option value=${x.id}>${x.name}</option>`)}</select>`}</div>
+      <div class="qk-line" aria-label="Compte">${accChips.map(id => chip(w.account === id, accName(id), () => setAcc(id), html`<${Ic} n=${accIc(id)} s=${16} />`))}</div></div>
     <div class="qk-sec">${head("Quand ?")}
       <div class="qk-row" aria-label="Date">${chip(w.when === 0, "Aujourd'hui", () => up({when: 0}))}${chip(w.when === 1, "Hier", () => up({when: 1}))}${chip(w.when === 3, w.when === 3 ? dayLabel(w.date) : "Autre date…", () => up({when: 3, date: w.when === 3 ? w.date : dRef.current?.value || w.date}))}</div>
       ${w.when === 3 && html`<input type="date" ref=${dRef} class="qk-in" aria-label="Autre date" value=${w.date} onInput=${e => e.target.value && up({date: e.target.value})} onChange=${e => e.target.value && up({date: e.target.value})} onBlur=${e => e.target.value && e.target.value !== w.date && up({date: e.target.value})} />`}</div>
@@ -1450,7 +1444,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 91;
+const APP_VERSION = 92;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1490,7 +1484,8 @@ const NEWS = {
   88: ["Le gros + tient sur une page : montant, chez qui, pour quoi, payé avec, quand, puis Enregistrer.", "Tes libellés habituels, tes catégories et tes cartes les plus utilisées sont proposés en pastilles : un toucher sur une habitude remplit le reste."],
   89: ["Le champ pour écrire ou coller une opération (« Monoprix 23,40 € hier ») revient en haut du +, avec Coller et Analyser."],
   90: ["Le + est plus aéré : le montant tient sur une ligne, et tes habitudes, catégories et cartes sont chacune sur une ligne qu'on fait glisser du doigt."],
-  91: ["Débit de carte plus petit que prévu ? En le validant au montant de la banque, Pécule montre les achats des derniers jours qui expliquent l'écart et les passe sur le débit suivant d'un toucher."]
+  91: ["Débit de carte plus petit que prévu ? En le validant au montant de la banque, Pécule montre les achats des derniers jours qui expliquent l'écart et les passe sur le débit suivant d'un toucher."],
+  92: ["Dans le +, le compte proposé suit l'ordre de tes comptes (Comptes › Réorganiser) : le premier de la liste, ou celui de la page ouverte. Tous tes comptes sont en pastilles, dans cet ordre."]
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","set","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));

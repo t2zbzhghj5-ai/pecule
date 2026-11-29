@@ -362,13 +362,10 @@ def wizard(a, typ, amount, cat=None, acc=None, to=None):
 
 
 def qk_acc(a, name=None, value=None):
-    """Compte du + : « Autre… » puis la liste de tous les comptes."""
-    a.pg.locator('.wiz [aria-label="Compte"] .chip', has_text="Autre").click()
-    a.wait(200)
+    """Compte du + (v92) : la pastille du compte ; tous les comptes y sont, dans l'ordre des comptes."""
     if value:
-        a.pg.select_option("#qk-acc", value)
-    else:
-        a.pg.select_option("#qk-acc", label=name)
+        name = a.js("return D.A().acc[arg].name;", value)
+    a.pg.locator('.wiz [aria-label="Compte"]').get_by_role("button", name=name, exact=True).click()
     a.wait(200)
 
 
@@ -423,6 +420,10 @@ def saisie_une_page(br, url):
     today = a.js("return D.today();")
     pg.click('[aria-label="Saisir"]'); a.wait(400)
     check(pg.locator(".wiz .qk-t").inner_text() == "Nouvelle dépense" and pg.locator(".wgo").is_disabled(), "Enregistrer actif sans montant")
+    # v92 : compte proposé = le premier dans l'ordre des comptes ; tous les comptes en pastilles, dans cet ordre
+    order = a.js("return D.accList().filter(x => x.type !== 'pret').map(x => x.name);")
+    got = [pg.locator('.wiz [aria-label="Compte"] .chip.on').all_inner_texts(), pg.locator('.wiz [aria-label="Compte"] .chip').all_inner_texts()]
+    check(got == [[order[0]], order], "comptes du + : %s (ordre attendu %s)" % (got, order))
     hab = pg.locator('.wiz [aria-label="Libellés habituels"] .chip', has_text="Primeur test")
     check(hab.count() == 1, "habitude absente : %s" % pg.locator('.wiz [aria-label="Libellés habituels"]').all_inner_texts())
     check(pg.locator('.wiz [aria-label="Catégories"] .chip').count() == 5, "pastilles de catégories : %d" % pg.locator('.wiz [aria-label="Catégories"] .chip').count())
@@ -549,9 +550,8 @@ def pas_de_zoom_saisie(br, url):
     check(pg.locator('.wiz textarea').count() == 1, "champ de saisie par texte absent")
     check(not small(".wiz input, .wiz textarea, .wiz select"), "champs trop petits à l'ouverture du + : %s" % small(".wiz input, .wiz textarea, .wiz select"))
     pg.locator('.wiz [aria-label="Date"] .chip', has_text="Autre date").click(); a.wait(200)
-    pg.locator('.wiz [aria-label="Compte"] .chip', has_text="Autre").click(); a.wait(200)
-    check(a.js("return document.querySelectorAll('.wiz input[type=date], .wiz select').length;") == 2, "date ou liste des comptes absentes")
-    check(not small(".wiz input, .wiz textarea, .wiz select"), "champs trop petits (date, compte) : %s" % small(".wiz input, .wiz textarea, .wiz select"))
+    check(a.js("return document.querySelectorAll('.wiz input[type=date]').length;") == 1, "champ « Autre date » absent")
+    check(not small(".wiz input, .wiz textarea, .wiz select"), "champs trop petits (date) : %s" % small(".wiz input, .wiz textarea, .wiz select"))
     a.js("D.SHEET.close()"); a.wait(300)
     a.js("D.SHEET.open({type: 'op', kind: 'tx'})"); a.wait(500)
     check(not small(".sheet input, .sheet textarea, .sheet select"), "champs trop petits dans le formulaire : %s" % small(".sheet input, .sheet textarea, .sheet select"))
