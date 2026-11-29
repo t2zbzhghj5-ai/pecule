@@ -412,7 +412,7 @@ def saisie_assistant(br, url):
 @test
 def saisie_une_page(br, url):
     """v88 (maquette A) : le + tient sur une page ; une habitude remplit libellé, catégorie, compte et montant ; au plus 5 catégories en pastilles ;
-    Enregistrer grisé sans montant (et sans compte d'arrivée pour un virement) ; « Plus d'options » reprend la saisie ; « Coller » sans presse-papiers ouvre le champ de texte."""
+    Enregistrer grisé sans montant (et sans compte d'arrivée pour un virement) ; « Plus d'options » reprend la saisie ; v89 : champ de texte en haut (Coller, Analyser, libellés connus)."""
     a = App(br, url)
     a.import_ic(FICTIF)
     pg = a.pg
@@ -449,10 +449,15 @@ def saisie_une_page(br, url):
     got = [sh.locator("#op-amt").input_value(), sh.locator("#op-name").input_value(), "Divers" in sh.locator("#op-cat").inner_text(), pg.locator(".wiz").count()]
     check(got == ["20", "Fleurs test", True, 0], "« Plus d'options » sans la saisie : %s" % got)
     a.js("D.SHEET.close()"); a.wait(300)
-    # Coller sans presse-papiers : le champ de texte s'ouvre
+    # v89 : le champ de texte est en haut, comme avant ; un libellé connu tapé sans montant se propose dessous
     pg.click('[aria-label="Saisir"]'); a.wait(400)
-    pg.locator(".wiz .qk-foot button", has_text="Coller").click(); a.wait(500)
-    check(pg.locator(".wiz textarea").count() == 1, "« Coller » n'ouvre pas le champ de texte")
+    box = pg.locator(".wiz .qk-paste")
+    check(box.count() == 1 and box.locator("textarea").count() == 1 and box.locator("button", has_text="Analyser").is_disabled() and box.locator("button", has_text="Coller").count() == 1, "champ de texte absent en haut du +")
+    check(a.js("return document.querySelector('.wiz .qk-paste').getBoundingClientRect().top < document.querySelector('.wiz .famt').getBoundingClientRect().top;"), "le champ de texte n'est pas en haut")
+    pg.fill(".wiz textarea", "Prim"); a.wait(300)
+    box.locator(".chip", has_text="Primeur test").click(); a.wait(300)
+    got = [pg.input_value("#qk-name"), pg.input_value("#qk-amt"), pg.locator('.wiz [aria-label="Catégories"] .chip.on').all_inner_texts(), pg.input_value(".wiz textarea")]
+    check(got[0] == "Primeur test" and got[1] in ("9,90", "11,20") and got[2:] == [["Courses"], ""], "libellé connu tapé dans le champ de texte : %s" % got)
     a.no_errors("une page")
     a.close()
 
@@ -502,13 +507,12 @@ def pas_de_zoom_saisie(br, url):
     pg = a.pg
     small = lambda sel: a.js("return [...document.querySelectorAll(arg)].filter(e => e.offsetParent && parseFloat(getComputedStyle(e).fontSize) < 16).map(e => (e.getAttribute('aria-label') || e.tagName) + ' ' + getComputedStyle(e).fontSize);", sel)
     pg.click('[aria-label="Saisir"]'); a.wait(400)
+    check(pg.locator('.wiz textarea').count() == 1, "champ de saisie par texte absent")
     check(not small(".wiz input, .wiz textarea, .wiz select"), "champs trop petits à l'ouverture du + : %s" % small(".wiz input, .wiz textarea, .wiz select"))
     pg.locator('.wiz [aria-label="Date"] .chip', has_text="Autre date").click(); a.wait(200)
     pg.locator('.wiz [aria-label="Compte"] .chip', has_text="Autre").click(); a.wait(200)
-    pg.locator(".wiz .qk-foot button", has_text="Coller").click(); a.wait(400)
-    check(pg.locator('.wiz textarea').count() == 1, "champ de saisie par texte absent après « Coller »")
     check(a.js("return document.querySelectorAll('.wiz input[type=date], .wiz select').length;") == 2, "date ou liste des comptes absentes")
-    check(not small(".wiz input, .wiz textarea, .wiz select"), "champs trop petits (date, compte, texte collé) : %s" % small(".wiz input, .wiz textarea, .wiz select"))
+    check(not small(".wiz input, .wiz textarea, .wiz select"), "champs trop petits (date, compte) : %s" % small(".wiz input, .wiz textarea, .wiz select"))
     a.js("D.SHEET.close()"); a.wait(300)
     a.js("D.SHEET.open({type: 'op', kind: 'tx'})"); a.wait(500)
     check(not small(".sheet input, .sheet textarea, .sheet select"), "champs trop petits dans le formulaire : %s" % small(".sheet input, .sheet textarea, .sheet select"))
@@ -564,13 +568,11 @@ def saisie_texte_et_suggestions(br, url):
     a.import_ic(FICTIF)
     a.pg.click('[aria-label="Saisir"]')
     a.wait(300)
-    a.pg.locator(".wiz .qk-foot button", has_text="Coller").click()
-    a.wait(400)
     a.pg.fill(".wiz textarea", "Boulangerie 4,20 € hier")
     a.pg.click('.wiz button:has-text("Analyser")')
     a.wait(500)
-    got = [a.pg.input_value("#qk-amt"), a.pg.input_value("#qk-name"), a.pg.locator('.wiz [aria-label="Date"] .chip.on').inner_text(), a.pg.locator(".wiz textarea").count()]
-    check(got == ["4,20", "Boulangerie", "Hier", 0], "texte « Boulangerie 4,20 € hier » mal lu : %s" % got)
+    got = [a.pg.input_value("#qk-amt"), a.pg.input_value("#qk-name"), a.pg.locator('.wiz [aria-label="Date"] .chip.on').inner_text(), a.pg.input_value(".wiz textarea")]
+    check(got == ["4,20", "Boulangerie", "Hier", ""], "texte « Boulangerie 4,20 € hier » mal lu : %s" % got)
     a.pg.click('.wgo:has-text("Enregistrer")')
     a.wait(700)
     t = a.js("return Object.values(D.A().tx).find(t => t.name === 'Boulangerie' && t.amount === -4.2);")

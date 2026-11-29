@@ -145,6 +145,7 @@ button.row:active{background:var(--surface2)}
 .qk-in{min-height:50px;border-radius:14px;font-size:17px;font-weight:600}
 .qk-paste{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:18px;background:var(--card)}
 .qk-paste textarea{min-height:64px;font-size:16px;border-radius:12px}
+.qk-paste .btn:not(.pri){background:var(--surface);border:1px solid var(--line)}
 .qk-err{font-size:13px;color:var(--neg)}
 .qk .wgo{margin-top:6px;display:flex;align-items:center;justify-content:center;gap:8px}
 .wgo-s{font-weight:500;opacity:.8}
@@ -798,6 +799,7 @@ function QuickEntry({acc, sch, kind: kind0}) {
   return html`<button class="btn" aria-label="Saisie manuelle" style="width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px" onClick=${() => manualFor(kind, acc)}><${Ic} n="plus" s=${17} />${QE_ADD[kind]}</button>`;
 }
 /* Saisie sur une seule page (v88, maquette A) : montant, chez qui, pour quoi, payé avec, quand, puis Enregistrer.
+   v89 (à la demande de l'utilisateur) : le champ « Colle une notification ou écris… » revient en haut, avec Coller et Analyser.
    Tes libellés, catégories et comptes les plus utilisés viennent en premier, en pastilles. */
 const qkOk = id => { const a = A().acc[id]; return !!a && !a.hidden && a.type !== "pret"; };
 const qkCats = inc => memo("qkc" + (inc ? 1 : 0), () => { const r = {}, y = {}, d0 = addDays(today(), -61), d1 = addDays(today(), -365), t0 = today();
@@ -825,12 +827,11 @@ function QuickSheet({acc, close}) {
   const [w, setW] = useState(() => ({mode: "expense", amt: "", name: "", picked: null, cat: null, to: null, account: defAcc("expense"), accT: !!acc, when: 0, date: t, allC: false, accO: false}));
   const up = p => setW(x => ({...x, ...p}));
   const dRef = useRef(null), aRef = useRef(null);
-  useEffect(() => { const id = setTimeout(() => aRef.current?.focus({preventScroll: true}), 80); return () => clearTimeout(id); }, []);
   const n = calc(w.amt), ok = n > 0, inc = w.mode === "income", isTr = w.mode === "transfer";
   const setMode = m => setW(x => ({...x, mode: m, cat: m === x.mode ? x.cat : null, to: null, allC: false, ...(x.accT ? {} : {account: defAcc(m)})}));
   const setAcc = id => setW(x => ({...x, account: id, accT: true, to: x.to === id ? null : x.to}));
   /* Saisie par texte : notification ou phrase collée, lue sur l'appareil (aucun envoi) */
-  const [txt, setTxt] = useState(""), [pOpen, setPOpen] = useState(false), [perr, setPerr] = useState(null);
+  const [txt, setTxt] = useState(""), [perr, setPerr] = useState(null);
   const guessCat = (name, account, amount) => {
     const g = applyRules({k: "tx", account, name, amount, splits: [{cat: null, amount}]}, {isNew: true});
     if (g.splits?.[0]?.cat) return g.splits[0].cat;
@@ -842,16 +843,15 @@ function QuickSheet({acc, close}) {
   };
   const analyse = (text = txt) => {
     const r = parseBankText(text); setPerr(null);
-    if (!r.length) { setTxt(text); setPOpen(true); setPerr("Je n'ai pas trouvé de montant. Il faut au moins un montant, par exemple 42,10 €."); return; }
+    if (!r.length) { setPerr("Je n'ai pas trouvé de montant. Il faut au moins un montant, par exemple 42,10 €."); return; }
     if (r.length > 1) { close(); setTimeout(() => SHEET.open({type: "paste", acc: w.account, text}), 40); return; }
     const x = r[0], account = x.account && qkOk(x.account) ? x.account : w.account, cat0 = guessCat(x.name, account, x.amount);
     const when = x.date === t ? 0 : x.date === whenD[1] ? 1 : 3;
     up({mode: x.amount > 0 ? "income" : "expense", account, accT: true, amt: amtStr(x.amount), name: x.name, picked: null, cat: cat0, to: null, when, date: x.date, allC: false});
-    setPOpen(false); setTxt("");
+    setTxt("");
     toast(cat0 ? "Montant, libellé, catégorie et date trouvés" : "Montant, libellé et date trouvés : choisis la catégorie");
   };
-  const paste = async () => { let v = ""; try { v = await navigator.clipboard.readText(); } catch {}
-    if (v && v.trim()) analyse(v); else { setPOpen(true); toast("Colle le texte avec un appui long dans le champ"); } };
+  const paste = async () => { try { const v = await navigator.clipboard.readText(); if (v) { setTxt(v); setPerr(null); return; } } catch {} toast("Colle le texte avec un appui long dans le champ"); };
   /* Habitudes : un toucher remplit le libellé, la catégorie, le compte et, si le montant est vide, celui de la dernière fois */
   const pickH = h => { const sp = h.splits || [], tr = sp.length === 1 && !!sp[0].to, m = tr ? "transfer" : h.amount > 0 ? "income" : "expense";
     setW(x => ({...x, mode: m, name: h.name, picked: h, amt: x.amt || amtStr(h.amount), cat: tr ? null : sp.length === 1 ? sp[0].cat || null : x.cat, to: tr ? sp[0].to : null, allC: false,
@@ -891,16 +891,17 @@ function QuickSheet({acc, close}) {
   const kidsOf = !isTr && w.cat ? cat(w.cat)?.parent || w.cat : null, ks = kidsOf ? budKids(kidsOf) : [];
   return html`<div class="wiz" role="dialog" aria-modal="true" aria-label=${QK_T[w.mode][1]}><div class="wiz-in qk">
     <div class="qk-top"><button type="button" class="link" onClick=${close}>Annuler</button><h2 class="qk-t">${QK_T[w.mode][1]}</h2><span class="qk-sp"></span></div>
+    <div class="qk-paste">
+      <textarea aria-label="Coller ou écrire une opération" value=${txt} onInput=${e => { setTxt(e.target.value); setPerr(null); }} placeholder="Colle une notification ou écris : « Monoprix 23,40 € hier »"></textarea>
+      ${perr && html`<div class="qk-err" role="alert">${perr}</div>`}
+      ${txt.trim() && !/\d/.test(txt) && nameSuggest(txt).length > 0 && html`<div class="qk-row" aria-label="Libellés connus">${nameSuggest(txt).map(h => chip(false, h.name, () => { pickH(h); setTxt(""); }, isTransfer(h) ? html`<${Ic} n="swap" s=${15} />` : html`<${CatGlyph} id=${h.splits?.[0]?.cat} box=${22} s=${13} />`))}</div>`}
+      <div style="display:flex;gap:8px"><button type="button" class="btn" style="flex:1" onClick=${paste}>Coller</button><button type="button" class="btn pri" style="flex:2" disabled=${!txt.trim()} onClick=${() => analyse()}>Analyser</button></div></div>
     <div class="qk-row" role="group" aria-label="Type d'opération">${Object.entries(QK_T).map(([k, x]) => chip(w.mode === k, x[0], () => setMode(k)))}</div>
     <div class=${"famt p-" + QK_T[w.mode][2]}>
       <label class="famt-l" for="qk-amt">Montant</label>
       <div class="famt-v"><span class="famt-box"><span class="famt-sz" aria-hidden="true">${w.amt || "0,00"}</span><input id="qk-amt" ref=${aRef} class="amount-in" inputmode="decimal" placeholder="0,00" value=${w.amt} onInput=${e => up({amt: e.target.value})} onBlur=${() => { const x = calc(w.amt); if (!isNaN(x) && x) up({amt: amtStr(x)}); }} aria-label="Montant en euros" autocomplete="off" /></span><span class="famt-eur" aria-hidden="true">€</span></div>
       <div class="famt-h">${/[+*/]|.-/.test(w.amt) && !isNaN(n) ? "= " + fmt(n) : "Tu peux taper un calcul : 40 + 2,10"}</div>
     </div>
-    ${pOpen && html`<div class="qk-paste">
-      <textarea aria-label="Coller ou écrire une opération" value=${txt} onInput=${e => { setTxt(e.target.value); setPerr(null); }} placeholder="Colle une notification ou écris : « Monoprix 23,40 € hier »"></textarea>
-      ${perr && html`<div class="qk-err" role="alert">${perr}</div>`}
-      <div style="display:flex;gap:8px"><button type="button" class="btn" style="flex:1" onClick=${() => { setPOpen(false); setPerr(null); }}>Fermer</button><button type="button" class="btn pri" style="flex:2" disabled=${!txt.trim()} onClick=${() => analyse()}>Analyser</button></div></div>`}
     ${head(isTr ? "Libellé (facultatif)" : inc ? "De qui ?" : "Chez qui ?")}
     <input id="qk-name" class="qk-in" aria-label=${isTr ? "Libellé" : inc ? "De qui" : "Chez qui"} value=${w.name} onInput=${e => up({name: e.target.value})} placeholder=${isTr ? "Virement" : inc ? "Salaire, remboursement…" : "Monoprix, boulangerie…"} autocomplete="off" />
     ${habits.length > 0 && html`${head(w.name.trim() && !same(w.picked) ? "Déjà saisis" : "Tes habitudes", html`<span>un toucher remplit le reste</span>`)}
@@ -919,7 +920,7 @@ function QuickSheet({acc, close}) {
     <div class="qk-row" aria-label="Date">${chip(w.when === 0, "Aujourd'hui", () => up({when: 0}))}${chip(w.when === 1, "Hier", () => up({when: 1}))}${chip(w.when === 3, w.when === 3 ? dayLabel(w.date) : "Autre date…", () => up({when: 3, date: w.when === 3 ? w.date : dRef.current?.value || w.date}))}</div>
     ${w.when === 3 && html`<input type="date" ref=${dRef} class="qk-in" aria-label="Autre date" value=${w.date} onInput=${e => e.target.value && up({date: e.target.value})} onChange=${e => e.target.value && up({date: e.target.value})} onBlur=${e => e.target.value && e.target.value !== w.date && up({date: e.target.value})} />`}
     <button type="button" class="wgo" disabled=${!ok || (isTr && !w.to)} onClick=${save}>Enregistrer${ok ? html`<span class="wgo-s">${sign}${fmt(n)}</span>` : ""}</button>
-    <div class="qk-foot"><button type="button" class="link" onClick=${more}>Plus d'options : ventiler, note${!isTr && !inc && isJointAcc(w.account) ? ", 50/50" : ""}</button><button type="button" class="link" onClick=${paste}><${Ic} n="copy" s=${15} />Coller</button></div>
+    <div class="qk-foot"><button type="button" class="link" onClick=${more}>Plus d'options : ventiler, note${!isTr && !inc && isJointAcc(w.account) ? ", 50/50" : ""}</button></div>
     <div class="qk-more"><span class="qk-mk">Autre chose à ajouter</span>
       <span class="qk-row">${[["Échéance", "repeat", "lilac", ech], ["Budget", "target", "rose", () => { close(); setTimeout(() => SHEET.open({type: "bdg"}), 40); }], ["Compte", "wallet", "butter", () => { close(); setTimeout(() => SHEET.open({type: "acc"}), 40); }]].map(([l, i, p, f]) => html`<button type="button" class=${"chip p-" + p} onClick=${f}><${Ic} n=${i} s=${15} />${l}</button>`)}</span></div>
   </div></div>`;
@@ -1421,7 +1422,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 88;
+const APP_VERSION = 89;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1458,7 +1459,8 @@ const NEWS = {
   85: ["Budgets : une poche à la couleur de chaque compte, avec ce qu'il reste en haut.", "Le montant habituel d'un budget s'affiche quand celui du mois est ajusté.", "Réorganiser, supprimer et les budgets masqués sont dans « ··· »."],
   86: ["Prévisions plus lisibles : « il te restera », des montants sur les barres, des lignes repères et la tendance d'un mois à l'autre.", "Plus de comparaison avec le solde d'aujourd'hui, qui inquiétait pour rien."],
   87: ["La fiche d'une échéance dit tout : compte, catégorie (à choisir d'un geste), coût sur un an, jusqu'à quand, parts et prochaines dates.", "Le formulaire d'une échéance est rangé : Quoi, Quand, Jusqu'à quand, puis « Plus de réglages »."],
-  88: ["Le gros + tient sur une page : montant, chez qui, pour quoi, payé avec, quand, puis Enregistrer.", "Tes libellés habituels, tes catégories et tes cartes les plus utilisées sont proposés en pastilles : un toucher sur une habitude remplit le reste."]
+  88: ["Le gros + tient sur une page : montant, chez qui, pour quoi, payé avec, quand, puis Enregistrer.", "Tes libellés habituels, tes catégories et tes cartes les plus utilisées sont proposés en pastilles : un toucher sur une habitude remplit le reste."],
+  89: ["Le champ pour écrire ou coller une opération (« Monoprix 23,40 € hier ») revient en haut du +, avec Coller et Analyser."]
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","set","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
