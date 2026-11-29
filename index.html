@@ -132,26 +132,41 @@ button.row:active{background:var(--surface2)}
 .wbig.on{border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface));color:var(--accent)}
 .wgo{width:100%;min-height:56px;flex:none;border:0;border-radius:16px;font-size:16px;font-weight:600;background:var(--accent);color:var(--surface)}
 .wgo:disabled{background:var(--line);color:var(--muted)}
-.qk{gap:10px}
-.qk-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 -20px;padding:0 20px 10px;border-bottom:1px solid var(--line)}
+.qk{gap:22px}
+.qk-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 -20px -8px;padding:0 20px 10px;border-bottom:1px solid var(--line)}
 .qk-top .link{font-size:16px;min-width:64px;text-align:left;padding:6px 0}
 .qk-t{font-family:var(--display);font-size:17px;font-weight:700;margin:0;text-align:center;flex:1}
 .qk-sp{min-width:64px}
-.qk-row{display:flex;flex-wrap:wrap;gap:6px}
-.qk-row .chip,.qk-more .chip{min-height:38px;border-radius:14px;padding:6px 12px;font-size:14.5px}
-.qk-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:6px 2px 0;font-size:13px;font-weight:700;color:var(--muted)}
-.qk-h>span+span{font-weight:600}
-.qk-h .link{font-size:13px;font-weight:700;padding:2px 0}
+.qk-sec{display:flex;flex-direction:column;gap:12px}
+.qk-row{display:flex;flex-wrap:wrap;gap:8px}
+/* v90 (maquette B) : une ligne par question, qu'on fait glisser du doigt ; un fondu au bord annonce la suite */
+.qk-line{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px;scroll-padding:0 20px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent)}
+.qk-line::-webkit-scrollbar{display:none}
+.qk-row .chip,.qk-line .chip,.qk-more .chip{flex:none;min-height:42px;border-radius:14px;padding:0 13px;font-size:15px;white-space:nowrap;gap:8px}
+.qk-row .chip:has(.cic),.qk-line .chip:has(.cic){padding-left:8px}
+.qk-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 2px;font-size:15px;font-weight:700;color:var(--ink)}
+.qk-h>span+span{font-size:14px;font-weight:600;color:var(--muted)}
+.qk-h .link{font-size:14px;font-weight:600;padding:2px 0}
 .qk-in{min-height:50px;border-radius:14px;font-size:17px;font-weight:600}
+.qk-amt{background:var(--pb);border-radius:18px;padding:8px 16px;min-height:64px;box-sizing:border-box;display:flex;align-items:center;gap:6px}
+.qk-al{display:flex;flex-direction:column;flex:none}
+.qk-al label{font-size:14px;font-weight:700;color:var(--pi)}
+.qk-al span{font-size:12px;color:var(--pi)}
+.qk-amt input{flex:1;min-width:0;border:0;background:none;box-shadow:none;padding:0;min-height:44px;text-align:right;font-family:var(--display);font-size:34px;font-weight:700;letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}
+.qk-amt input::placeholder{color:var(--pi);opacity:.55}
+.qk-amt input:focus{outline:none}
+.qk-amt:focus-within{box-shadow:0 0 0 2px var(--ink) inset}
+.qk-eur{font-family:var(--display);font-size:24px;font-weight:700;color:var(--ink)}
 .qk-paste{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:18px;background:var(--card)}
-.qk-paste textarea{min-height:64px;font-size:16px;border-radius:12px}
+.qk-paste textarea{min-height:56px;font-size:16px;border-radius:12px}
 .qk-paste .btn:not(.pri){background:var(--surface);border:1px solid var(--line)}
+.qk-paste .qk-line{margin:0 -12px;padding:0 12px}
 .qk-err{font-size:13px;color:var(--neg)}
-.qk .wgo{margin-top:6px;display:flex;align-items:center;justify-content:center;gap:8px}
+.qk .wgo{display:flex;align-items:center;justify-content:center;gap:8px}
 .wgo-s{font-weight:500;opacity:.8}
-.qk-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:0 2px}
+.qk-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:0 2px;margin-top:-8px}
 .qk-foot .link{font-size:14px;font-weight:600;color:var(--ink);display:inline-flex;align-items:center;gap:6px;padding:6px 0}
-.qk-more{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
+.qk-more{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:14px}
 .qk-mk{font-size:13px;color:var(--muted)}
 .qk-more .chip{background:var(--pb);color:var(--pi);border-color:var(--pb)}
 .wiz .fkids{margin:0}
@@ -308,7 +323,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
   .sheet{max-width:620px;max-height:88vh;border-radius:24px;animation:fade .18s ease}
   .wiz{background:rgba(9,13,24,.45);align-items:center;padding:24px}
   .wiz-in{background:var(--surface);border-radius:28px;max-height:min(860px,94vh);padding:24px 28px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
-  .qk-top{margin:0 -28px;padding:0 28px 12px}
+  .qk-top{margin:0 -28px -8px;padding:0 28px 12px}
+  .qk-line{margin:0 -28px;padding:0 28px;scroll-padding:0 28px}
   .toasts{left:var(--side);bottom:40px}
   .selbar{left:var(--side);bottom:24px}
   .fab{right:32px;bottom:32px}
@@ -800,6 +816,7 @@ function QuickEntry({acc, sch, kind: kind0}) {
 }
 /* Saisie sur une seule page (v88, maquette A) : montant, chez qui, pour quoi, payé avec, quand, puis Enregistrer.
    v89 (à la demande de l'utilisateur) : le champ « Colle une notification ou écris… » revient en haut, avec Coller et Analyser.
+   v90 (maquette B « une ligne par question ») : montant sur une ligne (.qk-amt), rubriques espacées (.qk-sec), pastilles sur une ligne qui défile (.qk-line).
    Tes libellés, catégories et comptes les plus utilisés viennent en premier, en pastilles. */
 const qkOk = id => { const a = A().acc[id]; return !!a && !a.hidden && a.type !== "pret"; };
 const qkCats = inc => memo("qkc" + (inc ? 1 : 0), () => { const r = {}, y = {}, d0 = addDays(today(), -61), d1 = addDays(today(), -365), t0 = today();
@@ -894,31 +911,29 @@ function QuickSheet({acc, close}) {
     <div class="qk-paste">
       <textarea aria-label="Coller ou écrire une opération" value=${txt} onInput=${e => { setTxt(e.target.value); setPerr(null); }} placeholder="Colle une notification ou écris : « Monoprix 23,40 € hier »"></textarea>
       ${perr && html`<div class="qk-err" role="alert">${perr}</div>`}
-      ${txt.trim() && !/\d/.test(txt) && nameSuggest(txt).length > 0 && html`<div class="qk-row" aria-label="Libellés connus">${nameSuggest(txt).map(h => chip(false, h.name, () => { pickH(h); setTxt(""); }, isTransfer(h) ? html`<${Ic} n="swap" s=${15} />` : html`<${CatGlyph} id=${h.splits?.[0]?.cat} box=${22} s=${13} />`))}</div>`}
+      ${txt.trim() && !/\d/.test(txt) && nameSuggest(txt).length > 0 && html`<div class="qk-line" aria-label="Libellés connus">${nameSuggest(txt).map(h => chip(false, h.name, () => { pickH(h); setTxt(""); }, isTransfer(h) ? html`<${Ic} n="swap" s=${15} />` : html`<${CatGlyph} id=${h.splits?.[0]?.cat} box=${22} s=${13} />`))}</div>`}
       <div style="display:flex;gap:8px"><button type="button" class="btn" style="flex:1" onClick=${paste}>Coller</button><button type="button" class="btn pri" style="flex:2" disabled=${!txt.trim()} onClick=${() => analyse()}>Analyser</button></div></div>
     <div class="qk-row" role="group" aria-label="Type d'opération">${Object.entries(QK_T).map(([k, x]) => chip(w.mode === k, x[0], () => setMode(k)))}</div>
-    <div class=${"famt p-" + QK_T[w.mode][2]}>
-      <label class="famt-l" for="qk-amt">Montant</label>
-      <div class="famt-v"><span class="famt-box"><span class="famt-sz" aria-hidden="true">${w.amt || "0,00"}</span><input id="qk-amt" ref=${aRef} class="amount-in" inputmode="decimal" placeholder="0,00" value=${w.amt} onInput=${e => up({amt: e.target.value})} onBlur=${() => { const x = calc(w.amt); if (!isNaN(x) && x) up({amt: amtStr(x)}); }} aria-label="Montant en euros" autocomplete="off" /></span><span class="famt-eur" aria-hidden="true">€</span></div>
-      <div class="famt-h">${/[+*/]|.-/.test(w.amt) && !isNaN(n) ? "= " + fmt(n) : "Tu peux taper un calcul : 40 + 2,10"}</div>
+    <div class=${"qk-amt p-" + QK_T[w.mode][2]}>
+      <span class="qk-al"><label for="qk-amt">Montant</label><span>${/[+*/]|.-/.test(w.amt) && !isNaN(n) ? "= " + fmt(n) : "un calcul marche : 40 + 2,10"}</span></span>
+      <input id="qk-amt" ref=${aRef} inputmode="decimal" placeholder="0,00" value=${w.amt} onInput=${e => up({amt: e.target.value})} onBlur=${() => { const x = calc(w.amt); if (!isNaN(x) && x) up({amt: amtStr(x)}); }} aria-label="Montant en euros" autocomplete="off" /><span class="qk-eur" aria-hidden="true">€</span>
     </div>
-    ${head(isTr ? "Libellé (facultatif)" : inc ? "De qui ?" : "Chez qui ?")}
-    <input id="qk-name" class="qk-in" aria-label=${isTr ? "Libellé" : inc ? "De qui" : "Chez qui"} value=${w.name} onInput=${e => up({name: e.target.value})} placeholder=${isTr ? "Virement" : inc ? "Salaire, remboursement…" : "Monoprix, boulangerie…"} autocomplete="off" />
-    ${habits.length > 0 && html`${head(w.name.trim() && !same(w.picked) ? "Déjà saisis" : "Tes habitudes", html`<span>un toucher remplit le reste</span>`)}
-      <div class="qk-row" aria-label="Libellés habituels">${habits.map(h => chip(same(h) && h === w.picked, h.name, () => pickH(h), isTransfer(h) ? html`<${Ic} n="swap" s=${15} />` : html`<${CatGlyph} id=${h.splits?.[0]?.cat} box=${22} s=${13} />`))}</div>`}
-    ${!isTr && html`${head(inc ? "D'où vient cet argent ?" : "Pour quoi ?", html`<button type="button" class="link" aria-expanded=${w.allC ? "true" : "false"} onClick=${() => up({allC: !w.allC})}>${w.allC ? "Fermer" : "Toutes ›"}</button>`)}
-      <div class="qk-row" aria-label="Catégories">${catChips.map(id => chip(!!w.cat && top(w.cat) === id, catName(id), () => pickCat(id), html`<${CatGlyph} id=${id} box=${22} s=${13} />`))}</div>
+    <div class="qk-sec">${head(isTr ? "Libellé (facultatif)" : inc ? "De qui ?" : "Chez qui ?", habits.length > 0 && html`<span>un toucher remplit le reste</span>`)}
+      <input id="qk-name" class="qk-in" aria-label=${isTr ? "Libellé" : inc ? "De qui" : "Chez qui"} value=${w.name} onInput=${e => up({name: e.target.value})} placeholder=${isTr ? "Virement" : inc ? "Salaire, remboursement…" : "Monoprix, boulangerie…"} autocomplete="off" />
+      ${habits.length > 0 && html`<div class="qk-line" aria-label="Libellés habituels">${habits.map(h => chip(same(h) && h === w.picked, h.name, () => pickH(h), isTransfer(h) ? html`<${Ic} n="swap" s=${15} />` : html`<${CatGlyph} id=${h.splits?.[0]?.cat} box=${24} s=${14} />`))}</div>`}</div>
+    ${!isTr && html`<div class="qk-sec">${head(inc ? "D'où vient cet argent ?" : "Pour quoi ?", html`<button type="button" class="link" aria-expanded=${w.allC ? "true" : "false"} onClick=${() => up({allC: !w.allC})}>${w.allC ? "Fermer" : "Toutes ›"}</button>`)}
+      <div class="qk-line" aria-label="Catégories">${catChips.map(id => chip(!!w.cat && top(w.cat) === id, catName(id), () => pickCat(id), html`<${CatGlyph} id=${id} box=${24} s=${14} />`))}</div>
       ${ks.length > 0 && html`<div class="fkids p-sky" role="group" aria-label=${kidQ(kidsOf)}><span class="fkq">${kidQ(kidsOf)}</span>
         <span class="fkch">${ks.map(k => html`<button type="button" class=${"chip-k" + (w.cat === k.id ? " on" : "")} aria-pressed=${w.cat === k.id ? "true" : "false"} onClick=${() => up({cat: w.cat === k.id ? kidsOf : k.id})}><${CatGlyph} id=${k.id} box=${28} s=${15} />${k.name}</button>`)}</span>
         <span class="fkh">${w.cat === kidsOf ? "Sans choix, elle ne compte dans aucune de ces enveloppes." : "Elle ne comptera que dans " + catName(kidsOf) + " › " + catName(w.cat) + "."}</span></div>`}
-      ${w.allC && html`<div class="fpgrid"><${CatGrid} v=${w.cat} income=${inc} onPick=${x => up({cat: x, allC: false})} /></div>`}`}
-    ${isTr && html`${head("Vers quel compte ?")}<div class="qk-row" aria-label="Compte qui reçoit">${toChips.map(x => chip(w.to === x.id, x.name, () => up({to: x.id}), html`<${Ic} n=${accIc(x.id)} s=${15} />`))}</div>`}
-    ${head(isTr ? "Depuis" : inc ? "Reçu sur" : "Payé avec")}
-    <div class="qk-row" aria-label="Compte">${accChips.map(id => chip(w.account === id, accName(id), () => setAcc(id), html`<${Ic} n=${accIc(id)} s=${15} />`))}${chip(w.accO, "Autre…", () => up({accO: !w.accO}))}</div>
-    ${w.accO && html`<select id="qk-acc" aria-label="Compte" class="qk-in" value=${w.account} onChange=${e => setAcc(e.target.value)}>${accList().filter(x => x.type !== "pret").map(x => html`<option value=${x.id}>${x.name}</option>`)}</select>`}
-    ${head("Quand ?")}
-    <div class="qk-row" aria-label="Date">${chip(w.when === 0, "Aujourd'hui", () => up({when: 0}))}${chip(w.when === 1, "Hier", () => up({when: 1}))}${chip(w.when === 3, w.when === 3 ? dayLabel(w.date) : "Autre date…", () => up({when: 3, date: w.when === 3 ? w.date : dRef.current?.value || w.date}))}</div>
-    ${w.when === 3 && html`<input type="date" ref=${dRef} class="qk-in" aria-label="Autre date" value=${w.date} onInput=${e => e.target.value && up({date: e.target.value})} onChange=${e => e.target.value && up({date: e.target.value})} onBlur=${e => e.target.value && e.target.value !== w.date && up({date: e.target.value})} />`}
+      ${w.allC && html`<div class="fpgrid"><${CatGrid} v=${w.cat} income=${inc} onPick=${x => up({cat: x, allC: false})} /></div>`}</div>`}
+    ${isTr && html`<div class="qk-sec">${head("Vers quel compte ?")}<div class="qk-line" aria-label="Compte qui reçoit">${toChips.map(x => chip(w.to === x.id, x.name, () => up({to: x.id}), html`<${Ic} n=${accIc(x.id)} s=${16} />`))}</div></div>`}
+    <div class="qk-sec">${head(isTr ? "Depuis" : inc ? "Reçu sur" : "Payé avec")}
+      <div class="qk-line" aria-label="Compte">${accChips.map(id => chip(w.account === id, accName(id), () => setAcc(id), html`<${Ic} n=${accIc(id)} s=${16} />`))}${chip(w.accO, "Autre…", () => up({accO: !w.accO}))}</div>
+      ${w.accO && html`<select id="qk-acc" aria-label="Compte" class="qk-in" value=${w.account} onChange=${e => setAcc(e.target.value)}>${accList().filter(x => x.type !== "pret").map(x => html`<option value=${x.id}>${x.name}</option>`)}</select>`}</div>
+    <div class="qk-sec">${head("Quand ?")}
+      <div class="qk-row" aria-label="Date">${chip(w.when === 0, "Aujourd'hui", () => up({when: 0}))}${chip(w.when === 1, "Hier", () => up({when: 1}))}${chip(w.when === 3, w.when === 3 ? dayLabel(w.date) : "Autre date…", () => up({when: 3, date: w.when === 3 ? w.date : dRef.current?.value || w.date}))}</div>
+      ${w.when === 3 && html`<input type="date" ref=${dRef} class="qk-in" aria-label="Autre date" value=${w.date} onInput=${e => e.target.value && up({date: e.target.value})} onChange=${e => e.target.value && up({date: e.target.value})} onBlur=${e => e.target.value && e.target.value !== w.date && up({date: e.target.value})} />`}</div>
     <button type="button" class="wgo" disabled=${!ok || (isTr && !w.to)} onClick=${save}>Enregistrer${ok ? html`<span class="wgo-s">${sign}${fmt(n)}</span>` : ""}</button>
     <div class="qk-foot"><button type="button" class="link" onClick=${more}>Plus d'options : ventiler, note${!isTr && !inc && isJointAcc(w.account) ? ", 50/50" : ""}</button></div>
     <div class="qk-more"><span class="qk-mk">Autre chose à ajouter</span>
@@ -1422,7 +1437,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 89;
+const APP_VERSION = 90;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1460,7 +1475,8 @@ const NEWS = {
   86: ["Prévisions plus lisibles : « il te restera », des montants sur les barres, des lignes repères et la tendance d'un mois à l'autre.", "Plus de comparaison avec le solde d'aujourd'hui, qui inquiétait pour rien."],
   87: ["La fiche d'une échéance dit tout : compte, catégorie (à choisir d'un geste), coût sur un an, jusqu'à quand, parts et prochaines dates.", "Le formulaire d'une échéance est rangé : Quoi, Quand, Jusqu'à quand, puis « Plus de réglages »."],
   88: ["Le gros + tient sur une page : montant, chez qui, pour quoi, payé avec, quand, puis Enregistrer.", "Tes libellés habituels, tes catégories et tes cartes les plus utilisées sont proposés en pastilles : un toucher sur une habitude remplit le reste."],
-  89: ["Le champ pour écrire ou coller une opération (« Monoprix 23,40 € hier ») revient en haut du +, avec Coller et Analyser."]
+  89: ["Le champ pour écrire ou coller une opération (« Monoprix 23,40 € hier ») revient en haut du +, avec Coller et Analyser."],
+  90: ["Le + est plus aéré : le montant tient sur une ligne, et tes habitudes, catégories et cartes sont chacune sur une ligne qu'on fait glisser du doigt."]
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","set","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));

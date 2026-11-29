@@ -453,7 +453,7 @@ def saisie_une_page(br, url):
     pg.click('[aria-label="Saisir"]'); a.wait(400)
     box = pg.locator(".wiz .qk-paste")
     check(box.count() == 1 and box.locator("textarea").count() == 1 and box.locator("button", has_text="Analyser").is_disabled() and box.locator("button", has_text="Coller").count() == 1, "champ de texte absent en haut du +")
-    check(a.js("return document.querySelector('.wiz .qk-paste').getBoundingClientRect().top < document.querySelector('.wiz .famt').getBoundingClientRect().top;"), "le champ de texte n'est pas en haut")
+    check(a.js("return document.querySelector('.wiz .qk-paste').getBoundingClientRect().top < document.querySelector('.wiz .qk-amt').getBoundingClientRect().top;"), "le champ de texte n'est pas en haut")
     pg.fill(".wiz textarea", "Prim"); a.wait(300)
     box.locator(".chip", has_text="Primeur test").click(); a.wait(300)
     got = [pg.input_value("#qk-name"), pg.input_value("#qk-amt"), pg.locator('.wiz [aria-label="Catégories"] .chip.on').all_inner_texts(), pg.input_value(".wiz textarea")]
