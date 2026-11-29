@@ -463,6 +463,45 @@ def saisie_une_page(br, url):
 
 
 @test
+def carte_debit_ecart(br, url):
+    """v91 (proposition A) : débit de carte validé au montant de la banque, plus petit que prévu : les achats des derniers jours du cycle
+    qui font exactement l'écart sont cochés, « Valider et passer 1 achat au 4 janv. » leur donne une date de débit au 1er déc. ; le débit de janvier les reprend."""
+    a = App(br, url, now=dt.datetime(2026, 12, 5, 10, 0))
+    a.import_ic(FICTIF)
+    pg = a.pg
+    c = a.acc_id("Carte Perso")
+    a.js("""D.Store.bulk([['put', {k: 'tx', id: 'tx_fin1', account: arg, date: '2026-11-30', name: 'Achat fin de mois', amount: -50, splits: [{cat: null, amount: -50}], st: 'saisie', pay: 'cb'}],
+      ['put', {k: 'tx', id: 'tx_fin2', account: arg, date: '2026-11-28', name: 'Boulangerie test', amount: -12.4, splits: [{cat: null, amount: -12.4}], st: 'saisie', pay: 'cb'}]]);""", c)
+    a.wait(300)
+    occ = "return D.occurrences('2027-02-10').filter(o => o.card === arg).map(o => [o.id, o.date, o.amount]);"
+    o1 = a.js(occ, c)
+    check(o1 and o1[0][1] == "2026-12-04", "débit de décembre absent : %s" % o1)
+    dec, jan = -o1[0][2], -o1[1][2]
+    a.js("D.SHEET.open({type: 'op', kind: 'tx', occ: D.occurrences('2027-02-10').find(o => o.card === arg)});", c)
+    a.wait(500)
+    sh = pg.locator(".sheet").last
+    check(sh.locator(".cgap").count() == 0, "écart affiché sans changer le montant")
+    sh.locator("#op-amt").fill(("%.2f" % (dec - 50)).replace(".", ","))
+    a.wait(300)
+    gap = sh.locator(".cgap")
+    txt = gap.inner_text() if gap.count() else ""
+    check("50,00" in txt and "exactement" in txt and "4 janv" in txt, "écart mal expliqué : %r" % txt[:300])
+    rows = gap.locator(".cgap-r")
+    on = [r.inner_text().split("\n")[0] for r in rows.all() if r.get_attribute("aria-pressed") == "true"]
+    check(rows.count() == 2 and on == ["Achat fin de mois"], "achats proposés : %s, cochés %s" % (rows.all_inner_texts(), on))
+    btn = sh.locator(".btn.pri", has_text="Valider et passer 1 achat")
+    check(btn.count() == 1, "bouton « Valider et passer 1 achat » absent")
+    btn.click()
+    a.wait(700)
+    got = a.js("const t = D.A().tx.tx_fin1, b = D.A().tx.tx_fin2, d = D.A().tx[arg[0]]; return [t.vdate || null, b.vdate || null, d && d.amount];", [o1[0][0]])
+    check(got == ["2026-12-01", None, -round(dec - 50, 2)], "après validation : %s" % got)
+    o2 = a.js(occ, c)
+    check(o2 and o2[0][1] == "2027-01-04" and abs(-o2[0][2] - (jan + 50)) < 0.005, "débit de janvier : %s (attendu %.2f)" % (o2, jan + 50))
+    a.no_errors("écart de débit")
+    a.close()
+
+
+@test
 def saisie_autre_date(br, url):
     """Bouton + › « Autre date… » dans un autre mois : la date est gardée, même si l'iPhone ne signale pas le changement (champ modifié sans événement) ; pareil pour la 1re date d'une échéance (« Échéance », en bas du +, ouvre sa fiche avec ce qui est tapé)."""
     a = App(br, url)

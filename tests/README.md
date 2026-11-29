@@ -27,6 +27,7 @@ reste sur la machine ; rien n'est écrit dans le dépôt (`tests/out/` est ignor
 | `ecrans_iphone` | Tous les onglets, écrans et fenêtres sur iPhone : aucune erreur, aucun NaN, pas de débordement |
 | `ecrans_mac_sombre` | Idem sur grand écran, thème sombre, menu latéral |
 | `saisie_assistant` | Bouton + (une seule page) : dépense, revenu, virement ; catégorie et soldes |
+| `carte_debit_ecart` | v91 : débit de carte validé plus petit que prévu : les achats des derniers jours qui font l'écart sont cochés, « Valider et passer 1 achat au 4 janv. » leur donne une date de débit au 1er déc., le débit de janvier les reprend |
 | `saisie_une_page` | v88 : une habitude remplit libellé, catégorie, compte et montant ; 5 catégories en pastilles ; Enregistrer grisé sans montant ou sans compte d'arrivée ; « Plus d'options » reprend la saisie ; v89 : champ de texte en haut (Coller, Analyser, libellés connus) |
 | `pas_de_zoom_saisie` | iPhone (écran tactile) : tous les champs du + et du formulaire sont en 16 px au moins, pour que Safari ne zoome pas en les touchant |
 | `fiche_saisie` | Fiche de saisie (maquette A) : bloc du montant, 4 lignes, options ; champs retirés absents ; « Déjà passée à la banque » valide ; date de débit seulement pour une carte |

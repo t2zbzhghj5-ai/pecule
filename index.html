@@ -519,6 +519,19 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .famt .amount-in{background:none;border:0;color:var(--ink);text-align:center;min-height:60px;width:0;min-width:100%;padding:0 !important}
 .famt-eur{font-family:var(--display);font-size:34px;font-weight:700;color:var(--ink)}
 .famt-h{font-size:12.5px;color:var(--pi)}
+.cgap{background:var(--pb);color:var(--pi);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.cgap-t{font-size:16px;color:var(--ink)}
+.cgap-s,.cgap-f{font-size:13.5px;line-height:1.4}
+.cgap-f{font-weight:600}
+.cgap-l{display:flex;flex-direction:column;gap:6px}
+.cgap-r{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;border:0;border-radius:14px;background:var(--aov);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.cgap-r.on{box-shadow:0 0 0 2px var(--ink) inset}
+.cgap-c{flex:none;width:22px;height:22px;border-radius:7px;border:2px solid var(--pi);display:flex;align-items:center;justify-content:center}
+.cgap-r.on .cgap-c{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.cgap-n{flex:1;min-width:0;display:flex;flex-direction:column}
+.cgap-n b{font-size:15px;font-weight:600}
+.cgap-n span{font-size:12.5px;color:var(--muted)}
+.cgap-a{font-weight:700;font-variant-numeric:tabular-nums}
 .fsugg{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:0 2px}
 .fsugg::-webkit-scrollbar{display:none}
 .fsugg .chip{flex:none;display:inline-flex;align-items:center;gap:6px;padding:0 12px 0 6px;min-height:36px}
@@ -1437,7 +1450,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 90;
+const APP_VERSION = 91;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1476,7 +1489,8 @@ const NEWS = {
   87: ["La fiche d'une échéance dit tout : compte, catégorie (à choisir d'un geste), coût sur un an, jusqu'à quand, parts et prochaines dates.", "Le formulaire d'une échéance est rangé : Quoi, Quand, Jusqu'à quand, puis « Plus de réglages »."],
   88: ["Le gros + tient sur une page : montant, chez qui, pour quoi, payé avec, quand, puis Enregistrer.", "Tes libellés habituels, tes catégories et tes cartes les plus utilisées sont proposés en pastilles : un toucher sur une habitude remplit le reste."],
   89: ["Le champ pour écrire ou coller une opération (« Monoprix 23,40 € hier ») revient en haut du +, avec Coller et Analyser."],
-  90: ["Le + est plus aéré : le montant tient sur une ligne, et tes habitudes, catégories et cartes sont chacune sur une ligne qu'on fait glisser du doigt."]
+  90: ["Le + est plus aéré : le montant tient sur une ligne, et tes habitudes, catégories et cartes sont chacune sur une ligne qu'on fait glisser du doigt."],
+  91: ["Débit de carte plus petit que prévu ? En le validant au montant de la banque, Pécule montre les achats des derniers jours qui expliquent l'écart et les passe sur le débit suivant d'un toucher."]
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","set","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -1860,6 +1874,20 @@ function advance(s, date) {
   let next = step(s.next, s.freq, s.anchor), left = s.left != null ? s.left - 1 : null, g = 0;
   while ((A().tx["tx_s_" + s.id + "_" + next] || isOff(s, next)) && g++ < 60) { if (!isOff(s, next) && left != null) left--; next = step(next, s.freq, s.anchor); }
   Store.put({...s, next, left, ov, skips: skips.filter(x => x > next)});
+}
+/* v91 (proposition A) : un débit de carte validé plus petit que prévu. La banque a souvent laissé les achats des derniers jours
+   du cycle pour le débit suivant : on les montre (7 derniers jours, par date de débit), on coche d'office ceux qui font exactement
+   l'écart s'il y en a, et ceux qui restent cochés passent sur le débit suivant (date de débit = lendemain de l'arrêté). */
+function cardGapInfo(o, typed) {
+  const c = o && o.kind === "card" && A().acc[o.card]; if (!c || !o.cut || isNaN(typed) || !(typed >= 0)) return null;
+  const gap = r2(-o.amount - typed); if (gap < 0.01) return null;
+  const from = addDays(o.cut, -7), vd = t => t.vdate || t.date;
+  const list = Object.values(A().tx).filter(t => t.account === c.id && t.st !== "annulee" && t.amount < 0 && !isTransfer(t) && vd(t) > from && vd(t) <= o.cut)
+    .sort((a, b) => vd(b).localeCompare(vd(a)) || a.amount - b.amount).slice(0, 14);
+  let exact = null;
+  for (let m = 1; m < (1 << list.length) && !exact; m++) { let sum = 0; for (let i = 0; i < list.length; i++) if (m & (1 << i)) sum += list[i].amount;
+    if (Math.abs(r2(-sum) - gap) < 0.005) exact = list.filter((_, i) => m & (1 << i)).map(t => t.id); }
+  return {gap, list, exact, next: cardDebitFor(c, addDays(o.cut, 1)), moveTo: addDays(o.cut, 1)};
 }
 function validateOcc(o, over) {
   const t = {...clone(o), ...(over || {}), k:"tx"}; delete t.virtual; delete t.odate; delete t.edited; if (!t.st) t.st = "saisie";
@@ -4397,6 +4425,8 @@ function OpSheet({kind, src, occ, acc, preset, close}) {
   /* Dates choisies dans le sélecteur de l'iPhone : iOS ne prévient pas toujours du changement (autre mois notamment) ;
      on relit donc les champs avant d'enregistrer (v88 : l'échéance du + passe par cette fiche) */
   const dRef = useRef(null), eRef = useRef(null), saveRef = useRef(null);
+  const [cgSel, setCgSel] = useState(null), cg = cardGapInfo(occ, total), cgIds = cg ? (cgSel ?? cg.exact ?? []).filter(id => cg.list.some(t => t.id === id)) : [];
+  const cgSum = cg ? r2(cg.list.filter(t => cgIds.includes(t.id)).reduce((x, t) => x - t.amount, 0)) : 0;
   const save = asOv => { const dv = dRef.current?.value, ev = eRef.current?.value, p = {};
     if (dv && dv !== f.date) p.date = dv; if (eRef.current && ev !== (f.end || "")) p.end = ev;
     if (Object.keys(p).length) { setF(x => ({...x, ...p})); setTimeout(() => saveRef.current(asOv), 40); return; }
@@ -4458,7 +4488,9 @@ function OpSheet({kind, src, occ, acc, preset, close}) {
     delete t.virtual; delete t.odate; delete t.edited;
     if (!base && mode !== "transfer" && !f.split && !f.cat) t = applyRules(t, {isNew: true});
     if (Object.keys(hfOv).length) hfCatSave();
-    if (occ) { validateOcc(occ, t); toast("Échéance validée"); }
+    if (occ && cgIds.length) { validateOcc(occ, t); Store.bulk(cgIds.map(id => ["put", {...A().tx[id], vdate: cg.moveTo}]));
+      toast("Débit validé · " + cgIds.length + (cgIds.length > 1 ? " achats passent" : " achat passe") + " sur le débit du " + dayShort(cg.next)); }
+    else if (occ) { validateOcc(occ, t); toast(occ.kind === "card" ? "Débit validé" : "Échéance validée"); }
     else Store.put(t);
     if (newlyVal(base && !base.virtual ? base : null, t)) askToday([t.id]);
     if (f.rep && !base) {
@@ -4472,7 +4504,7 @@ function OpSheet({kind, src, occ, acc, preset, close}) {
   const remove = () => confirmIt(isSch ? "Supprimer cette échéance ?" : "Supprimer cette opération ?", isSch ? "Les opérations déjà passées restent dans tes comptes." : (STANDALONE ? "Elle sera supprimée de Pécule." : "Elle disparaîtra de tous tes appareils."), "Supprimer", () => { Store.del(base); close(); toast("Supprimée"); });
 
   const fut = !!occ && occ.kind === "sch" && (occ.odate || occ.date) > today();
-  const title = isSch ? (base ? "Échéance" : "Nouvelle échéance") : fut ? "Échéance prévue" : occ ? "Valider l'échéance" : base ? "Opération" : "Nouvelle opération";
+  const title = isSch ? (base ? "Échéance" : "Nouvelle échéance") : fut ? "Échéance prévue" : occ ? (occ.kind === "card" ? "Valider le débit" : "Valider l'échéance") : base ? "Opération" : "Nouvelle opération";
   const editAll = () => { const sc = A().sch[occ.sch], d0 = occ.odate || occ.date; close(); setTimeout(() => SHEET.open({type:"op", kind:"sch", src: sc, preset: f.date !== d0 && d0 === sc.next ? {next: f.date} : null}), 30); };
   return html`<${Sheet} title=${title} close=${close} right=${!locked && html`<button class="link" onClick=${() => save(fut || undefined)}>${fut ? "Enregistrer" : occ ? "Valider" : "Enregistrer"}</button>`}>
     ${fut && html`<div class="help" style="text-align:center;margin-top:-4px">Prévue le ${dayShort(occ.odate || occ.date)} · rien n'est débité tant que tu ne la valides pas.</div>`}
@@ -4485,6 +4517,15 @@ function OpSheet({kind, src, occ, acc, preset, close}) {
       ${/[+*/]|.-/.test(f.amt) && !isNaN(total) && html`<div class="famt-h">= ${fmt(total)}</div>`}
       ${!/[+*/]|.-/.test(f.amt) && html`<div class="famt-h">Tu peux taper un calcul : 40 + 2,10</div>`}
     </div>
+    ${cg && html`<div class="cgap p-peach" role="group" aria-label="Écart avec le débit prévu">
+      <b class="cgap-t">La banque a pris ${fmt(cg.gap)} de moins que prévu</b>
+      <span class="cgap-s">${!cg.list.length ? "Aucun achat des derniers jours n'explique cet écart. Il reste dû par la carte et passera sur le débit du " + dayShort(cg.next).replace(/\.$/, "") + "."
+        : cg.exact ? "Ces achats des derniers jours font exactement cette somme : ils sont sans doute sur le débit du " + dayShort(cg.next).replace(/\.$/, "") + "."
+        : "Des achats des derniers jours sont sans doute sur le débit du " + dayShort(cg.next) + ". Coche ceux que la banque n'a pas pris."}</span>
+      ${cg.list.length > 0 && html`<div class="cgap-l">${cg.list.map(x => { const on = cgIds.includes(x.id); return html`<button type="button" class=${"cgap-r" + (on ? " on" : "")} aria-pressed=${on ? "true" : "false"} onClick=${() => setCgSel(on ? cgIds.filter(i => i !== x.id) : [...cgIds, x.id])}>
+        <span class="cgap-c" aria-hidden="true">${on ? html`<${Ic} n="check" s=${14} />` : ""}</span><span class="cgap-n"><b>${x.name}</b><span>${dayShort(x.date)}</span></span><span class="cgap-a">${fmt(-x.amount)}</span></button>`; })}</div>
+      <span class="cgap-f">${Math.abs(cgSum - cg.gap) < 0.005 ? "✓ " : ""}Coché : ${fmt(cgSum)} sur ${fmt(cg.gap)}${cgSum > cg.gap + 0.004 ? " : c'est plus que l'écart, vérifie." : cgSum < cg.gap - 0.004 ? (cgSum > 0 ? ". " : " · ") + "Ce qui n'est pas coché passera aussi sur le débit du " + dayShort(cg.next) + ", sans être rattaché à un achat." : ""}</span>`}
+    </div>`}
     ${(sugg.length > 0 || (!base && !isSch && !f.name.trim() && topNames(6).length > 0)) && html`<div class="fsugg" aria-label="Libellés habituels">${(sugg.length ? sugg : topNames(6)).map(t => html`<button type="button" class="chip" onClick=${() => pickSugg(t)}><${CatGlyph} id=${t.splits?.[0]?.cat} box=${24} s=${14} /> ${t.name}</button>`)}</div>`}
     ${mode !== "transfer" && html`<div class="fcard">
       <div class="frow"><span class="fic p-butter"><${Ic} n="tag" s=${18} /></span><label class="fl" for="op-name">Libellé</label><input id="op-name" class="fin" value=${f.name} onInput=${e => onName(e.target.value)} placeholder=${mode === "transfer" ? "Virement" : "Monoprix, loyer…"} autocomplete="off" /></div>
@@ -4594,7 +4635,7 @@ function OpSheet({kind, src, occ, acc, preset, close}) {
     ${err && html`<div class="banner" role="alert" style="background:color-mix(in srgb,var(--neg) 14%,var(--surface))">${err}</div>`}
     ${!locked && (fut ? html`<button class="btn pri" onClick=${() => save(true)}>Enregistrer pour cette fois</button>
       <button class="btn" onClick=${editAll}>Modifier toute l'échéance</button>
-      <button class="btn" onClick=${() => save()}>Déjà payée : valider maintenant</button>` : html`<button class="btn pri" onClick=${() => save()}>${occ ? "Valider l'échéance" : "Enregistrer"}</button>`)}
+      <button class="btn" onClick=${() => save()}>Déjà payée : valider maintenant</button>` : html`<button class="btn pri" onClick=${() => save()}>${occ && cgIds.length ? "Valider et passer " + cgIds.length + (cgIds.length > 1 ? " achats" : " achat") + " au " + dayShort(cg.next) : occ ? (occ.kind === "card" ? "Valider le débit" : "Valider l'échéance") : "Enregistrer"}</button>`)}
     ${occ && html`<button class="btn" onClick=${() => { skipOcc(occ); close(); toast("Échéance ignorée"); }}>Ignorer cette fois</button>`}
     ${occ && occ.kind === "sch" && !fut && html`<button class="btn" onClick=${() => save(true)}>Modifier cette fois, sans valider</button>`}
     ${occ && occ.kind === "sch" && !fut && html`<button class="btn" onClick=${editAll}>Modifier toute l'échéance</button>`}
