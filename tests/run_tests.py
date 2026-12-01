@@ -591,6 +591,46 @@ def fusion_manuelle(br, url):
 
 
 @test
+def fusion_deux_cotes(br, url):
+    """v94 : une fusion faite seulement de virements entre deux de tes comptes vaut des deux côtés (une seule opération) : sur le Joint
+    « Virements du Courant », sur le Courant « Virements vers Joint », même parts ; « Séparer » d'un côté sépare les deux. Une fusion v93
+    (un seul côté) le devient au démarrage suivant."""
+    a = App(br, url, now=dt.datetime(2026, 11, 28, 10, 0))
+    a.import_ic(FICTIF)
+    pg = a.pg
+    j, c = a.acc_id("Joint"), a.acc_id("Courant")
+    a.js("""D.Store.put({k: 'sch', id: 'sch_fz2', account: arg[1], name: 'Virement complément', amount: -35.37, splits: [{to: arg[0], amount: -35.37}], freq: {n: 1, u: 'm'}, next: '2026-12-01', anchor: 1, pay: 'virement'});""", [j, c])
+    a.wait(300)
+    ids = a.js("return D.occurrences('2026-12-01').filter(o => o.date === '2026-12-01' && D.amtFor(o, arg[0]) > 0 && D.amtFor(o, arg[1]) < 0).map(o => o.id);", [j, c])
+    check(len(ids) == 2, "virements du Courant vers le Joint le 1er déc. : %s" % ids)
+    a.js("D.SHEET.open({type: 'fuse', acc: arg[0], date: '2026-12-01', ids0: arg[1]});", [j, ids]); a.wait(500)
+    sh = pg.locator(".sheet").last
+    check("aussi sur Courant" in sh.inner_text(), "la feuille ne dit pas que la fusion vaut aussi sur le Courant")
+    sh.locator(".btn.pri", has_text="Fusionner en 1 ligne").click(); a.wait(700)
+    g = a.js("return Object.values(D.A().grp);")
+    check(len(g) == 1 and g[0]["account"] == j and g[0].get("also") == c and g[0]["name"] == "Virements du Courant" and g[0].get("name2") == "Virements vers Joint", "fusion enregistrée : %s" % g)
+    a.js("D.NAV.push({v: 'acc', id: arg});", c); a.wait(500)
+    pg.click('[aria-label="Rechercher dans les opérations"]'); a.wait(400)
+    row = pg.locator(".grpw", has_text="Virements vers Joint")
+    check(row.count() == 1 and "2" in row.first.locator(".grp-n").inner_text(), "ligne fusionnée absente du Courant")
+    # fusion v93 (sans « also ») : des deux côtés au démarrage suivant
+    a.js("const g = Object.values(D.A().grp)[0]; D.Store.put({k: 'grp', id: g.id, account: g.account, date: g.date, name: g.name, members: g.members});"); a.wait(300)
+    check(a.js("return Object.values(D.A().grp)[0].also;") is None, "préparation : fusion v93 non recréée")
+    pg.reload(); a.wait(3000)
+    g = a.js("return Object.values(D.A().grp);")
+    check(len(g) == 1 and g[0].get("also") == c and g[0].get("name2") == "Virements vers Joint", "fusion v93 non passée des deux côtés : %s" % g)
+    # « Séparer » depuis le Courant
+    a.js("D.NAV.push({v: 'acc', id: arg});", c); a.wait(500)
+    pg.click('[aria-label="Rechercher dans les opérations"]'); a.wait(400)
+    row = pg.locator(".grpw", has_text="Virements vers Joint").first
+    row.locator("button.grow").click(); a.wait(300)
+    row.locator(".grp-act .btn", has_text="Séparer").click(); a.wait(500)
+    check(a.js("return Object.keys(D.A().grp).length;") == 0, "« Séparer » depuis le Courant n'a pas séparé les deux côtés")
+    a.no_errors("fusion des deux côtés")
+    a.close()
+
+
+@test
 def saisie_autre_date(br, url):
     """Bouton + › « Autre date… » dans un autre mois : la date est gardée, même si l'iPhone ne signale pas le changement (champ modifié sans événement) ; pareil pour la 1re date d'une échéance (« Échéance », en bas du +, ouvre sa fiche avec ce qui est tapé)."""
     a = App(br, url)

@@ -1459,7 +1459,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 93;
+const APP_VERSION = 94;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1501,7 +1501,8 @@ const NEWS = {
   90: ["Le + est plus aéré : le montant tient sur une ligne, et tes habitudes, catégories et cartes sont chacune sur une ligne qu'on fait glisser du doigt."],
   91: ["Débit de carte plus petit que prévu ? En le validant au montant de la banque, Pécule montre les achats des derniers jours qui expliquent l'écart et les passe sur le débit suivant d'un toucher."],
   92: ["Dans le +, le compte proposé suit l'ordre de tes comptes (Comptes › Réorganiser) : le premier de la liste, ou celui de la page ouverte. Tous tes comptes sont en pastilles, dans cet ordre."],
-  93: ["Fusionner à la main : dans la liste d'un compte, sélectionne des opérations du même jour puis « Fusionner » (ou, dans la fiche d'une opération, « Fusionner avec d'autres du même jour »). Elles deviennent une seule ligne avec leur total ; chaque part garde sa catégorie, son budget et son calcul (prorata, 50/50). « Valider les N » valide tout d'un geste, « Séparer » remet les lignes. Pécule ne propose rien de lui-même."]
+  93: ["Fusionner à la main : dans la liste d'un compte, sélectionne des opérations du même jour puis « Fusionner » (ou, dans la fiche d'une opération, « Fusionner avec d'autres du même jour »). Elles deviennent une seule ligne avec leur total ; chaque part garde sa catégorie, son budget et son calcul (prorata, 50/50). « Valider les N » valide tout d'un geste, « Séparer » remet les lignes. Pécule ne propose rien de lui-même."],
+  94: ["Une fusion de virements entre tes comptes vaut des deux côtés : fusionnés sur un compte, ils forment aussi une seule ligne sur l'autre (« Virements vers… »), validés et séparés ensemble. Les fusions déjà faites suivent."]
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","grp","set","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -1900,6 +1901,17 @@ function cardGapInfo(o, typed) {
     if (Math.abs(r2(-sum) - gap) < 0.005) exact = list.filter((_, i) => m & (1 << i)).map(t => t.id); }
   return {gap, list, exact, next: cardDebitFor(c, addDays(o.cut, 1)), moveTo: addDays(o.cut, 1)};
 }
+/* v94 : les fusions faites en v93 (un seul côté) deviennent des deux côtés si ce sont des virements entre les deux mêmes comptes ; une fois par fusion */
+async function migrateGrpAlso() {
+  const ops = [];
+  for (const g of Object.values(A().grp)) {
+    if (g.also !== undefined) continue;
+    const c = fuseCands(g.account, g.date), its = (g.members || []).map(i => c.find(x => x.id === i)).filter(Boolean);
+    const b = its.length === (g.members || []).length ? grpMirror(g.account, its, new Set([g.id])) : null;
+    ops.push(["put", {...g, also: b, ...(b ? {name2: g.name === grpDefName(its, g.account) ? grpDefName(its, b) : g.name} : {})}]);
+  }
+  if (ops.length) await Store.bulk(ops);
+}
 function validateOcc(o, over) {
   const t = {...clone(o), ...(over || {}), k:"tx"}; delete t.virtual; delete t.odate; delete t.edited; if (!t.st) t.st = "saisie";
   Store.put(t);
@@ -1917,6 +1929,7 @@ async function autoRun() {
   await importIcompta();
   await migrateIcompta();
   await migrateBudgets();
+  await migrateGrpAlso();
   try { if (await makeBackup(false)) console.log("sauvegarde mensuelle créée"); } catch {}
   const due = dueNow().filter(o => o.kind === "sch" && A().sch[o.sch]?.auto);
   for (const o of due) validateOcc(o);
@@ -2552,7 +2565,16 @@ function TxRow({t, a, run, sel, onSel, showAcc, dateCol, sameDay, noPv, cls}) {
    prorata, 50/50) ; seul l'affichage du compte du regroupement change. Pécule ne propose jamais de fusion de lui-même.
    Les ids des parts sont stables : une échéance prévue « tx_s_<échéance>_<date> » garde son id une fois validée. */
 const nWord = (n, w) => n + " " + w + (n > 1 ? "s" : "");
-const grpOf = acc => memo("grp|" + acc, () => { const m = new Map(); for (const g of Object.values(A().grp || {})) if (g.account === acc) for (const id of g.members || []) m.set(id, g); return m; });
+/* v94 : un virement entre deux de tes comptes est une seule opération ; une fusion faite uniquement de virements entre les deux mêmes comptes
+   vaut des deux côtés (also = l'autre compte, name2 = son nom de ce côté-là) : même ligne, même « Valider », même « Séparer » */
+const grpOf = acc => memo("grp|" + acc, () => { const m = new Map(); for (const g of Object.values(A().grp || {})) if (g.account === acc || g.also === acc) for (const id of g.members || []) m.set(id, g); return m; });
+const grpName = (g, a) => g.also === a && g.account !== a ? (g.name2 || g.name) : g.name;
+/* l'autre compte, si toutes les parts sont des virements entre a et ce compte et qu'aucune n'est déjà dans une autre fusion de ce côté-là (skip : fusions qui vont les perdre) */
+function grpMirror(a, items, skip) {
+  if (items.length < 2 || !items.every(isTransfer)) return null;
+  const b = grpSrc(items[0], a)?.acc; if (!b || !A().acc[b] || !items.every(x => grpSrc(x, a)?.acc === b)) return null;
+  const gm = grpOf(b); return items.some(x => { const g = gm.get(x.id); return g && !(skip && skip.has(g.id)); }) ? null : b;
+}
 /* remplace les parts présentes dans la liste (au moins 2, à la même date) par une ligne {grp, items}, placée là où la dernière part est cumulée
    dans le solde « puis » ; desc = liste des plus récentes d'abord */
 function grpFold(list, acc, desc) {
@@ -2609,18 +2631,19 @@ function GrpRow({r, a, run, dateCol, sameDay, cls, sel, onSel}) {
   const sts = items.map(x => sideSt(x, a)), todo = items.filter((x, i) => !isValSt(sts[i]) && sts[i] !== "annulee");
   const s = !todo.length ? (sts.every(x => x === "verrouillee") ? "verrouillee" : "pointee") : todo.every(x => x.virtual || sideSt(x, a) === "prevue") ? "prevue" : "saisie";
   /* le compte d'en face, quand toutes les parts en viennent et que le nom ne le dit pas déjà */
-  const src = (k => k && k.acc && items.every(x => grpSrc(x, a)?.k === k.k) && !norm(g.name).includes(norm(accName(k.acc))) ? (v >= 0 ? "← " : "→ ") + accName(k.acc) : null)(grpSrc(items[0], a));
+  const nm = grpName(g, a);
+  const src = (k => k && k.acc && items.every(x => grpSrc(x, a)?.k === k.k) && !norm(nm).includes(norm(accName(k.acc))) ? (v >= 0 ? "← " : "→ ") + accName(k.acc) : null)(grpSrc(items[0], a));
   const stl = !todo.length ? (s === "verrouillee" ? "verrouillées" : "validées") : todo.length === n ? (s === "prevue" ? "prévues" : "à\u00a0valider") : (n - todo.length) + "\u00a0validée" + (n - todo.length > 1 ? "s" : "") + " sur\u00a0" + n;
   const toggle = e => { e.stopPropagation(); if (todo.length) grpValidate(todo, a); else if (s === "pointee") { Store.bulk(items.filter(x => sideSt(x, a) === "pointee").map(x => ["put", setBoth(x, "saisie")])); toast("Repassées en « créées »"); } else toast("Opérations verrouillées par un relevé"); };
-  const split = () => { Store.del(g); toast("Lignes séparées, comme avant"); };
+  const split = () => { Store.del(g); toast(g.also ? "Lignes séparées, des deux côtés" : "Lignes séparées, comme avant"); };
   const allSel = onSel && items.every(x => sel && sel.has(x.id));
   const open = () => onSel ? onSel(items) : setOp(!op);
   return html`<div class=${"grpw" + (op ? " open" : "") + (cls ? " " + cls : "")}>
     <div class=${"row grow-r" + (s === "prevue" ? " planned" : "")} style="padding-right:8px">
       ${onSel && html`<span class=${"check" + (allSel ? " on" : "")} onClick=${open}>${allSel && html`<${Ic} n="check" s=${14} w=${3} />`}</span>`}
-      <button class="grow" style="display:flex;align-items:center;gap:12px;background:none;border:0;padding:0;text-align:left;min-width:0" onClick=${open} aria-expanded=${onSel ? null : op} aria-label=${g.name + ", " + nWord(n, "part") + ", " + fmt(v) + (onSel ? "" : op ? ". Replier" : ". Voir les parts")}>
+      <button class="grow" style="display:flex;align-items:center;gap:12px;background:none;border:0;padding:0;text-align:left;min-width:0" onClick=${open} aria-expanded=${onSel ? null : op} aria-label=${nm + ", " + nWord(n, "part") + ", " + fmt(v) + (onSel ? "" : op ? ". Replier" : ". Voir les parts")}>
         ${dateCol ? (sameDay ? html`<span class="dcol"><span class="sr">${dayShort(r.date)}</span></span>` : html`<span class="dcol"><b>${P(r.date).getDate()}</b><span>${dateCol === "m" ? monthShort(r.date) : P(r.date).toLocaleDateString("fr-FR", {weekday: "short"})}</span></span>`) : html`<span class="cic grp-ic" aria-hidden="true"><${Ic} n="layers" s=${17} /></span>`}
-        <span class="grow"><div class="t1">${g.name}<span class="grp-n">${n}</span></div><div class="t2 grp-s">${n + "\u00a0parts"} · ${stl}${src ? " · " + src : ""}</div></span>
+        <span class="grow"><div class="t1">${nm}<span class="grp-n">${n}</span></div><div class="t2 grp-s">${n + "\u00a0parts"} · ${stl}${src ? " · " + src : ""}</div></span>
         <span class="amt ${v > 0 ? "pos" : ""}">${fmt(v, true)}${run != null && html`<small>${dateCol ? "puis " : ""}${fmt(run)}</small>`}</span>
         ${!onSel && html`<span class="grp-chev" aria-hidden="true"><${Ic} n="chev" s=${18} w=${2.4} /></span>`}
       </button>
@@ -2640,7 +2663,7 @@ function FuseSheet({acc, date, ids0, gid, close}) {
   const g0 = gid ? A().grp[gid] : null, a = acc || g0?.account, d = date || g0?.date;
   const cands = fuseCands(a, d), gm = grpOf(a);
   const [sel, setSel] = useState(() => new Set((g0 ? g0.members : ids0 || []).filter(i => cands.some(x => x.id === i))));
-  const [nm, setNm] = useState(g0 ? g0.name : null);
+  const [nm, setNm] = useState(g0 ? grpName(g0, a) : null);
   const on = cands.filter(x => sel.has(x.id)), tot = r2(on.reduce((s, x) => s + amtFor(x, a), 0)), def = grpDefName(on, a);
   const tog = x => { const n = new Set(sel); n.has(x.id) ? n.delete(x.id) : n.add(x.id); setSel(n); };
   /* raccourcis : cocher d'un coup ce qui vient du même compte ou de la même personne (au moins 2 lignes) */
@@ -2649,12 +2672,15 @@ function FuseSheet({acc, date, ids0, gid, close}) {
     const v = cands.filter(x => e.ids.includes(x.id)).reduce((s, x) => s + amtFor(x, a), 0);
     return {...e, l: e.acc ? (v >= 0 ? (/^[aeéèêiîoôuyh]/i.test(accName(e.acc)) ? "D'" : "Du ") : "Vers ") + accName(e.acc) : (v >= 0 ? "De " : "") + (cands.find(x => e.ids.includes(x.id) && x.payee)?.payee || e.w)};
   });
+  /* fusions de ce compte qui perdent des parts cochées ; l'autre côté d'un virement entre tes comptes */
+  const confl = Object.values(A().grp).filter(g => g.id !== (g0 && g0.id) && (g.account === a || g.also === a) && g.members.some(m => sel.has(m) && on.some(x => x.id === m)));
+  const mir = grpMirror(a, on, new Set([...confl.map(g => g.id), ...(g0 ? [g0.id] : [])]));
   const save = async () => {
     const ids = on.map(x => x.id); if (ids.length < 2) return;
-    const id = g0 ? g0.id : uid("grp"), ops = [];
-    for (const g of Object.values(A().grp)) if (g.id !== id && g.account === a && g.members.some(m => ids.includes(m))) { const rest = g.members.filter(m => !ids.includes(m)); ops.push(rest.length >= 2 ? ["put", {...g, members: rest}] : ["del", g]); }
-    ops.push(["put", {k: "grp", id, account: a, date: d, name: (nm || "").trim() || def, members: ids}]);
-    close(); await Store.bulk(ops); toast(g0 ? "Fusion enregistrée" : nWord(ids.length, "ligne") + " fusionnées en une");
+    const id = g0 ? g0.id : uid("grp"), ops = [], typed = (nm || "").trim(), custom = !!typed && typed !== def;
+    for (const g of confl) { const rest = g.members.filter(m => !ids.includes(m)); ops.push(rest.length >= 2 ? ["put", {...g, members: rest}] : ["del", g]); }
+    ops.push(["put", {k: "grp", id, account: a, also: mir, date: d, name: typed || def, ...(mir ? {name2: custom ? typed : grpDefName(on, mir)} : {}), members: ids}]);
+    close(); await Store.bulk(ops); toast((g0 ? "Fusion enregistrée" : nWord(ids.length, "ligne") + " fusionnées en une") + (mir ? ", aussi sur " + accName(mir) : ""));
   };
   return html`<${Sheet} title=${g0 ? "Modifier la fusion" : "Fusionner"} close=${close} left=${html`<button class="link" onClick=${close}>Annuler</button>`}>
     <div class="help" style="margin-top:0"><b>${accName(a)} · ${dayLabel(d)}</b><br />Coche ce qui fait un seul mouvement à la banque.</div>
@@ -2663,13 +2689,14 @@ function FuseSheet({acc, date, ids0, gid, close}) {
     <div class="card">${cands.length ? cands.map(x => { const v = amtFor(x, a), og = gm.get(x.id), other = og && og.id !== (g0 && g0.id);
       return html`<button class="fz-row" role="checkbox" aria-checked=${sel.has(x.id)} onClick=${() => tog(x)}>
         <span class=${"check" + (sel.has(x.id) ? " on" : "")}>${sel.has(x.id) && html`<${Ic} n="check" s=${14} w=${3} />`}</span>
-        <span class="grow" style=${x.virtual ? "opacity:.75" : ""}><div class="t1" style=${x.virtual ? "font-style:italic" : ""}>${x.name}</div><div class="t2">${other ? "dans « " + og.name + " » · " : ""}${x.virtual ? (x.edited ? "prévue, modifiée · " : "prévue · ") : STATUS[sideSt(x, a)].toLowerCase() + " · "}${txDesc(x, a)}</div></span>
+        <span class="grow" style=${x.virtual ? "opacity:.75" : ""}><div class="t1" style=${x.virtual ? "font-style:italic" : ""}>${x.name}</div><div class="t2">${other ? "dans « " + grpName(og, a) + " » · " : ""}${x.virtual ? (x.edited ? "prévue, modifiée · " : "prévue · ") : STATUS[sideSt(x, a)].toLowerCase() + " · "}${txDesc(x, a)}</div></span>
         <span class=${"amt" + (v > 0 ? " pos" : "")}>${fmt(v, true)}</span></button>`; }) : html`<div class="empty">Aucune opération ce jour-là.</div>`}</div>
     <div class="fz-tot"><span style="font-weight:700">${on.length ? "Total coché · " + nWord(on.length, "ligne") : "Rien de coché"}</span><b class=${tot > 0 ? "pos" : ""}>${fmt(tot, true)}</b></div>
     <${Field} label="Nom de la ligne" id="fz-nm"><input id="fz-nm" value=${nm ?? def} placeholder=${def || "Nom"} onInput=${e => setNm(e.target.value)} /></${Field}>
+    ${mir && html`<div class="banner" style="margin:0"><${Ic} n="swap" s=${18} /><span>Virements entre tes comptes : la même ligne apparaît aussi sur <b>${accName(mir)}</b>.</span></div>`}
     <div class="help">Une seule ligne dans la liste du compte, avec ses parts. Chaque part garde sa catégorie, son budget et son calcul (prorata, 50/50) ; le total suit. « Séparer » remet les lignes comme avant.</div>
     <button class="btn pri" disabled=${on.length < 2} onClick=${save}>${on.length < 2 ? "Coche au moins 2 lignes" : g0 ? "Enregistrer" : "Fusionner en 1 ligne"}</button>
-    ${g0 && html`<button class="btn" onClick=${() => { close(); Store.del(A().grp[g0.id] || g0); toast("Lignes séparées, comme avant"); }}>Séparer</button>`}
+    ${g0 && html`<button class="btn" onClick=${() => { close(); Store.del(A().grp[g0.id] || g0); toast(g0.also ? "Lignes séparées, des deux côtés" : "Lignes séparées, comme avant"); }}>Séparer</button>`}
   </${Sheet}>`;
 }
 /* une ligne de liste : une opération, ou un regroupement */
@@ -4804,7 +4831,7 @@ function OpSheet({kind, src, occ, acc, preset, close}) {
     ${occ && html`<button class="btn" onClick=${() => { skipOcc(occ); close(); toast("Échéance ignorée"); }}>Ignorer cette fois</button>`}
     ${occ && occ.kind === "sch" && !fut && html`<button class="btn" onClick=${() => save(true)}>Modifier cette fois, sans valider</button>`}
     ${occ && occ.kind === "sch" && !fut && html`<button class="btn" onClick=${editAll}>Modifier toute l'échéance</button>`}
-    ${fz && html`<button class="btn" onClick=${() => { close(); setTimeout(() => SHEET.open(fz.g ? {type: "fuse", gid: fz.g.id, acc: fz.a, date: base.date} : {type: "fuse", acc: fz.a, date: base.date, ids0: [base.id]}), 30); }}><${Ic} n="layers" s=${18} />${fz.g ? "Fusionnée dans « " + fz.g.name + " »" : "Fusionner avec d'autres du même jour"}</button>`}
+    ${fz && html`<button class="btn" onClick=${() => { close(); setTimeout(() => SHEET.open(fz.g ? {type: "fuse", gid: fz.g.id, acc: fz.a, date: base.date} : {type: "fuse", acc: fz.a, date: base.date, ids0: [base.id]}), 30); }}><${Ic} n="layers" s=${18} />${fz.g ? "Fusionnée dans « " + grpName(fz.g, fz.a) + " »" : "Fusionner avec d'autres du même jour"}</button>`}
     ${base && !base.virtual && !locked && html`<button class="btn danger" onClick=${remove}><${Ic} n="trash" s=${18} />Supprimer</button>`}
   </${Sheet}>`;
 }
@@ -4959,7 +4986,7 @@ function Reconcile({id, close}) {
     <div class="card">${list.length ? grpFold(list, id, false).map(x => { const its = x.grp ? x.items : [x], on = its.every(y => sel.has(y.id)), v = r2(its.reduce((s2, y) => s2 + amtFor(y, id), 0));
       return html`<button class="row" key=${x.id} onClick=${() => togAll(its)}>
       <span class=${"check" + (on ? " on" : "")}>${on && html`<${Ic} n="check" s=${14} w=${3} />`}</span>
-      <span class="grow"><div class="t1">${x.grp ? html`${x.grp.name}<span class="grp-n">${its.length}</span>` : x.name}</div><div class="t2">${dayLabel(x.date)}${x.grp ? " · " + nWord(its.length, "part") : ""}</div></span>
+      <span class="grow"><div class="t1">${x.grp ? html`${grpName(x.grp, id)}<span class="grp-n">${its.length}</span>` : x.name}</div><div class="t2">${dayLabel(x.date)}${x.grp ? " · " + nWord(its.length, "part") : ""}</div></span>
       <span class="amt ${v > 0 ? "pos" : ""}">${fmt(v, true)}</span></button>`; }) : html`<div class="empty">Aucune opération à pointer jusqu'à cette date.</div>`}</div>
     <div class="btns"><button class="btn" onClick=${() => write(false)}>Enregistrer</button><button class="btn pri" disabled=${diff == null || Math.abs(diff) >= 0.005} onClick=${() => write(true)}><${Ic} n="lock" s=${17} />Verrouiller</button></div>
   </${Sheet}>`;
@@ -5015,7 +5042,7 @@ function ImportSheet({acc, close}) {
       /* v93 : une ligne de la banque qui fait le total d'une fusion faite à la main */
       const gf = grpFold(ex.filter(x => !used.has(x.id) && ["saisie", "importee"].includes(sideSt(x, accId)) && Math.abs(daysBetween(x.date, r.date)) <= 4), accId, false)
         .find(x => x.grp && Math.abs(x.items.reduce((s2, y) => s2 + amtFor(y, accId), 0) - r.amount) < 0.005);
-      if (gf) { gf.items.forEach(y => used.add(y.id)); return {...r, act: "match", m: {name: gf.grp.name}, ms: gf.items}; }
+      if (gf) { gf.items.forEach(y => used.add(y.id)); return {...r, act: "match", m: {name: grpName(gf.grp, accId)}, ms: gf.items}; }
       return {...r, act: "new"};
     });
   }, [rows, accId, Store.v]);
