@@ -593,8 +593,8 @@ def fusion_manuelle(br, url):
 @test
 def fusion_deux_cotes(br, url):
     """v94 : une fusion faite seulement de virements entre deux de tes comptes vaut des deux côtés (une seule opération) : sur le Joint
-    « Virements du Courant », sur le Courant « Virements vers Joint », même parts ; « Séparer » d'un côté sépare les deux. Une fusion v93
-    (un seul côté) le devient au démarrage suivant."""
+    « Virements du Courant », sur le Courant « Virements vers Joint », même parts ; « Séparer » d'un côté sépare les deux. v95 : une fusion
+    v93 (un seul côté) n'est jamais changée par Pécule au démarrage ; elle passe des deux côtés seulement quand on l'enregistre soi-même."""
     a = App(br, url, now=dt.datetime(2026, 11, 28, 10, 0))
     a.import_ic(FICTIF)
     pg = a.pg
@@ -613,12 +613,22 @@ def fusion_deux_cotes(br, url):
     pg.click('[aria-label="Rechercher dans les opérations"]'); a.wait(400)
     row = pg.locator(".grpw", has_text="Virements vers Joint")
     check(row.count() == 1 and "2" in row.first.locator(".grp-n").inner_text(), "ligne fusionnée absente du Courant")
-    # fusion v93 (sans « also ») : des deux côtés au démarrage suivant
+    # fusion v93 (sans « also ») : rien ne change au démarrage ; des deux côtés seulement si on l'enregistre soi-même
     a.js("const g = Object.values(D.A().grp)[0]; D.Store.put({k: 'grp', id: g.id, account: g.account, date: g.date, name: g.name, members: g.members});"); a.wait(300)
-    check(a.js("return Object.values(D.A().grp)[0].also;") is None, "préparation : fusion v93 non recréée")
+    old = a.js("return Object.values(D.A().grp)[0];")
+    check(old.get("also") is None, "préparation : fusion v93 non recréée")
     pg.reload(); a.wait(3000)
     g = a.js("return Object.values(D.A().grp);")
-    check(len(g) == 1 and g[0].get("also") == c and g[0].get("name2") == "Virements vers Joint", "fusion v93 non passée des deux côtés : %s" % g)
+    check(g == [old], "fusion v93 changée au démarrage sans demande : %s" % g)
+    a.js("D.NAV.push({v: 'acc', id: arg});", c); a.wait(500)
+    pg.click('[aria-label="Rechercher dans les opérations"]'); a.wait(400)
+    check(pg.locator(".grpw").count() == 0, "fusion v93 affichée sur le Courant sans demande")
+    a.js("D.SHEET.open({type: 'fuse', gid: arg[0], acc: arg[1], date: '2026-12-01'});", [old["id"], j]); a.wait(500)
+    sh = pg.locator(".sheet").last
+    check("aussi sur Courant" in sh.inner_text(), "« Modifier » ne dit pas que la fusion vaudra aussi sur le Courant")
+    sh.locator(".btn.pri", has_text="Enregistrer").click(); a.wait(700)
+    g = a.js("return Object.values(D.A().grp);")
+    check(len(g) == 1 and g[0].get("also") == c and g[0].get("name2") == "Virements vers Joint", "fusion enregistrée par l'utilisateur pas passée des deux côtés : %s" % g)
     # « Séparer » depuis le Courant
     a.js("D.NAV.push({v: 'acc', id: arg});", c); a.wait(500)
     pg.click('[aria-label="Rechercher dans les opérations"]'); a.wait(400)

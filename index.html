@@ -1459,7 +1459,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 94;
+const APP_VERSION = 95;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1502,7 +1502,8 @@ const NEWS = {
   91: ["Débit de carte plus petit que prévu ? En le validant au montant de la banque, Pécule montre les achats des derniers jours qui expliquent l'écart et les passe sur le débit suivant d'un toucher."],
   92: ["Dans le +, le compte proposé suit l'ordre de tes comptes (Comptes › Réorganiser) : le premier de la liste, ou celui de la page ouverte. Tous tes comptes sont en pastilles, dans cet ordre."],
   93: ["Fusionner à la main : dans la liste d'un compte, sélectionne des opérations du même jour puis « Fusionner » (ou, dans la fiche d'une opération, « Fusionner avec d'autres du même jour »). Elles deviennent une seule ligne avec leur total ; chaque part garde sa catégorie, son budget et son calcul (prorata, 50/50). « Valider les N » valide tout d'un geste, « Séparer » remet les lignes. Pécule ne propose rien de lui-même."],
-  94: ["Une fusion de virements entre tes comptes vaut des deux côtés : fusionnés sur un compte, ils forment aussi une seule ligne sur l'autre (« Virements vers… »), validés et séparés ensemble. Les fusions déjà faites suivent."]
+  94: ["Une fusion de virements entre tes comptes vaut des deux côtés : fusionnés sur un compte, ils forment aussi une seule ligne sur l'autre (« Virements vers… »), validés et séparés ensemble."],
+  95: ["Pécule ne change jamais une fusion de lui-même : une fusion faite avant reste comme elle est, elle ne passe des deux côtés que si tu la modifies (« Modifier », puis « Enregistrer »)."]
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","grp","set","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -1901,17 +1902,6 @@ function cardGapInfo(o, typed) {
     if (Math.abs(r2(-sum) - gap) < 0.005) exact = list.filter((_, i) => m & (1 << i)).map(t => t.id); }
   return {gap, list, exact, next: cardDebitFor(c, addDays(o.cut, 1)), moveTo: addDays(o.cut, 1)};
 }
-/* v94 : les fusions faites en v93 (un seul côté) deviennent des deux côtés si ce sont des virements entre les deux mêmes comptes ; une fois par fusion */
-async function migrateGrpAlso() {
-  const ops = [];
-  for (const g of Object.values(A().grp)) {
-    if (g.also !== undefined) continue;
-    const c = fuseCands(g.account, g.date), its = (g.members || []).map(i => c.find(x => x.id === i)).filter(Boolean);
-    const b = its.length === (g.members || []).length ? grpMirror(g.account, its, new Set([g.id])) : null;
-    ops.push(["put", {...g, also: b, ...(b ? {name2: g.name === grpDefName(its, g.account) ? grpDefName(its, b) : g.name} : {})}]);
-  }
-  if (ops.length) await Store.bulk(ops);
-}
 function validateOcc(o, over) {
   const t = {...clone(o), ...(over || {}), k:"tx"}; delete t.virtual; delete t.odate; delete t.edited; if (!t.st) t.st = "saisie";
   Store.put(t);
@@ -1929,7 +1919,6 @@ async function autoRun() {
   await importIcompta();
   await migrateIcompta();
   await migrateBudgets();
-  await migrateGrpAlso();
   try { if (await makeBackup(false)) console.log("sauvegarde mensuelle créée"); } catch {}
   const due = dueNow().filter(o => o.kind === "sch" && A().sch[o.sch]?.auto);
   for (const o of due) validateOcc(o);
@@ -2566,7 +2555,8 @@ function TxRow({t, a, run, sel, onSel, showAcc, dateCol, sameDay, noPv, cls}) {
    Les ids des parts sont stables : une échéance prévue « tx_s_<échéance>_<date> » garde son id une fois validée. */
 const nWord = (n, w) => n + " " + w + (n > 1 ? "s" : "");
 /* v94 : un virement entre deux de tes comptes est une seule opération ; une fusion faite uniquement de virements entre les deux mêmes comptes
-   vaut des deux côtés (also = l'autre compte, name2 = son nom de ce côté-là) : même ligne, même « Valider », même « Séparer » */
+   vaut des deux côtés (also = l'autre compte, name2 = son nom de ce côté-là) : même ligne, même « Valider », même « Séparer ».
+   Seulement quand l'utilisateur fusionne ou modifie une fusion : jamais de changement de lui-même sur une fusion existante (v95). */
 const grpOf = acc => memo("grp|" + acc, () => { const m = new Map(); for (const g of Object.values(A().grp || {})) if (g.account === acc || g.also === acc) for (const id of g.members || []) m.set(id, g); return m; });
 const grpName = (g, a) => g.also === a && g.account !== a ? (g.name2 || g.name) : g.name;
 /* l'autre compte, si toutes les parts sont des virements entre a et ce compte et qu'aucune n'est déjà dans une autre fusion de ce côté-là (skip : fusions qui vont les perdre) */
