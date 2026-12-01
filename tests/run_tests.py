@@ -35,7 +35,7 @@ import fixture_icompta  # noqa: E402
 
 # ---------------------------------------------------------------- serveur (avec accès de test aux calculs)
 HOOK = ('window.__dbg = {A, S, Store, Hist, NAV, SHEET, occurrences, quickParse, balance, amtFor, accList, today, budgets, lineAt, cardNext, cardPending, '
-        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned};\n')
+        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest};\n')
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -3528,6 +3528,252 @@ def cinquante_cinquante_categories_choisies(br, url):
     mig = a.js("return [D.A().tx.tx_v74_old.halfCat, !!D.S().halfCatMig, D.A().tx.tx_v74.halfCat.me['0']];")
     check(mig == [{"me": {"0": cs[0][0]}, "her": {"0": cs[0][0]}}, True, cs[2][0]], "reprise des anciens 50/50 : %s" % mig)
     a.no_errors("catégories 50/50 choisies")
+    a.close()
+
+
+def wz_start(a, kind, name):
+    """v98 : nouveau compte pas à pas, étapes 1 et 2 (le type, puis le nom)."""
+    a.js("D.SHEET.open({type: 'acc'});")
+    a.wait(400)
+    a.pg.locator(".wz-tile", has_text=kind).first.click()
+    a.wait(250)
+    a.pg.fill("#wz-name", name)
+    wz_go(a)
+
+
+def wz_go(a, t="Continuer"):
+    a.pg.locator(".wz .wgo", has_text=t).click()
+    a.wait(450)
+
+
+def wz_chip(a, grp, t):
+    a.pg.locator('.wz [aria-label="%s"] .chip' % grp, has_text=t).first.click()
+    a.wait(150)
+
+
+@test
+def creation_compte_pas_a_pas(br, url):
+    """v98 (maquette C « pas à pas ») : nouveau compte en étapes (type, nom et couleur, solde à la date choisie, découvert autorisé) ;
+    la fiche montre « Solde au <date choisie> » ; carte à débit immédiat : un achat saisi sur la carte va sur son compte (viaCard),
+    la carte n'a pas de solde, sa page liste ses achats, plafond prévenu à 80 % ; découvert autorisé dépassé : prévenu."""
+    a = App(br, url)
+    a.import_ic(FICTIF)
+    pg = a.pg
+    a.js("D.SHEET.open({type: 'acc'});")
+    a.wait(400)
+    tiles = [x.split("\n")[0] for x in pg.locator(".wz-tile").all_inner_texts()]
+    check(tiles == ["Compte courant", "Carte", "Épargne", "Espèces", "Prêt", "Compte joint"], "étape 1 : %s" % tiles)
+    check("Étape 1" in pg.inner_text(".wz") and pg.locator(".wz-dots i").count() == 3, "points d'étape")
+    pg.locator(".wz-tile", has_text="Compte courant").click()
+    a.wait(250)
+    check(pg.input_value("#wz-name") == "Compte courant" and "Aperçu" in pg.inner_text(".wz"), "étape 2 : %s" % pg.inner_text(".wz")[:200])
+    pg.fill("#wz-name", "")
+    wz_go(a)
+    check(pg.locator(".wz [role=alert]").count() == 1, "nom vide accepté")
+    pg.fill("#wz-name", "Banque test")
+    wz_go(a)
+    txt = pg.inner_text(".wz")
+    check("Combien dessus ?" in txt and "À quelle date ?" in txt and "Fin octobre" in txt and "31 oct" not in txt, "étape 3 : %s" % txt[:300])
+    pg.fill("#wz-amt", "1250")
+    wz_chip(a, "Date du solde", "Fin octobre")
+    wz_chip(a, "Découvert autorisé", "500")
+    wz_go(a, "Créer le compte")
+    b = a.js("return Object.values(D.A().acc).find(x => x.name === 'Banque test');")
+    check(b and b["type"] == "courant" and b["initial"] == 1250 and b["balDate"] == "2026-10-31" and b["overdraft"] == 500 and not b.get("joint"), "compte créé : %s" % b)
+    check(a.js("return D.balance(arg);", b["id"]) == 1250, "solde du compte créé")
+    # la fiche : « Solde au 31 oct. » (la date choisie), autre date → le solde à cette date
+    a.js("D.Store.put({k: 'tx', id: 'tx_v98a', account: arg, date: '2026-11-05', name: 'Essai', amount: -50, splits: [{cat: null, amount: -50}], st: 'saisie'});", b["id"])
+    a.js("D.SHEET.open({type: 'acc', id: arg});", b["id"])
+    a.wait(500)
+    lab = pg.inner_text('.sheet label[for="ac-i"]')
+    check("Solde au 31 oct." in lab and pg.input_value("#ac-i") == "1250", "fiche : %s / %s" % (lab, pg.input_value("#ac-i")))
+    pg.locator('.sheet [aria-label="Date du solde"] .chip', has_text="Aujourd").click()
+    a.wait(200)
+    check("11 nov." in pg.inner_text('.sheet label[for="ac-i"]') and pg.input_value("#ac-i") == "1200" and not pg.locator(".sheet .banner[role=status]").count(), "fiche, date d'aujourd'hui : %s" % pg.input_value("#ac-i"))
+    pg.fill("#ac-i", "1180")
+    a.wait(200)
+    check("passera de" in pg.inner_text(".sheet .banner[role=status]"), "avertissement du nouveau solde")
+    pg.locator('.sheet button.link:has-text("Enregistrer")').first.click()
+    a.wait(400)
+    b = a.js("return D.A().acc[arg];", b["id"])
+    check(b["balDate"] == "2026-11-11" and a.js("return D.balance(arg);", b["id"]) == 1180, "solde au 11 nov. : %s" % b)
+    # carte à débit immédiat sur ce compte, plafond 1 500 €
+    wz_start(a, "Carte", "Carte imm")
+    pg.locator(".wz-wide", has_text="Débit immédiat").click()
+    wz_chip(a, "Débitée sur", "Banque test")
+    wz_go(a)
+    check("sans solde à part" in pg.inner_text(".wz") and "Banque test" in pg.inner_text(".wz"), "étape 4 immédiate : %s" % pg.inner_text(".wz")[:300])
+    wz_chip(a, "Plafond de paiement", "1 500")
+    wz_go(a, "Créer la carte")
+    c = a.js("return Object.values(D.A().acc).find(x => x.name === 'Carte imm');")
+    check(c and c["imm"] and c["linked"] == b["id"] and c["limit"] == 1500 and not c.get("debitDay") and c["initial"] == 0, "carte créée : %s" % c)
+    qk_open(a)
+    qk_type(a, "cb Carte imm 1300 boulangerie")
+    pg.click(".wgo")
+    a.wait(700)
+    t = a.js("return Object.values(D.A().tx).find(x => x.viaCard === arg);", c["id"])
+    check(t and t["account"] == b["id"] and t["amount"] == -1300, "achat sur la carte : %s" % t)
+    check(a.js("return D.balance(arg);", c["id"]) == 0 and a.js("return D.balance(arg);", b["id"]) == -120, "soldes après l'achat")
+    titles = a.js("return D.healthChecksAll().map(x => x.title);")
+    check(any("Carte imm : 87 % du plafond" in x for x in titles), "plafond de la carte : %s" % titles)
+    check(any("Banque test" in x and "découvert" in x for x in titles) is False, "découvert prévenu trop tôt : %s" % titles)
+    a.js("D.Store.put({k: 'tx', id: 'tx_v98b', account: arg, date: '2026-11-11', name: 'Gros achat', amount: -500, splits: [{cat: null, amount: -500}], st: 'saisie'});", b["id"])
+    titles = a.js("return D.healthChecksAll().map(x => x.title);")
+    check(any("Banque test dépasse ton découvert autorisé" in x for x in titles), "découvert dépassé : %s" % titles)
+    # la page de la carte : le total du mois, le plafond, l'achat
+    a.js("D.NAV.push({v: 'acc', id: arg});", c["id"])
+    a.wait(500)
+    m = pg.inner_text("main")
+    check("Achats de novembre" in m and "1 300,00" in m.replace(" ", " ").replace(" ", " ") and "Débit immédiat sur Banque test" in m and "Plafond sur 30 jours" in m and "Boulangerie" in m, "page de la carte : %s" % m[:400])
+    # l'achat ouvert puis enregistré reste « sur la carte » ; choisir un autre compte le retire de la carte
+    a.js("D.SHEET.open({type: 'op', kind: 'tx', src: D.A().tx[arg]});", t["id"])
+    a.wait(500)
+    pg.locator('.sheet button.link:has-text("Enregistrer")').first.click()
+    a.wait(400)
+    t2 = a.js("return D.A().tx[arg];", t["id"])
+    check(t2["viaCard"] == c["id"] and t2["account"] == b["id"], "achat réenregistré : %s" % t2)
+    a.no_errors("création pas à pas")
+    a.close()
+
+
+@test
+def creation_options(br, url):
+    """v98 : options proposées à la création, chacune choisie d'un toucher : livret (taux, plafond Livret A, objectif → barre sur sa vignette,
+    plafond dépassé prévenu), porte-monnaie (« vers Porte-monnaie » proposé après « retrait »), carte à débit différé (jour du débit, déjà payé),
+    prêt (mensualité calculée, payé depuis), compte joint (avec qui, sans partage : pas de 50/50)."""
+    a = App(br, url, dark=True)
+    a.import_ic(FICTIF)
+    pg = a.pg
+    cur = a.acc_id("Courant")
+    # livret
+    wz_start(a, "Épargne", "Livret test")
+    pg.fill("#wz-amt", "23000")
+    pg.fill("#wz-rate", "2,4")
+    wz_chip(a, "Plafond", "Livret A")
+    wz_chip(a, "Objectif", "Montant")
+    pg.fill("#wz-goal", "25000")
+    wz_go(a, "Créer le livret")
+    l = a.js("return Object.values(D.A().acc).find(x => x.name === 'Livret test');")
+    check(l and l["type"] == "epargne" and l["cap"] == 22950 and l["goal"] == 25000 and l["rate"] == 2.4 and l["balDate"] == "2026-11-11", "livret : %s" % l)
+    check(any("Livret test dépasse son plafond" in x for x in a.js("return D.healthChecksAll().map(x => x.title);")), "plafond du livret")
+    pg.evaluate("location.hash = '#comptes'")
+    a.js("D.NAV.push({v: 'accList'});")
+    a.wait(600)
+    tile = pg.locator(".atile", has_text="Livret test")
+    check(tile.count() == 1 and "92 % de" in tile.inner_text() and tile.locator(".agoal").count() == 1, "vignette du livret : %s" % (tile.inner_text() if tile.count() else ""))
+    # porte-monnaie
+    wz_start(a, "Espèces", "Porte-monnaie")
+    pg.fill("#wz-amt", "40")
+    check("vers Porte-monnaie" in pg.inner_text(".wz"), "option des retraits")
+    wz_go(a, "Créer le compte")
+    pm = a.acc_id("Porte-monnaie")
+    check(a.js("return D.A().acc[arg].cashSug;", pm) is True, "retraits proposés")
+    qk_open(a)
+    qk_type(a, "retrait 50")
+    sg = pg.locator('.wiz [aria-label="Propositions"] .qk-sg', has_text="vers Porte-monnaie")
+    check(sg.count() == 1, "« vers Porte-monnaie » après « retrait » : %s" % (pg.locator(".wiz .qk-sgb").inner_text() if pg.locator(".wiz .qk-sgb").count() else ""))
+    sg.click()
+    a.wait(300)
+    pg.click(".wgo")
+    a.wait(700)
+    t = a.js("return Object.values(D.A().tx).find(x => x.amount === -50 && (x.splits || []).some(s => s.to === arg));", pm)
+    check(t is not None and a.js("return D.balance(arg);", pm) == 90, "retrait vers le porte-monnaie : %s" % t)
+    # carte à débit différé
+    wz_start(a, "Carte", "Carte diff")
+    wz_chip(a, "Débitée sur", "Courant")
+    wz_go(a)
+    wz_chip(a, "Jour du débit", "8")
+    pg.fill("#wz-amt", "85")
+    check("le 8 déc." in pg.inner_text(".wz"), "aperçu du débit : %s" % pg.inner_text(".wz")[-200:])
+    wz_go(a, "Créer la carte")
+    d = a.js("return Object.values(D.A().acc).find(x => x.name === 'Carte diff');")
+    check(d and not d.get("imm") and d["debitDay"] == 8 and d["initial"] == -85 and d["initDebit"] == "2026-12-08" and d["linked"] == cur, "carte différée : %s" % d)
+    check(a.js("return D.occurrences('2026-12-31').some(o => o.card === arg && o.date === '2026-12-08');", d["id"]), "débit de la carte préparé")
+    # prêt
+    wz_start(a, "Prêt", "Prêt auto")
+    pg.fill("#wz-amt", "12400")
+    wz_go(a)
+    check(pg.locator(".wz [role=alert]").count() == 1, "prêt sans mensualité accepté")
+    pg.locator(".wz .chip", has_text="Calculer").click()
+    pg.fill("#wz-lr", "3,2")
+    pg.fill("#wz-ln", "48")
+    pg.fill("#wz-li", "12")
+    a.wait(150)
+    pg.locator(".wz .btn", has_text="Mettre").click()
+    a.wait(150)
+    check(pg.input_value("#wz-pay") == "287,56", "mensualité calculée : %s" % pg.input_value("#wz-pay"))
+    wz_chip(a, "Payé depuis", "Courant")
+    wz_go(a)
+    wz_go(a, "Créer le prêt")
+    p = a.js("return Object.values(D.A().acc).find(x => x.name === 'Prêt auto');")
+    check(p and p["initial"] == -12400 and p["loan"]["payment"] == 287.56 and p["loan"]["from"] == cur and p["loan"]["first"] == "2026-12-05" and p["loan"]["n"] == 48, "prêt : %s" % p)
+    # compte joint sans partage
+    wz_start(a, "Compte joint", "Joint test")
+    pg.fill("#wz-who", "Alex")
+    pg.locator(".wz-wide", has_text="Pas de partage").click()
+    wz_go(a)
+    pg.fill("#wz-amt", "300")
+    wz_go(a, "Créer le compte")
+    j = a.js("return Object.values(D.A().acc).find(x => x.name === 'Joint test');")
+    check(j and j["duo"] and not j["joint"] and j["partner"] == "Alex" and j["share"] == "none", "compte joint : %s" % j)
+    check(not pg.locator(".sheet").count(), "réglage du prorata ouvert sans prorata")
+    a.no_errors("options de création")
+    a.close()
+
+
+@test
+def creation_budget_pas_a_pas(br, url):
+    """v98 (maquette C) : nouveau budget en 3 étapes : pour quoi (tuiles des catégories les plus utilisées, « Toutes les catégories »),
+    combien (par mois / semaine / an / une seule fois, ce qui reste, me prévenir), sur quels comptes et à partir de quand, avec un aperçu ;
+    « me prévenir à 80 % » : prévenu quand une ligne y arrive."""
+    a = App(br, url)
+    a.import_ic(FICTIF)
+    pg = a.pg
+    cur = a.acc_id("Courant")
+    a.js("D.SHEET.open({type: 'bdg'});")
+    a.wait(400)
+    tiles = [x.split("\n") for x in pg.locator(".wz-tile").all_inner_texts()]
+    check(len(tiles) == 6 and tiles[0][-1] == "le plus utilisé" and tiles[-1][0] == "Toutes les catégories", "étape 1 : %s" % tiles)
+    first, second = tiles[0][0], tiles[1][0]
+    wz_go(a)
+    check(pg.locator(".wz [role=alert]").count() == 1, "budget sans catégorie accepté")
+    pg.locator(".wz-tile", has_text=first).first.click()
+    pg.locator(".wz-tile", has_text=second).first.click()
+    wz_go(a)
+    check(pg.locator(".wz .qk-amt").count() == 2, "un montant par catégorie")
+    pg.fill("#wz-b0", "400")
+    pg.fill("#wz-b1", "60")
+    wz_chip(a, "Ce qui reste", "Passe au mois suivant")
+    wz_chip(a, "Me prévenir", "100")
+    wz_go(a)
+    wz_chip(a, "Comptes", "Courant")
+    wz_chip(a, "Mois de départ", "Décembre")
+    ap = pg.inner_text(".wz-ap")
+    check(first + " et " + second in ap and "par mois · Courant · dès déc" in ap and "460" in ap, "aperçu : %s" % ap)
+    wz_go(a, "Créer le budget")
+    b = a.js("return D.budgets(true).find(x => x.name === arg);", first + " et " + second)
+    check(b and b["warnAt"] == 100 and b["accounts"] == [cur] and b["start"] == "2026-12-01", "budget créé : %s" % b)
+    ls = sorted(a.js("return D.linesOf(arg).map(l => [l.amount, l.carry, l.start, l.dur.u]);", b["id"]))
+    check(ls == [[60, True, "2026-12-01", "m"], [400, True, "2026-12-01", "m"]], "lignes : %s" % ls)
+    # une seule fois, ce mois-ci, prévenu à 80 %
+    a.js("D.SHEET.open({type: 'bdg'});")
+    a.wait(400)
+    pg.locator(".wz-tile", has_text=first).first.click()
+    wz_go(a)
+    pg.fill("#wz-b0", "10")
+    wz_chip(a, "Période", "une seule fois")
+    check(not pg.locator('.wz [aria-label="Ce qui reste"]').count(), "« ce qui reste » pour une seule fois")
+    wz_go(a)
+    pg.fill("#wz-bn", "Essai unique")
+    wz_go(a, "Créer le budget")
+    b2 = a.js("return D.budgets(true).find(x => x.name === 'Essai unique');")
+    l2 = a.js("return D.linesOf(arg)[0];", b2["id"])
+    check(b2["warnAt"] == 80 and b2["start"] == "2026-11-01" and b2["end"] == "2026-11-30" and l2["end"] == "2026-11-30" and not l2["carry"], "budget unique : %s / %s" % (b2, l2))
+    x = a.js("return D.lineAt(D.linesOf(arg)[0], D.today());", b2["id"])
+    titles = a.js("return D.healthChecksAll().map(x => x.title);")
+    if x["spent"] >= 8:
+        check(any(first in t and "% du budget" in t for t in titles), "prévenu à 80 %% : %s" % titles)
+    a.no_errors("budget pas à pas")
     a.close()
 
 
