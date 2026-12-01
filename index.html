@@ -172,6 +172,12 @@ button.row:active{background:var(--surface2)}
 .qk-tf>span{font-size:13px;color:var(--muted);line-height:1.3}
 .qk-pst{flex:none;display:inline-flex;align-items:center;gap:6px;border:0;background:var(--card);color:var(--ink);border-radius:12px;padding:0 12px;min-height:38px;font:inherit;font-size:14px;font-weight:600}
 .qk-toks{display:flex;flex-wrap:wrap;gap:8px}
+.qk-sgb{display:flex;flex-direction:column;gap:7px;margin:0 -14px;padding:10px 0 2px 14px;border-top:1px solid var(--line)}
+.qk-sgl{font-size:12.5px;font-weight:700;color:var(--muted)}
+.qk-sgb .qk-line{margin:0;padding:0 14px 0 0;scroll-padding:0 14px}
+.qk-sg{flex:none;display:inline-flex;align-items:center;gap:7px;border:0;background:var(--card);color:var(--ink);border-radius:13px;padding:0 12px 0 9px;min-height:42px;font:inherit;font-size:15px;font-weight:700;white-space:nowrap}
+.qk-sg.p-butter,.qk-sg.p-sky,.qk-sg.p-lilac,.qk-sg.p-mint,.qk-sg.p-peach{background:var(--pb);color:var(--pi)}
+.qk-sgs{font-weight:600;opacity:.75}
 .qk-tok{display:inline-flex;align-items:center;gap:7px;border:1.5px solid transparent;background:var(--pb);color:var(--pi);border-radius:14px;padding:0 9px 0 11px;min-height:42px;font:inherit;font-size:15px;font-weight:700;white-space:nowrap;max-width:100%;box-sizing:border-box}
 .qk-tok>span:not(.qk-chv):not(.cic){overflow:hidden;text-overflow:ellipsis}
 .qk-tok .qk-chv{opacity:.55;display:inline-flex;transition:transform .15s}
@@ -855,13 +861,17 @@ function quickOne(line, ctx) {
   if (!last && name && name === name.toUpperCase() && /[A-Z]{3}/.test(name)) name = name.charAt(0) + name.slice(1).toLowerCase();
   /* compte : celui écrit, sinon l'habitude touchée, la page ouverte, le compte habituel de ce libellé, le premier compte */
   const fb = ok(ctx.hint) || ok(ctx.acc) || ok(last && last.account) || ctx.def;
+  const accFrom = d.accX ? "" : ok(ctx.hint) ? "habituelle" : ok(ctx.acc) ? "cette page" : ok(last && last.account) ? "habituelle" : "";
   let account = d.accX && (!d.tr || d.fromX) ? d.account : fb, to = d.tr ? d.to : null;
   if (d.tr && !d.fromX && account === to) account = accList().find(a => qkOk(a.id) && a.id !== to && a.type !== "carte")?.id || account;
   let cat = d.tr ? null : d.cat;
   if (!d.tr && !cat && last && last.splits?.length === 1 && !last.splits[0].to) cat = last.splits[0].cat || null;
   if (!d.tr && !cat) for (const [re, cn] of QSYN) if (re.test(" " + nl + " ")) { cat = qkCatLoose(cn); if (cat) break; }
+  /* v97 : « Essai 5 Divers » (catégorie choisie dans la barre) : le nom ne garde pas les mots de la catégorie */
+  if (cat && name && /\s/.test(name)) { const cw = new Set(norm(catName(cat)).split(/[^a-z0-9]+/).filter(x => x.length >= 3)), ws = name.split(/\s+/), keep = ws.filter(x => !cw.has(norm(x).replace(/[^a-z0-9]/g, "")));
+    if (keep.length && keep.length < ws.length) name = keep.join(" "); }
   const mode = d.tr && to ? "transfer" : d.tr ? "transfer" : d.income ? "income" : "expense";
-  const o = {mode, amount: d.amount || 0, name, cat, account, to, date: d.date || t, half: !!d.half, freq, pay: d.pay, spans: []};
+  const o = {mode, amount: d.amount || 0, name, cat, account, to, date: d.date || t, half: !!d.half, freq, pay: d.pay, spans: [], accFrom};
   o.spans = qkSpans(line, nl, o, bank, d.tr || !nm);
   return o;
 }
@@ -893,6 +903,52 @@ function qkSpans(line, nl, o, bank, noName) {
     for (const [re, c] of QSYN) { if (qkCatLoose(c) !== o.cat) continue; const m = new RegExp(re.source, "g").exec(nl); if (m) { const i = m.index + m[0].search(/\S/); add(i, i + m[0].trim().length, "cat"); } } }
   nameSpan();
   return sp.sort((a, b) => a.s - b.s);
+}
+/* v97 (maquette A « la barre propose la suite ») : la barre de propositions du champ.
+   Pendant un mot : les mots déjà utilisés qui commencent pareil (libellés avec leur catégorie, comptes et cartes, catégories, jours) ;
+   entre deux mots : ce qui manque, dans l'ordre « Pour quoi ? », « Payé avec ? » (ou « Reçu sur ? », « Vers quel compte ? »), « Quand ? ».
+   Jamais de montant proposé : il se tape. Un toucher écrit le mot dans le champ. */
+const QK_DAYS = ["aujourd'hui", "hier", "avant-hier", ...QJOURS.slice(1), QJOURS[0]];
+const qkVoc = () => memo("qkvoc", () => { const m = new Map(), d0 = addDays(today(), -365);
+  for (const t of [...Object.values(A().tx), ...Object.values(A().sch)]) { if (t.kind || t.st === "annulee" || !t.name) continue; const dd = t.date || t.next || ""; if (t.date && t.date < d0) continue;
+    const k = norm(t.name).trim(); const e = m.get(k) || {k, n: 0, d: "", t}; e.n++; if (dd >= e.d) { e.d = dd; e.t = t; } m.set(k, e); }
+  return [...m.values()].sort((a, b) => b.n - a.n || b.d.localeCompare(a.d)); });
+function qkSuggest(txt, pos, o, has) {
+  const before = txt.slice(0, pos), fm = /(\S+)$/.exec(before), frag = fm ? fm[1] : "", fs = pos - frag.length;
+  const accIcK = id => A().acc[id]?.type === "carte" ? "card" : "wallet", accs = accList().filter(a => a.type !== "pret" && !a.hidden);
+  if (frag && !/\d/.test(frag)) {
+    const f = norm(frag).replace(/[’]/g, "'"), prev = norm((/(\S+)\s+$/.exec(before.slice(0, fs)) || [])[1] || ""), prevS = fs - ((/(\S+)\s+$/.exec(before.slice(0, fs)) || [""])[0].length);
+    const hit = (l, w1) => { const n = norm(l); return n !== f && (n.startsWith(f) || ((w1 || f.length >= 2) && n.split(/[^a-z0-9']+/).some(w => w.startsWith(f)))); };
+    const out = [];
+    /* après « cb » ou « carte » : les cartes seulement, qui remplacent aussi ce mot */
+    if (prev === "cb" || prev === "carte") { for (const a of accs) if (a.type === "carte" && norm(a.name).split(/[^a-z0-9]+/).some(w => w.startsWith(f))) out.push({t: a.name, k: "acc", ic: "card", s: prevS, e: pos, ins: a.name}); }
+    else {
+      const accFirst = /\b(vers|sur|du|de|depuis|au|avec|d')\s+(?:(?:le|la|l'|mon|ma)\s+)?$/.test(norm(before.slice(0, fs)).replace(/[’]/g, "'"));
+      const afterAmt = /\d/.test(before.slice(0, fs));
+      const nm = qkVoc().filter(e => !isTransfer(e.t) && hit(e.t.name)).slice(0, 4).map(e => { const c = e.t.splits?.length === 1 ? e.t.splits[0].cat : null; return {t: e.t.name, k: "name", sub: c ? catName(c) : "", cat: c, s: fs, e: pos, ins: e.t.name}; });
+      const ac = accs.filter(a => hit(a.name, accFirst)).map(a => ({t: a.name, k: "acc", ic: accIcK(a.id), s: fs, e: pos, ins: a.name}));
+      const dy = f.length >= 2 ? QK_DAYS.filter(x => x.startsWith(f) && x !== f).map(x => ({t: capF(x), k: "date", ic: "cal", s: fs, e: pos, ins: x})) : [];
+      const ct = f.length >= 2 ? cats().filter(c => hit(c.name)).slice(0, 3).map(c => ({t: c.name, k: "cat", cat: c.id, s: fs, e: pos, ins: c.name})) : [];
+      out.push(...(accFirst ? (ac.length ? ac : nm) : afterAmt ? [...dy, ...ac, ...nm, ...ct] : [...nm, ...ac, ...dy, ...ct]));
+    }
+    const seen = new Set(), uniq = out.filter(x => { const k = norm(x.t); if (seen.has(k)) return false; seen.add(k); return true; });
+    return uniq.length ? {l: "Tu veux dire", items: uniq.slice(0, 7)} : null;
+  }
+  if (!has || !o || !o.amount) return null;
+  /* entre deux mots : ce qui manque, après le montant */
+  const kinds = new Set(o.spans.map(p => p.k)), at = txt.length, sp = /\s$/.test(txt) ? "" : " ";
+  const add = ins => ({s: at, e: at, ins: sp + ins});
+  if (o.mode !== "transfer" && !o.cat) return {l: o.mode === "income" ? "D'où vient cet argent ?" : "Pour quoi ?", items: (qkCats(o.mode === "income").filter(id => cat(id)).slice(0, 6).length ? qkCats(o.mode === "income").filter(id => cat(id)).slice(0, 6) : cats().filter(c => !c.parent).slice(0, 6).map(c => c.id)).map(id => ({t: catName(id), k: "cat", cat: id, ...add(catName(id))}))};
+  if (o.mode === "transfer" && !o.to) return {l: "Vers quel compte ?", items: accs.filter(a => a.id !== o.account).map(a => ({t: a.name, k: "acc", ic: accIcK(a.id), ...add("vers " + a.name)}))};
+  /* « … cb » ou « … carte » : les cartes, qui remplacent ce mot */
+  { const m = /(?:^|\s)(cb|carte)\s*$/i.exec(txt); if (m && !kinds.has("acc")) { const s0 = m.index + m[0].indexOf(m[1]);
+    return {l: "Quelle carte ?", items: accs.filter(a => a.type === "carte").map(a => ({t: a.name, k: "acc", ic: "card", s: s0, e: at, ins: a.name}))}; } }
+  if (!kinds.has("acc")) { const l = [o.account, ...accs.map(a => a.id).filter(id => id !== o.account && id !== o.to)].filter(id => A().acc[id]);
+    return {l: o.mode === "transfer" ? "Depuis ?" : o.mode === "income" ? "Reçu sur ?" : "Payé avec ?", items: l.map((id, i) => ({t: accName(id), k: "acc", ic: accIcK(id), sub: i === 0 && o.accFrom ? o.accFrom : "", ...add(o.mode === "transfer" ? "depuis " + accName(id) : accName(id))}))}; }
+  if (!kinds.has("date")) { const t = today(), wd = [2, 3, 4, 5, 6].map(n => addDays(t, -n));
+    return {l: "Quand ?", items: [{t: "Aujourd'hui", k: "date", ic: "cal", ...add("aujourd'hui")}, {t: "Hier", k: "date", ic: "cal", ...add("hier")},
+      ...wd.map(d => ({t: capF(QJOURS[P(d).getDay()]), k: "date", ic: "cal", ...add(QJOURS[P(d).getDay()])})), {t: "Autre date…", k: "other", ic: "cal", s: at, e: at, ins: ""}]}; }
+  return null;
 }
 function quickParse(text, ctx) {
   const raw = String(text || ""); if (!raw.trim()) return [];
@@ -979,7 +1035,7 @@ function QuickSheet({acc, close}) {
   const t = today();
   const accOrd = accList().filter(x => qkOk(x.id)).map(x => x.id);
   const defAcc = () => accOrd[0] || mainAcc() || accList()[0]?.id;
-  const [txt, setTxt] = useState(""), [ov, setOv] = useState({}), [ed, setEd] = useState(null), [hint, setHint] = useState(null), [allC, setAllC] = useState(false), [oth, setOth] = useState(false);
+  const [txt, setTxt] = useState(""), [ov, setOv] = useState({}), [ed, setEd] = useState(null), [hint, setHint] = useState(null), [allC, setAllC] = useState(false), [oth, setOth] = useState(false), [pos, setPos] = useState(null);
   const taRef = useRef(null), dRef = useRef(null);
   const ctx = {acc: acc && qkOk(acc) ? acc : null, def: defAcc(), hint};
   const ops = quickParse(txt, ctx), multi = ops.length > 1, has = !!txt.trim();
@@ -990,8 +1046,16 @@ function QuickSheet({acc, close}) {
   const set = p => setOv(o => ({...o, ...p}));
   useEffect(() => { const el = taRef.current; if (el) { el.style.height = "auto"; el.style.height = Math.max(el.scrollHeight, 84) + "px"; } }, [txt]);
   const onTxt = v => { setTxt(v); if (!v.trim()) { setOv({}); setEd(null); setHint(null); setAllC(false); setOth(false); } };
+  const caret = e => setPos(e.target.selectionStart);
+  /* v97 : la barre de propositions ; un toucher écrit le mot dans le champ, le clavier reste ouvert */
+  const sg = qkSuggest(txt, pos == null || pos > txt.length ? txt.length : pos, multi ? null : ops[0], has && !multi);
+  const useSg = x => { const el = taRef.current;
+    if (x.k === "other") { setEd("date"); setOth(true); return; }
+    const rest = txt.slice(x.e).replace(/^\s+/, ""), v = txt.slice(0, x.s) + x.ins + " " + rest, np = x.s + x.ins.length + 1;
+    setTxt(v); setPos(np); if (el) { el.focus(); setTimeout(() => { try { el.setSelectionRange(np, np); } catch {} }, 0); } };
   const paste = async () => { try { const v = await navigator.clipboard.readText(); if (v) { onTxt(v); return; } } catch {} toast("Colle le texte avec un appui long dans le champ"); };
-  const pickH = h => { const tr = isTransfer(h); onTxt(""); setTimeout(() => { setTxt((tr ? h.name : h.name) + " " + amtStr(Math.abs(h.amount))); setHint(qkOk(h.account) ? h.account : null); const el = taRef.current; if (el) { el.focus(); try { el.setSelectionRange(9999, 9999); } catch {} } }, 0); };
+  /* v97 : une habitude touchée écrit seulement son nom (le montant se tape) et choisit son compte */
+  const pickH = h => { onTxt(""); setTimeout(() => { setTxt(h.name + " "); setPos(null); setHint(qkOk(h.account) ? h.account : null); const el = taRef.current; if (el) { el.focus(); try { el.setSelectionRange(9999, 9999); } catch {} } }, 0); };
   /* texte coloré, derrière le champ : mêmes polices, mêmes retours à la ligne */
   const hl = (() => { const sp = ops.flatMap(o => o.spans), out = []; let i = 0;
     for (const p of sp) { if (p.s < i) continue; out.push(txt.slice(i, p.s)); out.push(html`<mark class=${"p-" + QK_KC[p.k]}>${txt.slice(p.s, p.e)}</mark>`); i = p.e; }
@@ -1059,16 +1123,16 @@ function QuickSheet({acc, close}) {
     <div class="qk-top"><button type="button" class="link" onClick=${close}>Annuler</button><h2 class="qk-t">${title}</h2><span class="qk-sp"></span></div>
     <div class="qk-txt">
       <div class="qk-tw"><div class="qk-hl" aria-hidden="true">${hl}</div>
-        <textarea ref=${taRef} rows="2" class="big-in" aria-label="Écris ou colle une opération" value=${txt} onInput=${e => onTxt(e.target.value)} placeholder="Intermarché 13,60 hier" autocomplete="off" autocapitalize="sentences"></textarea></div>
-      <div class="qk-tf"><span>${has ? "Écris comme tu parles : où, combien, quand, avec quelle carte" : "Écris comme tu parles, ou colle une notification de ta banque"}</span>
-        <button type="button" class="qk-pst" onClick=${paste}><${Ic} n="copy" s=${15} />Coller</button></div></div>
-    ${has && !/\d/.test(txt) && nameSuggest(txt.trim()).length > 0 && html`<div class="qk-sec"><div class="qk-h"><span>Tu veux dire ?</span><span>un toucher remplit tout</span></div>
-      <div class="qk-line" aria-label="Libellés connus">${nameSuggest(txt.trim()).map(h => chip(false, h.name, () => pickH(h), isTransfer(h) ? html`<${Ic} n="swap" s=${15} />` : html`<${CatGlyph} id=${h.splits?.[0]?.cat} box=${22} s=${13} />`))}</div></div>`}
-    ${!has && habs.length > 0 && html`<div class="qk-sec"><div class="qk-h"><span>Encore une fois ?</span><span>un toucher remplit tout</span></div>
+        <textarea ref=${taRef} rows="2" class="big-in" aria-label="Écris ou colle une opération" value=${txt} onInput=${e => { onTxt(e.target.value); caret(e); }} onKeyUp=${caret} onClick=${caret} onSelect=${caret} placeholder="Intermarché 13,60 hier" autocomplete="off" autocapitalize="sentences"></textarea></div>
+      ${sg ? html`<div class="qk-sgb"><span class="qk-sgl">${sg.l}</span><div class="qk-line" key=${sg.l} aria-label="Propositions">${sg.items.map(x => html`<button type="button" class=${"qk-sg" + (x.k === "other" ? "" : " p-" + QK_KC[x.k])} onMouseDown=${e => e.preventDefault()} onClick=${() => useSg(x)}>
+          ${x.k === "name" || x.k === "cat" ? (x.cat ? html`<${CatGlyph} id=${x.cat} box=${22} s=${13} />` : html`<${Ic} n="tag" s=${15} />`) : html`<${Ic} n=${x.ic || "tag"} s=${15} />`}<span>${x.t}</span>${x.sub && html`<span class="qk-sgs">${x.sub}</span>`}</button>`)}</div></div>`
+      : html`<div class="qk-tf"><span>${!has ? "Écris comme tu parles, ou colle une notification de ta banque" : !multi && !ok ? "Tape le montant, par exemple 12,50" : "Écris comme tu parles : où, combien, quand, avec quelle carte"}</span>
+        <button type="button" class="qk-pst" onClick=${paste}><${Ic} n="copy" s=${15} />Coller</button></div>`}</div>
+    ${!has && habs.length > 0 && html`<div class="qk-sec"><div class="qk-h"><span>Encore une fois ?</span><span>tu taperas le montant</span></div>
       <div class="qk-habs" aria-label="Habitudes">${habs.map((h, i) => { const tr = isTransfer(h), c = !tr && h.splits?.length === 1 ? h.splits[0].cat : null;
         return html`<button type="button" class=${"qk-hab p-" + QK_TILE[i % 4]} onClick=${() => pickH(h)}><span class="qk-hi">${tr ? html`<${Ic} n="swap" s=${19} />` : c ? html`<${IcSvg} k=${catIc(c)} s=${19} />` : html`<${Ic} n="tag" s=${19} />`}</span>
-          <span class="qk-hn"><b>${h.name}</b><span>${h.amount > 0 && !tr ? "+" : ""}${fmt(Math.abs(h.amount))}${c ? " · " + catName(c) : ""}</span></span></button>`; })}</div></div>`}
-    ${has && !multi && html`<div class="qk-sec"><div class="qk-h"><span>Pécule a compris</span><span>touche pour changer</span></div>
+          <span class="qk-hn"><b>${h.name}</b><span>${tr ? "Virement" : c ? catName(c) : h.amount > 0 ? "Revenu" : "Dépense"}</span></span></button>`; })}</div></div>`}
+    ${has && !multi && (ok || ov.amt != null || ed) && html`<div class="qk-sec"><div class="qk-h"><span>Pécule a compris</span><span>touche pour changer</span></div>
       <div class="qk-toks" aria-label="Pécule a compris">${toks.filter(Boolean)}</div>${edPanel}
       <div class="qk-note">Rien n'est enregistré tant que tu n'as pas touché ${w.freq ? "« Préparer l'échéance »" : "Enregistrer"}.</div></div>`}
     ${multi && html`<div class="qk-sec"><div class="qk-h"><span>Une ligne = une opération</span><button type="button" class="link" onClick=${() => { const ds = ops.map(o => ({...dOf(o), accX: true})); close(); setTimeout(() => SHEET.open({type: "drafts", drafts: ds}), 40); }}>Vérifier ›</button></div>
@@ -1580,7 +1644,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 96;
+const APP_VERSION = 97;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1625,7 +1689,8 @@ const NEWS = {
   93: ["Fusionner à la main : dans la liste d'un compte, sélectionne des opérations du même jour puis « Fusionner » (ou, dans la fiche d'une opération, « Fusionner avec d'autres du même jour »). Elles deviennent une seule ligne avec leur total ; chaque part garde sa catégorie, son budget et son calcul (prorata, 50/50). « Valider les N » valide tout d'un geste, « Séparer » remet les lignes. Pécule ne propose rien de lui-même."],
   94: ["Une fusion de virements entre tes comptes vaut des deux côtés : fusionnés sur un compte, ils forment aussi une seule ligne sur l'autre (« Virements vers… »), validés et séparés ensemble."],
   95: ["Pécule ne change jamais une fusion de lui-même : une fusion faite avant reste comme elle est, elle ne passe des deux côtés que si tu la modifies (« Modifier », puis « Enregistrer »)."],
-  96: ["Nouveau + : écris comme tu parles (« Boulangerie 4,20 hier », « 200 vers le livret », « reçu 120 sur le joint », « Netflix 13,49 chaque mois le 5 ») ou colle une notification. Les mots compris se colorent, et dessous, ce que Pécule a compris en pastilles de couleur : touche-en une pour la changer. Catégorie d'après tes habitudes, carte ou compte, virement, revenu, jours, 50/50, plusieurs lignes d'un coup. À l'ouverture, « Encore une fois ? » propose 4 habitudes. Rien n'est enregistré sans le bouton."]
+  96: ["Nouveau + : écris comme tu parles (« Boulangerie 4,20 hier », « 200 vers le livret », « reçu 120 sur le joint », « Netflix 13,49 chaque mois le 5 ») ou colle une notification. Les mots compris se colorent, et dessous, ce que Pécule a compris en pastilles de couleur : touche-en une pour la changer. Catégorie d'après tes habitudes, carte ou compte, virement, revenu, jours, 50/50, plusieurs lignes d'un coup. À l'ouverture, « Encore une fois ? » propose 4 habitudes. Rien n'est enregistré sans le bouton."],
+  97: ["Le + propose les mots pendant que tu tapes, dans une barre sous ton texte : dès la 1re lettre, tes libellés (avec leur catégorie), tes comptes et cartes, tes catégories, les jours. Après le montant, il propose ce qui manque : « Pour quoi ? », « Payé avec ? » (tous tes comptes, l'habituel d'abord), puis « Quand ? ». Un toucher écrit le mot. Aucun montant n'est proposé, et une habitude touchée n'écrit que son nom."]
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","grp","set","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));

@@ -437,7 +437,7 @@ def saisie_assistant(br, url):
 @test
 def saisie_une_page(br, url):
     """v96 (maquette A « Écris, c'est tout ») : un grand champ ; à l'ouverture « Encore une fois ? » (habitudes) et Enregistrer grisé ;
-    une habitude touchée écrit son libellé et son montant, et choisit son compte ; les mots compris se colorent ; « Pécule a compris » en pastilles,
+    une habitude touchée écrit son nom (v97 : sans montant) et choisit son compte ; les mots compris se colorent ; « Pécule a compris » en pastilles,
     chacune se change en la touchant ; compte proposé = le premier dans l'ordre des comptes ; virement sans compte d'arrivée grisé ;
     « Plus d'options » reprend la saisie ; un libellé connu tapé sans montant se propose ; deux lignes = deux opérations."""
     a = App(br, url)
@@ -453,10 +453,14 @@ def saisie_une_page(br, url):
     check(pg.locator(".wiz .qk-tw textarea").count() == 1 and pg.locator(".wiz .qk-toks").count() == 0, "ouverture : champ absent ou pastilles déjà là")
     hab = pg.locator('.wiz [aria-label="Habitudes"] .qk-hab', has_text="Primeur test")
     check(hab.count() == 1 and pg.locator('.wiz [aria-label="Habitudes"] .qk-hab').count() <= 4, "habitude absente : %s" % pg.locator('.wiz [aria-label="Habitudes"]').all_inner_texts())
+    check("€" not in hab.inner_text(), "v97 : une habitude montre un montant : %r" % hab.inner_text())
     hab.click(); a.wait(400)
     toks = lambda: [x.replace("\u00a0", " ").replace("\u202f", " ").strip() for x in pg.locator(".wiz .qk-toks .qk-tok").all_inner_texts()]
     got = [pg.input_value(".wiz .qk-tw textarea"), toks()]
-    check(got[0] == "Primeur test 11,20" and got[1][:4] == ["−11,20 €", "Primeur test", "Courses", "Carte Perso"] and got[1][4] == "Aujourd'hui", "habitude touchée : %s" % got)
+    check(got == ["Primeur test ", []], "v97 : habitude touchée (nom seul ; « Pécule a compris » attend le montant) : %s" % got)
+    pg.fill(".wiz .qk-tw textarea", "Primeur test 11,20"); a.wait(300)
+    got = toks()
+    check(got[:4] == ["−11,20 €", "Primeur test", "Courses", "Carte Perso"] and got[4] == "Aujourd'hui", "habitude puis montant : %s" % got)
     marks = pg.locator(".wiz .qk-hl mark").all_inner_texts()
     check("11,20" in marks and "Primeur test" in marks, "mots compris non colorés : %s" % marks)
     qk_tok(a, "amt")
@@ -486,12 +490,16 @@ def saisie_une_page(br, url):
     got = [sh.locator("#op-amt").input_value(), sh.locator("#op-name").input_value(), "Divers" in sh.locator("#op-cat").inner_text(), pg.locator(".wiz").count()]
     check(got == ["20", "Fleurs test", True, 0], "« Plus d'options » sans la saisie : %s" % got)
     a.js("D.SHEET.close()"); a.wait(300)
-    # un libellé connu tapé sans montant se propose dessous
+    # v97 : un libellé connu se propose dans la barre dès les premières lettres, sans montant
     qk_open(a)
     qk_type(a, "Prim")
-    pg.locator('.wiz [aria-label="Libellés connus"] .chip', has_text="Primeur test").click(); a.wait(400)
+    bar = pg.locator('.wiz [aria-label="Propositions"] .qk-sg', has_text="Primeur test")
+    check(bar.count() == 1 and "€" not in pg.locator(".wiz .qk-sgb").inner_text(), "barre de propositions : %r" % (pg.locator(".wiz .qk-sgb").inner_text() if pg.locator(".wiz .qk-sgb").count() else ""))
+    bar.click(); a.wait(400)
     got = [pg.input_value(".wiz .qk-tw textarea"), toks()[:3]]
-    check(got[0] in ("Primeur test 9,90", "Primeur test 11,20") and got[1][1:] == ["Primeur test", "Courses"], "libellé connu tapé : %s" % got)
+    check(got[0] == "Primeur test ", "libellé connu tapé : %s" % got)
+    qk_type(a, "Primeur test 3")
+    check(toks()[1:3] == ["Primeur test", "Courses"], "libellé connu puis montant : %s" % toks())
     # deux lignes : deux opérations
     qk_type(a, "Pain test 1,20\nJournal test 2,50")
     check(pg.locator(".wiz .qk-mr").count() == 2 and "Enregistrer les 2" in pg.locator(".wgo").inner_text(), "deux lignes : %s" % pg.locator(".wiz").inner_text())
@@ -499,6 +507,65 @@ def saisie_une_page(br, url):
     got = a.js("return Object.values(D.A().tx).filter(t => /test$/.test(t.name) && t.date === D.today() && t.name !== 'Primeur test').map(t => [t.name, t.amount]).sort();")
     check(got == [["Journal test", -2.5], ["Pain test", -1.2]], "deux lignes enregistrées : %s" % got)
     a.no_errors("une page")
+    a.close()
+
+
+@test
+def saisie_propositions(br, url):
+    """v97 (maquette A « la barre propose la suite ») : dans le champ du +, une barre propose dès la 1re lettre les mots déjà utilisés
+    (libellés, comptes, cartes, catégories, jours), jamais de montant ; après le montant, ce qui manque : « Pour quoi ? », « Payé avec ? »
+    (tous les comptes, le proposé en premier), « Quand ? » ; un toucher écrit le mot dans le champ ; « … carte p » → la carte remplace « carte » ;
+    après « vers » : les comptes seulement ; « Autre date… » ouvre la date. Enregistré seulement au bouton."""
+    a = App(br, url, now=dt.datetime(2026, 12, 1, 10, 0))
+    a.import_ic(FICTIF)
+    pg = a.pg
+    j, cp, l = a.acc_id("Joint"), a.acc_id("Carte Perso"), a.acc_id("Livret")
+    jn, cpn, ln = [a.js("return D.A().acc[arg].name;", x) for x in (j, cp, l)]
+    bar = lambda: pg.locator(".wiz .qk-sgb").inner_text() if pg.locator(".wiz .qk-sgb").count() else ""
+    items = lambda: [x.split("\n")[0].strip() for x in pg.locator('.wiz [aria-label="Propositions"] .qk-sg').all_inner_texts()]
+    tap = lambda t: (pg.locator('.wiz [aria-label="Propositions"] .qk-sg').filter(has=pg.locator("span", has_text=re.compile("^" + re.escape(t)))).first.click(), a.wait(300))
+    ta = lambda: pg.input_value(".wiz .qk-tw textarea")
+    qk_open(a)
+    qk_type(a, "Mar")
+    check("Marché" in items(), "« Mar » : %s" % items())
+    tap("Marché")
+    check(ta() == "Marché ", "texte après « Marché » : %r" % ta())
+    check(bar() == "", "barre avant le montant : %r" % bar())
+    qk_type(a, "Marché 12 ")
+    if bar().startswith("Pour quoi"):
+        tap("Courses")
+    check(bar().startswith("Payé avec ?"), "après le montant : %r" % bar())
+    order = a.js("return D.accList().filter(x => x.type !== 'pret' && !x.hidden).map(x => x.name);")
+    check(sorted(items()) == sorted(order) and "€" not in bar(), "« Payé avec ? » : %s (comptes %s)" % (items(), order))
+    tap(jn)
+    check(ta().rstrip().endswith(jn) and bar().startswith("Quand ?"), "après le compte : %r / %r" % (ta(), bar()))
+    tap("Hier")
+    check(ta().rstrip().endswith("hier") and bar() == "" and pg.locator(".wiz .qk-tf").count() == 1, "après la date : %r / %r" % (ta(), bar()))
+    n0 = a.js("return Object.keys(D.A().tx).length;")
+    check(a.js("return Object.keys(D.A().tx).length;") == n0, "enregistré sans le bouton")
+    pg.click(".wgo"); a.wait(700)
+    t = a.js("return Object.values(D.A().tx).find(t => t.name === 'Marché' && t.amount === -12 && t.date === '2026-11-30');")
+    check(t and t["account"] == j, "opération enregistrée : %s" % t)
+    # « carte p » : la carte remplace « carte »
+    qk_open(a)
+    qk_type(a, "Essai 3 carte p")
+    check(items() == [cpn], "« carte p » : %s" % items())
+    tap(cpn)
+    check(ta() == "Essai 3 %s " % cpn, "carte écrite : %r" % ta())
+    # après « vers » : les comptes seulement
+    qk_type(a, "40 vers Li")
+    check(items() == [ln], "« vers Li » : %s" % items())
+    # les jours
+    qk_type(a, "Essai 3 sa")
+    check(items()[:1] == ["Samedi"], "« sa » après le montant : %s" % items())
+    # « Autre date… »
+    qk_type(a, "Essai 3 %s " % cpn)
+    check(bar().startswith("Pour quoi ?"), "catégorie manquante non proposée : %r" % bar())
+    tap("Courses")
+    check(bar().startswith("Quand ?") and pg.locator('.wiz .qk-tok[data-k="cat"]').inner_text().strip() == "Courses" and pg.locator('.wiz .qk-tok[data-k="name"]').inner_text().strip() == "Essai", "catégorie choisie dans la barre : %r / %s" % (bar(), pg.locator(".wiz .qk-toks").inner_text()))
+    tap("Autre date")
+    check(pg.locator('.wiz input[aria-label="Autre date"]').count() == 1, "« Autre date… » n'ouvre pas la date")
+    a.no_errors("propositions")
     a.close()
 
 
@@ -541,12 +608,12 @@ def saisie_texte_comprend(br, url):
     # dans le + : 50/50 sur le joint enregistré moitié-moitié ; « chaque mois » prépare une échéance à vérifier
     n0 = a.js("return Object.keys(D.A().tx).length;")
     qk_open(a)
-    qk_type(a, "Courses test 40 en 50/50 sur le joint")
+    qk_type(a, "Halles test 40 en 50/50 sur le joint")
     toks = [x.strip() for x in pg.locator(".wiz .qk-toks .qk-tok").all_inner_texts()]
     check("50/50" in toks, "pastille 50/50 absente : %s" % toks)
     check(a.js("return Object.keys(D.A().tx).length;") == n0, "enregistré sans le bouton")
     pg.click(".wgo"); a.wait(700)
-    t = a.js("return Object.values(D.A().tx).find(t => t.name === 'Courses test');")
+    t = a.js("return Object.values(D.A().tx).find(t => t.name === 'Halles test');")
     check(t and t["account"] == j and t["amount"] == -40 and t.get("half"), "dépense 50/50 enregistrée : %s" % t)
     qk_open(a)
     qk_type(a, "Netflix 13,49 chaque mois le 5")
