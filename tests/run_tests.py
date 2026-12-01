@@ -503,6 +503,94 @@ def carte_debit_ecart(br, url):
 
 
 @test
+def fusion_manuelle(br, url):
+    """v93 : fusion faite à la main, rien n'est proposé sans demande. Sur le Joint, le 1er déc. : le virement prévu du Courant, un second virement prévu
+    et un versement saisi. Sélection › « Fusionner » : nom proposé, total coché ; la page du compte montre une seule ligne avec ses parts et le solde « puis »
+    de la dernière ; le Courant garde ses lignes ; la fiche d'une part propose « Fusionnée dans… » ; « Valider les 3 » valide tout d'un geste
+    (les échéances prévues sont créées directement validées) ; le pointage d'un relevé la coche d'un coup ; « Séparer » remet les lignes."""
+    a = App(br, url, now=dt.datetime(2026, 11, 28, 10, 0))
+    a.import_ic(FICTIF)
+    pg = a.pg
+    j, c = a.acc_id("Joint"), a.acc_id("Courant")
+    a.js("""D.Store.bulk([['put', {k: 'sch', id: 'sch_fz', account: arg[1], name: 'Virement complément', amount: -35.37, splits: [{to: arg[0], amount: -35.37}], freq: {n: 1, u: 'm'}, next: '2026-12-01', anchor: 1, pay: 'virement'}],
+      ['put', {k: 'tx', id: 'tx_fz', account: arg[0], date: '2026-12-01', name: 'Versement test', amount: 60, splits: [{cat: null, amount: 60}], st: 'saisie', pay: 'virement'}]]);""", [j, c])
+    a.wait(300)
+    day = a.js("return D.occurrences('2026-12-01').filter(o => o.date === '2026-12-01' && D.amtFor(o, arg) > 0).map(o => [o.id, o.name, D.amtFor(o, arg)]);", j)
+    check(len(day) == 2 and any(x[0] == "tx_s_sch_fz_2026-12-01" for x in day), "échéances du 1er déc. sur le Joint : %s" % day)
+    big = [x for x in day if x[0] != "tx_s_sch_fz_2026-12-01"][0]
+    total = round(big[2] + 35.37 + 60, 2)
+    check(a.js("return Object.keys(D.A().grp).length;") == 0, "un regroupement existe sans demande")
+    a.js("D.NAV.push({v: 'acc', id: arg});", j); a.wait(500)
+    check(pg.locator(".grpw").count() == 0, "une ligne regroupée apparaît sans demande")
+    # liste complète › Sélectionner › les 3 lignes du 1er déc. › Fusionner
+    pg.click('[aria-label="Rechercher dans les opérations"]'); a.wait(400)
+    pg.click('[aria-label="Sélectionner"]'); a.wait(300)
+    dec = pg.locator(".card > div", has=pg.locator(".mhead", has_text="écembre 2026"))
+    for n in [big[1], "Virement complément", "Versement test"]:
+        dec.locator(".row", has_text=n).first.locator("button.grow").click(); a.wait(150)
+    pg.locator(".selbar .btn", has_text="Fusionner").click(); a.wait(500)
+    sh = pg.locator(".sheet").last
+    check("Fusionner" in sh.inner_text(), "feuille « Fusionner » absente")
+    tot = sh.locator(".fz-tot").inner_text()
+    check("3 lignes" in tot and ("%.2f" % total).replace(".", ",") in tot.replace("\u202f", "").replace(" ", ""), "total coché : %r (attendu %.2f)" % (tot, total))
+    check(sh.locator("#fz-nm").input_value() == "Opérations du 1 déc.", "nom proposé : %r" % sh.locator("#fz-nm").input_value())
+    # décocher le versement : deux virements du Courant, le nom suit
+    sh.locator(".fz-row", has_text="Versement test").click(); a.wait(200)
+    check(sh.locator("#fz-nm").input_value() == "Virements du Courant", "nom proposé pour 2 virements : %r" % sh.locator("#fz-nm").input_value())
+    sh.locator(".fz-row", has_text="Versement test").click(); a.wait(200)
+    sh.locator("#fz-nm").fill("Arrivées du 1er")
+    sh.locator(".btn.pri", has_text="Fusionner en 1 ligne").click(); a.wait(700)
+    g = a.js("return Object.values(D.A().grp);")
+    check(len(g) == 1 and g[0]["account"] == j and g[0]["name"] == "Arrivées du 1er" and sorted(g[0]["members"]) == sorted([big[0], "tx_s_sch_fz_2026-12-01", "tx_fz"]), "regroupement enregistré : %s" % g)
+    # liste du compte : une seule ligne, 3 parts, total, solde « puis » de la dernière part
+    row = pg.locator(".grpw")
+    check(row.count() == 1, "lignes regroupées sur la page du Joint : %d" % row.count())
+    rt = row.first.inner_text().replace("\u202f", "").replace("\u00a0", "").replace(" ", "")
+    check("Arrivéesdu1er" in rt and "3parts" in rt and ("%.2f" % total).replace(".", ",") in rt, "ligne regroupée : %r" % rt)
+    for n in [big[1], "Virement complément", "Versement test"]:
+        check(dec.locator(":scope > .row", has_text=n).count() == 0, "« %s » encore affichée à part" % n)
+    run = a.js("const m = D.runBal(arg, '2027-01-31'); return Math.max(...['tx_fz', 'tx_s_sch_fz_2026-12-01', arg2].map(i => m[i]));".replace("arg2", repr(big[0])), j)
+    check(("%.2f" % run).replace(".", ",") in rt, "solde « puis » : %r (attendu %.2f)" % (rt, run))
+    # le Courant garde ses lignes
+    a.js("D.NAV.push({v: 'acc', id: arg});", c); a.wait(500)
+    check(pg.locator(".grpw").count() == 0, "regroupement affiché sur le Courant")
+    # la fiche d'une part
+    a.js("D.SHEET.open({type: 'op', kind: 'tx', src: D.A().tx.tx_fz, acc: arg});", j); a.wait(400)
+    check(pg.locator(".sheet").last.locator(".btn", has_text="Fusionnée dans « Arrivées du 1er »").count() == 1, "fiche d'une part : « Fusionnée dans… » absent")
+    a.js("try { D.SHEET.close(); } catch (e) {}"); a.wait(300)
+    # « Valider les 3 »
+    a.js("D.NAV.push({v: 'acc', id: arg});", j); a.wait(500)
+    pg.click('[aria-label="Rechercher dans les opérations"]'); a.wait(400)
+    row = pg.locator(".grpw").first
+    row.locator("button.grow").click(); a.wait(300)
+    check(row.locator(".grp-in .row").count() == 3, "parts affichées : %d" % row.locator(".grp-in .row").count())
+    row.locator(".grp-act .btn", has_text="Valider les 3").click(); a.wait(700)
+    if pg.locator(".sheet").count():
+        a.js("try { D.SHEET.close(); } catch (e) {}"); a.wait(300)
+    st = a.js("return ['tx_fz', 'tx_s_sch_fz_2026-12-01', arg].map(i => { const t = D.A().tx[i]; return t ? [t.st, t.st2 || null] : null; });", big[0])
+    check(st[0] == ["pointee", None] and st[1] == ["pointee", "pointee"] and st[2] and st[2][1] == "pointee", "statuts après « Valider les 3 » : %s" % st)
+    nxt = a.js("return D.A().sch.sch_fz.next;")
+    check(nxt == "2027-01-01", "échéance non avancée : %s" % nxt)
+    # pointage d'un relevé : la fusion se coche d'un coup
+    a.js("D.SHEET.open({type: 'reconcile', id: arg});", j); a.wait(400)
+    sh = pg.locator(".sheet").last
+    sh.locator("#rc-d").fill("2026-12-02"); a.wait(300)
+    gr = sh.locator(".row", has_text="Arrivées du 1er")
+    check(gr.count() == 1 and "3 parts" in gr.inner_text(), "relevé : ligne regroupée absente")
+    on0 = gr.locator(".check.on").count()
+    gr.click(); a.wait(200)
+    check(gr.locator(".check.on").count() != on0, "relevé : la ligne regroupée ne se coche pas")
+    a.js("try { D.SHEET.close(); } catch (e) {}"); a.wait(300)
+    # Séparer
+    a.js("D.SHEET.open({type: 'fuse', gid: Object.keys(D.A().grp)[0], acc: arg, date: '2026-12-01'});", j); a.wait(400)
+    pg.locator(".sheet").last.locator(".btn", has_text="Séparer").click(); a.wait(500)
+    check(a.js("return Object.keys(D.A().grp).length;") == 0, "« Séparer » n'a pas supprimé le regroupement")
+    check(pg.locator(".grpw").count() == 0, "ligne regroupée encore affichée après « Séparer »")
+    a.no_errors("fusion manuelle")
+    a.close()
+
+
+@test
 def saisie_autre_date(br, url):
     """Bouton + › « Autre date… » dans un autre mois : la date est gardée, même si l'iPhone ne signale pas le changement (champ modifié sans événement) ; pareil pour la 1re date d'une échéance (« Échéance », en bas du +, ouvre sa fiche avec ce qui est tapé)."""
     a = App(br, url)
