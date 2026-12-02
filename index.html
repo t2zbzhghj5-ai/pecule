@@ -220,6 +220,17 @@ button.row:active{background:var(--surface2)}
 .wz-unit{display:flex;align-items:center;gap:8px}.wz-unit input{flex:1;min-width:0}.wz-unit>span{font-weight:700;color:var(--muted)}
 .wz-calc{display:flex;flex-direction:column;gap:10px;background:var(--card);border-radius:18px;padding:12px}
 .wz-calc .grid2{gap:8px}
+/* v99 : nouvelle échéance pas à pas */
+.wz-rc{background:var(--card);border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.wz-rc .qk-h{padding:0 2px}
+.wz-kv{background:var(--card);border-radius:18px;padding:2px 14px}.wz-kv:empty{display:none}
+.wz-kv>div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;font-size:14.5px}.wz-kv>div+div{border-top:1px solid var(--line)}
+.wz-kv span{color:var(--muted)}.wz-kv b{text-align:right}
+.wz-months{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.wz-months button{min-height:38px;border-radius:11px;border:0;background:var(--card);color:var(--ink);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.wz-months button.on{background:var(--pb);color:var(--pi);box-shadow:inset 0 0 0 2px var(--pi)}
+.wz-sch{display:flex;flex-direction:column;gap:0;padding-top:10px}.wz-schd{font-size:13px;font-weight:700;color:var(--pi);padding:0 12px}
+.wz-unit select{flex:1;min-width:0}
 .agoal{display:block;height:6px;border-radius:3px;background:color-mix(in srgb,var(--pi) 18%,transparent);overflow:hidden;margin-top:4px}.agoal i{display:block;height:100%;background:var(--pi);border-radius:3px}
 .wiz .fkids{margin:0}
 .wsw{width:50px;height:30px;border-radius:15px;padding:3px;display:flex;background:color-mix(in srgb,var(--ink) 18%,transparent);flex:none}
@@ -1097,7 +1108,9 @@ function QuickSheet({acc, close}) {
   const signed = r2(inc ? n : isTr ? -n : -n);
   const draft = d => ({account: d.account, date: d.date, name: d.name, amount: ok ? (d.income ? n : -n) : 0, splits: [d.tr ? {to: d.to, amount: ok ? -n : 0} : {cat: d.cat, amount: ok ? (d.income ? n : -n) : 0}]});
   const more = () => { const d = cur(); close(); setTimeout(() => SHEET.open({type: "op", kind: "tx", acc: d.account, preset: {mode, tx: draft(d)}}), 40); };
-  const ech = () => { const d = cur(); close(); setTimeout(() => SHEET.open({type: "op", kind: "sch", acc: d.account, preset: {mode, next: d.date < t ? t : d.date, tx: {...draft(d), freq: w.freq || {n: 1, u: "m"}}}}), 40); };
+  /* v99 : la nouvelle échéance pas à pas s'ouvre avec ce qui est écrit (rien d'écrit : à l'étape 1) ; « le 12 » déjà passé ce mois-ci → le 12 du mois suivant */
+  const ech = () => { const d = cur(), fq = w.freq || {n: 1, u: "m"}; let next = d.date; if (next < t) { const an = Number(next.slice(8)); let g = 0; while (next < t && g++ < 400) next = step(next, fq, an); }
+    const has0 = !!txt.trim(); close(); setTimeout(() => SHEET.open({type: "op", kind: "sch", acc: d.account, preset: has0 ? {mode, next, tx: {...draft(d), name: (w.name || "").trim(), freq: fq}} : null}), 40); };
   const saveOne = d => { let [[, tx]] = saveItem("tx", d); if (!d.tr && !d.cat) tx = applyRules(tx, {isNew: true});
     if (d.income && d.cat && tx.splits?.length === 1 && !tx.splits[0].to) { const m = lastMode(tx.name, d.cat); if (m) tx = {...tx, splits: [{...tx.splits[0], [m]: true}]}; } return tx; };
   const save = () => {
@@ -1672,7 +1685,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 98;
+const APP_VERSION = 99;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1719,7 +1732,8 @@ const NEWS = {
   95: ["Pécule ne change jamais une fusion de lui-même : une fusion faite avant reste comme elle est, elle ne passe des deux côtés que si tu la modifies (« Modifier », puis « Enregistrer »)."],
   96: ["Nouveau + : écris comme tu parles (« Boulangerie 4,20 hier », « 200 vers le livret », « reçu 120 sur le joint », « Netflix 13,49 chaque mois le 5 ») ou colle une notification. Les mots compris se colorent, et dessous, ce que Pécule a compris en pastilles de couleur : touche-en une pour la changer. Catégorie d'après tes habitudes, carte ou compte, virement, revenu, jours, 50/50, plusieurs lignes d'un coup. À l'ouverture, « Encore une fois ? » propose 4 habitudes. Rien n'est enregistré sans le bouton."],
   97: ["Le + propose les mots pendant que tu tapes, dans une barre sous ton texte : dès la 1re lettre, tes libellés (avec leur catégorie), tes comptes et cartes, tes catégories, les jours. Après le montant, il propose ce qui manque : « Pour quoi ? », « Payé avec ? » (tous tes comptes, l'habituel d'abord), puis « Quand ? ». Un toucher écrit le mot. Aucun montant n'est proposé, et une habitude touchée n'écrit que son nom."],
-  98: ["Nouveau compte et nouveau budget pas à pas : une question par écran, en grandes tuiles de couleur, avec un aperçu.", "Le solde d'un nouveau compte est celui de la date que tu choisis : aujourd'hui, la fin du mois dernier ou une autre date.", "Carte : débit différé ou immédiat. Une carte à débit immédiat met chaque achat directement sur son compte et garde la liste de ses achats.", "Nouvelles options, toutes facultatives : découvert autorisé, plafond d'une carte, plafond et objectif d'un livret, « vers Espèces » après « retrait », et pour un budget « me prévenir à 80 % ou 100 % »."]
+  98: ["Nouveau compte et nouveau budget pas à pas : une question par écran, en grandes tuiles de couleur, avec un aperçu.", "Le solde d'un nouveau compte est celui de la date que tu choisis : aujourd'hui, la fin du mois dernier ou une autre date.", "Carte : débit différé ou immédiat. Une carte à débit immédiat met chaque achat directement sur son compte et garde la liste de ses achats.", "Nouvelles options, toutes facultatives : découvert autorisé, plafond d'une carte, plafond et objectif d'un livret, « vers Espèces » après « retrait », et pour un budget « me prévenir à 80 % ou 100 % »."],
+  99: ["Nouvelle échéance pas à pas : le genre, quoi et combien, quand, jusqu'à quand, avec un aperçu comme dans l'Échéancier (les 3 prochaines dates, le coût sur un an).", "Depuis le +, « chaque mois » ouvre l'échéance déjà remplie, à la dernière étape : touche ce qui a été compris pour revenir à l'étape."]
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","grp","set","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -4795,6 +4809,115 @@ function HalfCatPick({parts, hc, set}) {
       ${op && html`<div class="fpgrid">${p.cat && p.cat !== c && html`<button type="button" class="link" style="align-self:flex-start;font-size:14px" onClick=${() => pick(side, p.i, p.cat)}>Comme la dépense : ${catName(p.cat)}</button>`}<${CatGrid} v=${c} income=${side === "her"} onPick=${x => pick(side, p.i, x)} /></div>`}`; })}
   </div>`)}<span class="help" style="margin:0">Pécule calcule les montants ; la catégorie de chaque moitié, c'est toi qui la choisis.</span></div>`;
 }
+/* ============ v99 : nouvelle échéance pas à pas (maquette A) ============
+   1 le genre, 2 quoi et combien (un virement : depuis / vers), 3 quand (payé avec, revient, quel jour, à partir de), 4 jusqu'à quand, sauf en, aperçu.
+   Depuis le + (« chaque mois »), elle s'ouvre déjà remplie à l'étape 4 ; « Déjà compris » ramène à l'étape à changer.
+   Ventiler, passer automatiquement, suspendre, note, prorata : dans la fiche de l'échéance, après la création. */
+const SW_FREQ = [["m1", "Chaque mois", {n: 1, u: "m"}], ["m2", "Tous les 2 mois", {n: 2, u: "m"}], ["m3", "Tous les 3 mois", {n: 3, u: "m"}], ["y1", "Chaque année", {n: 1, u: "y"}], ["o", "Autre…", null]];
+const SW_DAYS = [1, 5, 10, 15, 20, 25];
+/* les prochaines dates d'une échéance (mêmes règles que sa fiche : mois sautés, fin, nombre de fois) */
+function schDates(o, n = 3) { const out = []; let d = o.next, left = o.left != null ? o.left : null, g = 0;
+  while (out.length < n && d && g++ < 400) { if (o.end && d > o.end) break; if (left != null && left <= 0) break; if (!isOff(o, d)) { out.push(d); if (left != null) left--; } d = step(d, o.freq, o.anchor); }
+  return out; }
+const schPerY = (fr, offM) => { const n = Number(fr.n) || 1; return fr.u === "m" ? 12 / n - (n === 1 && offM?.length ? offM.length : 0) : fr.u === "y" ? 1 / n : fr.u === "w" ? 52 / n : 365 / n; };
+const dayW = d => P(d).toLocaleDateString("fr-FR", {weekday: "short"}) + " " + dayShort(d) + (d.slice(0, 4) !== today().slice(0, 4) ? " " + d.slice(0, 4) : "");
+/* les catégories des échéances existantes (dépenses ou revenus), puis les plus utilisées */
+const schCats = inc => memo("schc" + (inc ? 1 : 0), () => { const n = {};
+  for (const s of Object.values(A().sch)) { if (inc ? s.amount <= 0 : s.amount >= 0) continue; for (const p of s.splits || []) if (!p.to && p.cat && cat(p.cat)) n[p.cat] = (n[p.cat] || 0) + 1; }
+  const l = Object.keys(n).sort((a, b) => n[b] - n[a]); return [...l, ...qkCats(inc).filter(c => !l.includes(c))].slice(0, 6); });
+
+function SchWizard({acc, preset, close}) {
+  const t = today(), k0 = ym(t), k1 = ymAdd(k0, 1), accs = accList().filter(a => a.type !== "pret");
+  const P0 = preset?.tx || {}, sp = (P0.splits || [])[0] || {}, fq0 = P0.freq || null, nx0 = preset?.next || null, md0 = preset?.mode || null;
+  const fk0 = fq0 ? SW_FREQ.find(x => x[2] && x[2].n === (fq0.n || 1) && x[2].u === fq0.u)?.[0] || "o" : "m1";
+  const day0 = nx0 && (fq0?.u || "m") === "m" ? Number(nx0.slice(8)) : null;
+  const from0 = [P0.account, acc].find(id => id && A().acc[id] && A().acc[id].type !== "pret") || accs[0]?.id || "";
+  const filled = !!(md0 && Math.abs(P0.amount || 0) > 0 && (P0.name || "").trim() && (md0 !== "transfer" || sp.to));
+  const [f, setF] = useState(() => ({mode: md0, name: P0.name || "", amt: P0.amount ? amtStr(Math.abs(P0.amount)) : "", cat: sp.to ? null : sp.cat || null, from: from0, to: sp.to || "", allC: false,
+    fk: fk0, on: fq0 && fk0 === "o" ? String(fq0.n || 1) : "2", ou: fq0 && fk0 === "o" ? fq0.u : "w",
+    day: day0 ? (SW_DAYS.includes(day0) ? day0 : "o") : null, dayT: day0 ? String(day0) : "", start: day0 ? nx0.slice(0, 7) : null, sOth: !!day0 && ![k0, k1].includes(nx0.slice(0, 7)), date: nx0 && !day0 ? nx0 : t,
+    endK: "none", end: "", left: "", offM: []}));
+  const set = o => setF(x => ({...x, ...o}));
+  const [st, setSt] = useState(filled ? 3 : md0 ? 1 : 0), [err, setErr] = useState("");
+  const M = f.mode || "expense", fam = M === "income" ? "mint" : M === "transfer" ? "sky" : "peach";
+  const fr = f.fk === "o" ? {n: Math.max(1, Number(f.on) || 1), u: f.ou} : SW_FREQ.find(x => x[0] === f.fk)[2], isM = fr.u === "m";
+  const dayN = f.day === "o" ? Math.min(31, Math.max(0, Number(f.dayT) || 0)) : Number(f.day) || 0;
+  const dIn = k => `${k}-${pad(Math.min(dayN, Number(eom(k).slice(8))))}`;
+  const sm = f.start || (dayN && dIn(k0) >= t ? k0 : k1);
+  const next = isM ? (dayN ? dIn(sm) : null) : f.date || null;
+  const v = calc(f.amt || "0"), vv = isNaN(v) ? 0 : Math.abs(v), amount = r2((M === "income" ? 1 : -1) * vv);
+  const nm = f.name.trim() || (M === "transfer" ? (f.to ? "Virement vers " + accName(f.to) : "Virement") : f.cat ? capF(catName(f.cat)) : "Échéance");
+  const offM = isM && f.offM.length ? [...f.offM].sort((a, b) => a - b) : null;
+  const sch = next ? {next, freq: fr, anchor: Number(next.slice(8)), offM, end: f.endK === "date" && f.end ? f.end : null, left: f.endK === "count" && Number(f.left) > 0 ? Number(f.left) : null} : null;
+  const A0 = A().acc[f.from], pay = M !== "expense" ? "virement" : A0?.type === "carte" ? "cb" : "prelevement";
+  const dayL = d => d === 1 ? "1er" : String(d);
+  const whenL = !next ? "" : isM ? (fr.n === 1 ? "Le " + dayL(dayN) + " du mois" : freqLabel(fr) + ", le " + dayL(dayN)) + (offM ? ", sauf en " + monthsList(offM) : "") : fr.u === "y" && fr.n === 1 ? "Chaque année, le " + dayShort(next) : freqLabel(fr);
+  const go = st0 => { setErr(""); setSt(st0); wzTop(); };
+  const back = () => { setErr(""); if (st) go(st - 1); else close(); };
+  const check = s => {
+    if (s >= 1 && !f.mode) return "Choisis le genre d'échéance.";
+    if (s >= 2) { if (isNaN(v) || !(vv > 0)) return "Indique le montant."; if (M === "transfer" && (!A().acc[f.to] || f.to === f.from)) return "Choisis le compte qui reçoit le virement."; if (!A().acc[f.from]) return "Choisis le compte."; }
+    if (s >= 3) { if (!next) return isM ? "Choisis le jour du mois." : "Indique la prochaine fois."; }
+    if (s >= 4) { if (f.endK === "date" && (!f.end || f.end < next)) return "La date de fin est avant la première fois."; if (f.endK === "count" && !(Number(f.left) > 0)) return "Indique combien de fois."; }
+    return ""; };
+  /* dates choisies dans le sélecteur de l'iPhone : relues avant de continuer (iOS ne prévient pas toujours du changement) */
+  const actRef = useRef({});
+  const synced = name => { const o = {}, d = document.getElementById("sw-date"), m = document.getElementById("sw-month"), e = document.getElementById("sw-end");
+    if (d && d.value && d.value !== f.date) o.date = d.value; if (m && m.value && m.value !== sm) o.start = m.value; if (e && e.value !== f.end) o.end = e.value;
+    if (!Object.keys(o).length) return true; set(o); setTimeout(() => actRef.current[name](), 40); return false; };
+  const next1 = () => { if (!synced("next1")) return; const e = check(st + 1); if (e) return setErr(e); go(st + 1); };
+  const create = () => { if (!synced("create")) return; const e = check(4); if (e) return setErr(e);
+    const s = {k: "sch", id: uid("sch"), account: f.from, name: nm, amount, splits: [M === "transfer" ? {to: f.to, amount} : {cat: f.cat || null, amount}], pay, payee: null, project: null, comment: null, shares: null,
+      freq: fr, next, anchor: Number(next.slice(8)), offM, start: next, end: sch.end, left: sch.left, auto: false, paused: false};
+    Store.put(s); close(); toast(next < t ? "Échéance ajoutée, la 1re est à valider" : "Échéance ajoutée, 1re le " + dayShort(next)); };
+  actRef.current = {next1, create};
+  const errB = err && html`<div class="banner" role="alert" style="background:color-mix(in srgb,var(--neg) 14%,var(--surface))">${err}</div>`;
+  const btn = (t1, f1) => html`<button type="button" class="wgo" onClick=${f1}>${t1}</button>`;
+  const accChips = (label, v0, setV, ex) => html`<${WzChips} fam="sky" label=${label} v=${v0} set=${setV} opts=${accs.filter(a => a.id !== ex && (M !== "transfer" || a.type !== "carte")).map(a => [a.id, a.name, a.type === "carte" ? "card" : accGlyph(a)])} />`;
+  const cats = schCats(M === "income");
+  const cIc = c => c ? html`<${CatGlyph} id=${c} box=${22} s=${13} />` : "";
+  let body;
+  if (st === 0) body = html`<${WzQ} k="Étape 1" q="Quel genre d'échéance ?" />
+    ${[["expense", "Dépense", "Un prélèvement, un abonnement, une facture qui revient.", "up", "peach"], ["income", "Revenu", "Un salaire, une pension, la CAF…", "down", "mint"], ["transfer", "Virement", "Entre tes comptes, par exemple vers ton livret.", "swap", "sky"]].map(([k, l, s, ic, fm]) => html`<button type="button" class=${"wz-wide p-" + fm + (f.mode === k ? " on" : "")} aria-pressed=${f.mode === k ? "true" : "false"} onClick=${() => { set({mode: k, ...(k === "transfer" ? {cat: null} : {})}); go(1); }}><span class="qk-hi"><${Ic} n=${ic} s=${22} /></span><span><b>${l}</b><span class="s">${s}</span></span></button>`)}
+    <p class="wz-help">4 étapes : le genre, quoi et combien, quand, jusqu'à quand. Tu pourras tout changer ensuite dans sa fiche.</p>`;
+  else if (st === 1) body = html`<${WzQ} k="Étape 2" q="C'est quoi ?" />
+    <div class="wz-sec"><label class="qk-h" for="sw-name"><span>Son nom</span></label><input id="sw-name" class="qk-in" value=${f.name} placeholder=${M === "transfer" ? "Virement vers…" : M === "income" ? "Salaire" : "Abonnement"} onInput=${e => set({name: e.target.value})} autocomplete="off" /></div>
+    <${WzAmt} id="sw-amt" fam=${fam} label="Montant" sub="à chaque fois" v=${f.amt} set=${x => set({amt: x})} />
+    ${M === "transfer" ? html`<${WzSec} t="Depuis">${accChips("Depuis", f.from, x => set({from: x, ...(x === f.to ? {to: ""} : {})}))}</${WzSec}>
+        <${WzSec} t="Vers">${accChips("Vers", f.to, x => set({to: x}), f.from)}</${WzSec}>
+        <p class="wz-help">Un virement n'a pas de catégorie : il passe d'un compte à l'autre.</p>`
+      : html`<${WzSec} t=${M === "income" ? "D'où vient cet argent ?" : "Pour quoi ?"} r="tes catégories d'échéances"><div class="qk-row wz-o p-mint" role="group" aria-label="Catégorie">${[...cats, ...(f.cat && !cats.includes(f.cat) ? [f.cat] : [])].map(c => html`<button type="button" class=${"chip" + (f.cat === c ? " on" : "")} aria-pressed=${f.cat === c ? "true" : "false"} onClick=${() => set({cat: f.cat === c ? null : c})}>${cIc(c)}${catName(c)}</button>`)}<button type="button" class=${"chip" + (f.allC ? " on" : "")} aria-expanded=${f.allC ? "true" : "false"} onClick=${() => set({allC: !f.allC})}>Toutes ›</button></div>
+        ${f.allC && html`<div class="fpgrid"><${CatGrid} v=${f.cat} income=${M === "income"} onPick=${c => set({cat: c || null, allC: false})} /></div>`}</${WzSec}>`}
+    ${errB}${btn("Continuer", next1)}`;
+  else if (st === 2) body = html`<${WzQ} k="Étape 3" q="Quand ?" />
+    ${M !== "transfer" && html`<${WzSec} t=${M === "income" ? "Reçu sur" : "Payé avec"}>${accChips(M === "income" ? "Reçu sur" : "Payé avec", f.from, x => set({from: x}))}</${WzSec}>`}
+    <${WzSec} t="Revient"><${WzChips} fam="lilac" label="Revient" v=${f.fk} set=${x => set({fk: x})} opts=${SW_FREQ.map(([k, l]) => [k, l, k === "m1" ? "repeat" : null])} />
+      ${f.fk === "o" && html`<div class="wz-unit"><span>Tous les</span><input id="sw-n" class="qk-in" type="number" min="1" aria-label="Tous les combien" value=${f.on} onInput=${e => set({on: e.target.value})} style="max-width:90px" /><select class="qk-in" aria-label="Unité" value=${f.ou} onChange=${e => set({ou: e.target.value})}><option value="d">jours</option><option value="w">semaines</option><option value="m">mois</option><option value="y">ans</option></select></div>`}</${WzSec}>
+    ${isM ? html`<${WzSec} t="Quel jour ?"><${WzPick} id="sw-day" fam="lilac" label="Quel jour" v=${f.day} set=${x => set({day: x})} txt=${f.dayT} setTxt=${x => set({dayT: x})} unit="du mois" ph="Jour" opts=${[...SW_DAYS.map(d => [d, "le " + dayL(d)]), ["o", "Autre…"]]} /></${WzSec}>
+      <${WzSec} t="À partir de" r=${next ? "1re fois le " + dayShort(next) : ""}><div class="qk-row wz-o p-lilac" role="group" aria-label="À partir de">${[[k0, capF(MOIS_L[Number(k0.slice(5)) - 1])], [k1, capF(MOIS_L[Number(k1.slice(5)) - 1])]].map(([k, l]) => html`<button type="button" class=${"chip" + (!f.sOth && sm === k ? " on" : "")} aria-pressed=${!f.sOth && sm === k ? "true" : "false"} onClick=${() => set({start: k, sOth: false})}><${Ic} n="cal" s=${16} />${l}</button>`)}<button type="button" class=${"chip" + (f.sOth ? " on" : "")} aria-pressed=${f.sOth ? "true" : "false"} onClick=${() => set({sOth: true, start: f.start || sm})}><${Ic} n="cal" s=${16} />${f.sOth && ![k0, k1].includes(sm) ? capF(MOIS_L[Number(sm.slice(5)) - 1]) + " " + sm.slice(0, 4) : "Autre…"}</button></div>
+        ${f.sOth && html`<input type="month" id="sw-month" class="qk-in" aria-label="À partir de quel mois" value=${sm} onInput=${e => e.target.value && set({start: e.target.value})} onChange=${e => e.target.value && set({start: e.target.value})} />`}
+        ${next && next < t && html`<p class="wz-help">Le ${dayShort(next)} est déjà passé : cette première fois sera à valider.</p>`}</${WzSec}>`
+      : html`<div class="wz-sec"><label class="qk-h" for="sw-date"><span>${fr.u === "y" ? "Quelle date ?" : "La prochaine fois"}</span></label><input id="sw-date" type="date" class="qk-in" value=${f.date} onInput=${e => e.target.value && set({date: e.target.value})} onChange=${e => e.target.value && set({date: e.target.value})} /></div>`}
+    ${errB}${btn("Continuer", next1)}`;
+  else { const ds = sch ? schDates(sch) : [], perY = schPerY(fr, offM), word = pay === "prelevement" ? "prélèvement" : pay === "virement" ? "virement" : "fois";
+    const tk = (k, fm, label, icon, s0) => html`<button type="button" class=${"qk-tok p-" + fm} data-k=${k} onClick=${() => go(s0)}>${icon}<span>${label}</span></button>`;
+    body = html`<${WzQ} k="Étape 4" q="Jusqu'à quand ?" sub=${filled ? "Le reste est déjà rempli d'après ton texte." : null} />
+    ${filled && html`<div class="wz-rc"><div class="qk-h"><span>Déjà compris</span><span>touche pour revenir à l'étape</span></div>
+      <div class="qk-toks sm">${tk("name", "butter", nm, html`<${Ic} n="tag" s=${14} />`, 1)}${tk("amt", "peach", fmt(amount), "", 1)}${M === "transfer" ? tk("to", "sky", accName(f.from) + " → " + accName(f.to), html`<${Ic} n="swap" s=${14} />`, 1) : html`${tk("cat", "mint", f.cat ? catName(f.cat) : "sans catégorie", cIc(f.cat), 1)}${tk("acc", "sky", accName(f.from), html`<${Ic} n=${A0?.type === "carte" ? "card" : "wallet"} s=${14} />`, 2)}`}${tk("date", "lilac", whenL + (isM && next ? ", dès " + MOIS_C[Number(next.slice(5, 7)) - 1].replace(".", "") : ""), html`<${Ic} n="repeat" s=${14} />`, 2)}</div></div>`}
+    <${WzChips} fam="rose" label="Jusqu'à quand" v=${f.endK} set=${x => set({endK: x})} opts=${[["none", "Sans fin"], ["date", "Jusqu'au…", "cal"], ["count", "Un nombre de fois"]]} />
+    ${f.endK === "date" && html`<input type="date" id="sw-end" class="qk-in" aria-label="Dernière fois le" value=${f.end} onInput=${e => set({end: e.target.value})} onChange=${e => set({end: e.target.value})} />`}
+    ${f.endK === "count" && html`<div class="wz-unit"><input id="sw-left" class="qk-in" type="number" min="1" aria-label="Combien de fois" placeholder="ex. 10" value=${f.left} onInput=${e => set({left: e.target.value})} /><span>fois</span></div>`}
+    ${isM && html`<${WzSec} t="Sauf en" r="facultatif, chaque année"><div class="wz-months p-rose" role="group" aria-label="Mois sans prélèvement">${MOIS_C.map((m, i) => { const on = f.offM.includes(i + 1); return html`<button type="button" class=${on ? "on" : ""} aria-pressed=${on ? "true" : "false"} onClick=${() => set({offM: on ? f.offM.filter(x => x !== i + 1) : [...f.offM, i + 1]})}>${m}</button>`; })}</div></${WzSec}>`}
+    <${WzAp} ecran="Échéancier"><div class="apoche p-lilac wz-sch"><span class="wz-schd">${whenL}</span><div class="arow"><span class="aic">${M === "transfer" ? html`<${Ic} n="swap" s=${18} />` : f.cat ? html`<${CatGlyph} id=${f.cat} box=${30} s=${16} />` : html`<${Ic} n="repeat" s=${18} />`}</span><span class="grow"><span class="t1">${nm}</span><span class="t2">${M === "transfer" ? accName(f.from) + " → " + accName(f.to) : (f.cat ? catName(f.cat) : "sans catégorie") + " · " + accName(f.from)}</span></span><span class="amt">${fmt(amount)}</span></div></div></${WzAp}>
+    <div class="wz-kv">${ds.length > 0 && html`<div><span>${ds.length > 1 ? "Les " + ds.length + " prochaines" : "La prochaine"}</span><b>${ds.map(dayW).join(" · ")}</b></div>`}
+      ${perY > 0 && html`<div><span>Par an</span><b>${fmt(r2(vv * perY))}${Number.isInteger(perY) ? " · " + perY + " " + (word === "fois" || perY === 1 ? word : word + "s") : ""}</b></div>`}</div>
+    ${errB}${btn("Créer l'échéance", create)}`; }
+  return html`<div class="wiz" role="dialog" aria-modal="true" aria-label="Nouvelle échéance"><div class="wiz-in qk wz">
+    <div class="qk-top"><button type="button" class="link" onClick=${back}>${st ? "Retour" : "Annuler"}</button><h2 class="qk-t">Nouvelle échéance</h2><span class="qk-sp"></span></div>
+    <${WzDots} i=${st} n=${4} />
+    ${body}
+  </div></div>`;
+}
 function OpSheet({kind, src, occ, acc, preset, close}) {
   const isSch = kind === "sch";
   const base = src || occ || null;
@@ -7384,7 +7507,7 @@ function Onboarding() {
 function SheetHost({s, close}) {
   const p = {...s, close};
   switch (s.type) {
-    case "op": return html`<${OpSheet} ...${p} />`;
+    case "op": return p.kind === "sch" && !p.src && !p.occ && !p.full && !((p.preset?.tx?.splits || []).length > 1) ? html`<${SchWizard} ...${p} />` : html`<${OpSheet} ...${p} />`;
     case "catpick": return html`<${CatPick} ...${p} />`;
     case "acc": return p.id ? html`<${AccSheet} ...${p} />` : html`<${AccWizard} ...${p} />`;
     case "schDetail": return html`<${SchDetail} ...${p} />`;

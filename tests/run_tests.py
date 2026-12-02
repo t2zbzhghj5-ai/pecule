@@ -619,8 +619,10 @@ def saisie_texte_comprend(br, url):
     qk_type(a, "Netflix 13,49 chaque mois le 5")
     check("Préparer l'échéance" in pg.locator(".wgo").inner_text() and any("Chaque mois" in x for x in pg.locator(".wiz .qk-toks .qk-tok").all_inner_texts()), "« chaque mois » sans échéance : %s" % pg.locator(".wiz").inner_text())
     pg.click(".wgo"); a.wait(600)
-    sh = pg.locator(".sheet").last
-    check("Nouvelle échéance" in sh.inner_text() and sh.locator("#op-amt").input_value() == "13,49" and sh.locator("#op-name").input_value() == "Netflix", "fiche d'échéance : %s" % sh.inner_text()[:300])
+    # v99 : la nouvelle échéance pas à pas s'ouvre remplie, à l'étape 4, avec ce qui a été compris
+    wz = pg.inner_text(".wz")
+    toks = [x.strip() for x in pg.locator(".wz-rc .qk-tok").all_inner_texts()]
+    check("Nouvelle échéance" in wz and "Jusqu'à quand ?" in wz and "Netflix" in toks and "−13,49 €" in [x.replace("\u202f", " ").replace("\u00a0", " ") for x in toks] and any("Le 5 du mois, dès déc" in x for x in toks), "échéance pas à pas : %s / %s" % (toks, wz[:300]))
     a.no_errors("texte compris")
     a.close()
 
@@ -823,10 +825,16 @@ def saisie_autre_date(br, url):
     qk_type(a, "Abonnement test 9")
     qk_cat(a, "Divers")
     pg.locator(".wiz .qk-mi", has_text="Échéance").click(); a.wait(500)
-    sh = pg.locator(".sheet").last
-    check(sh.locator("#op-amt").input_value() == "9" and sh.locator("#op-name").input_value() == "Abonnement test", "fiche d'échéance sans le montant ou le libellé tapés dans le +")
-    a.js("document.querySelector('#op-date').value = '2027-02-14';")
-    sh.locator(".btn.pri").last.click(); a.wait(700)
+    toks = [x.strip() for x in pg.locator(".wz-rc .qk-tok").all_inner_texts()]
+    check("Abonnement test" in toks and "Divers" in toks, "échéance sans le libellé ou la catégorie tapés dans le + : %s" % toks)
+    pg.locator('.wz-rc .qk-tok[data-k="date"]').click(); a.wait(300)
+    pg.locator('.wz [aria-label="Quel jour"] .chip', has_text="Autre").click(); a.wait(150)
+    pg.fill("#sw-day", "14")
+    pg.locator('.wz [aria-label="À partir de"] .chip', has_text="Autre").click(); a.wait(150)
+    a.js("document.querySelector('#sw-month').value = '2027-02';")
+    pg.locator(".wz .wgo", has_text="Continuer").click(); a.wait(500)
+    check("Jusqu'à quand ?" in pg.inner_text(".wz") and "14 févr." in pg.inner_text(".wz-kv"), "mois choisi sans événement : %s" % pg.inner_text(".wz-kv"))
+    pg.locator(".wz .wgo", has_text="Créer").click(); a.wait(700)
     sc = a.js("return Object.values(D.A().sch).find(s => s.amount === -9);")
     check(sc and sc["next"] == "2027-02-14" and sc.get("anchor") == 14 and sc["name"] == "Abonnement test", "1re échéance : %s" % (sc and [sc["next"], sc["name"]]))
     check(a.js("return D.A().cat[arg]?.name;", sc["splits"][0].get("cat")) == "Divers", "catégorie de l'échéance")
@@ -1495,7 +1503,8 @@ def sauvegarde_aller_retour(br, url):
 
 @test
 def saisie_echeance(br, url):
-    """Bouton + › « Échéance » (en bas) : la fiche d'échéance reprend le montant et la catégorie ; dépense de 15 €, catégorie Divers, à partir du 12 nov. jusqu'au 12 janv. 2027 (fin refusée si avant la prochaine)."""
+    """Bouton + › « Échéance » (en bas) : la nouvelle échéance pas à pas (v99) reprend le montant et la catégorie tapés ; dépense de 15 €, catégorie Divers,
+    le 12 de chaque mois à partir de novembre, jusqu'au 12 janv. 2027 (fin refusée si avant la première fois)."""
     a = App(br, url)
     a.import_ic(FICTIF)
     pg = a.pg
@@ -1505,22 +1514,22 @@ def saisie_echeance(br, url):
     qk_cat(a, "Divers")
     pg.locator(".wiz .qk-mi", has_text="Échéance").click()
     a.wait(500)
-    sh = pg.locator(".sheet").last
-    check("Nouvelle échéance" in sh.inner_text() and sh.locator("#op-amt").input_value() == "15" and "Divers" in sh.locator("#op-cat").inner_text(), "fiche d'échéance sans la saisie du +")
-    # date de la 1re fois au choix, date de fin facultative
-    sh.locator("#op-date").fill("2026-11-12")
-    sh.locator('[aria-label="Jusqu\'à quand"] button', has_text="Jusqu'au").click()
-    a.wait(200)
-    sh.locator("#op-end").fill("2026-10-01")
-    sh.locator(".btn.pri").last.click()
-    a.wait(400)
-    check("avant la prochaine" in sh.inner_text() and a.js("return Object.keys(D.A().sch).length;") == n0, "fin avant le début acceptée")
-    sh.locator("#op-end").fill("2027-01-12")
-    sh.locator(".btn.pri").last.click()
-    a.wait(700)
+    wz = pg.inner_text(".wz")
+    check("Nouvelle échéance" in wz and "C'est quoi ?" in wz and pg.input_value("#sw-amt") == "15" and "Divers" in pg.locator('.wz [aria-label="Catégorie"] .chip.on').inner_text(), "échéance sans la saisie du + : %s" % wz[:300])
+    pg.locator(".wz .wgo", has_text="Continuer").click(); a.wait(400)
+    pg.locator('.wz [aria-label="Quel jour"] .chip', has_text="Autre").click(); a.wait(150)
+    pg.fill("#sw-day", "12"); a.wait(150)
+    check("1re fois le 12 nov." in pg.inner_text(".wz"), "1re fois : %s" % pg.inner_text(".wz")[-300:])
+    pg.locator(".wz .wgo", has_text="Continuer").click(); a.wait(400)
+    pg.locator('.wz [aria-label="Jusqu\'à quand"] .chip', has_text="Jusqu'au").click(); a.wait(200)
+    pg.fill("#sw-end", "2026-10-01")
+    pg.locator(".wz .wgo", has_text="Créer").click(); a.wait(400)
+    check("avant la première fois" in pg.inner_text(".wz") and a.js("return Object.keys(D.A().sch).length;") == n0, "fin avant le début acceptée")
+    pg.fill("#sw-end", "2027-01-12")
+    pg.locator(".wz .wgo", has_text="Créer").click(); a.wait(700)
     s = a.js("return Object.values(D.A().sch).find(s => s.amount === -15);")
     check(a.js("return Object.keys(D.A().sch).length;") == n0 + 1 and s, "échéance non créée")
-    check(s["next"] == "2026-11-12", "prochaine date : %s (attendu 2026-11-12)" % s["next"])
+    check(s["next"] == "2026-11-12" and s["name"] == "Divers", "prochaine date : %s (attendu 2026-11-12), nom %s" % (s["next"], s["name"]))
     check(a.js("return D.A().cat[arg]?.name;", s["splits"][0].get("cat")) == "Divers", "catégorie de l'échéance")
     occ = a.js("return D.occurrences('2027-01-31').filter(o => o.name === arg).map(o => o.date);", s["name"])
     check(occ[:3] == ["2026-11-12", "2026-12-12", "2027-01-12"], "occurrences : %s" % occ)
@@ -3774,6 +3783,78 @@ def creation_budget_pas_a_pas(br, url):
     if x["spent"] >= 8:
         check(any(first in t and "% du budget" in t for t in titles), "prévenu à 80 %% : %s" % titles)
     a.no_errors("budget pas à pas")
+    a.close()
+
+
+@test
+def echeance_pas_a_pas(br, url):
+    """v99 (maquette A) : nouvelle échéance en 4 étapes : le genre (dépense, revenu, virement), quoi et combien (catégories des échéances ; virement : depuis / vers, sans cartes),
+    quand (payé avec, revient, quel jour, à partir de), jusqu'à quand + sauf en + aperçu (les 3 prochaines, par an) ; « Retour » garde les choix."""
+    a = App(br, url)
+    a.import_ic(FICTIF)
+    pg = a.pg
+    carte, liv = a.acc_id("Carte Perso"), a.acc_id("Livret")
+    go = lambda t="Continuer": (pg.locator(".wz .wgo", has_text=t).click(), a.wait(400))
+    chip = lambda g, t: (pg.locator('.wz [aria-label="%s"] .chip' % g, has_text=t).first.click(), a.wait(150))
+    a.js("D.SHEET.open({type: 'op', kind: 'sch'});")
+    a.wait(500)
+    wide = [x.split("\n")[0] for x in pg.locator(".wz-wide").all_inner_texts()]
+    check(wide == ["Dépense", "Revenu", "Virement"] and pg.locator(".wz-dots i").count() == 4 and pg.locator(".sheet").count() == 0, "étape 1 : %s" % wide)
+    pg.locator(".wz-wide", has_text="Dépense").click(); a.wait(300)
+    go()
+    check(pg.locator(".wz [role=alert]").count() == 1, "échéance sans montant acceptée")
+    pg.fill("#sw-name", "Spotify test")
+    pg.fill("#sw-amt", "11,99")
+    c0 = pg.locator('.wz [aria-label="Catégorie"] .chip').first
+    cname = c0.inner_text().strip()
+    c0.click(); a.wait(150)
+    go()
+    chip("Payé avec", "Carte Perso")
+    check(pg.locator('.wz [aria-label="Revient"] .chip.on').inner_text().strip() == "Chaque mois", "rythme par défaut")
+    chip("Quel jour", "le 15")
+    chip("À partir de", "Décembre")
+    check("1re fois le 15 déc." in pg.inner_text(".wz"), "première fois : %s" % pg.inner_text(".wz")[-200:])
+    go()
+    chip("Jusqu'à quand", "Un nombre de fois")
+    pg.fill("#sw-left", "10")
+    pg.locator('.wz [aria-label="Mois sans prélèvement"] button', has_text="août").click(); a.wait(200)
+    ap, kv = pg.inner_text(".wz-ap"), pg.inner_text(".wz-kv").replace("\u202f", " ").replace("\u00a0", " ")
+    check("Le 15 du mois, sauf en août" in ap and "Spotify test" in ap and cname in ap and "Carte Perso" in ap, "aperçu : %s" % ap)
+    check("mar. 15 déc. · ven. 15 janv. 2027 · lun. 15 févr. 2027" in kv and "131,89 € · 11 fois" in kv, "prochaines et par an : %s" % kv)
+    pg.locator(".wz .qk-top .link", has_text="Retour").click(); a.wait(300)
+    check(pg.locator('.wz [aria-label="Quel jour"] .chip.on').inner_text().strip() == "le 15" and pg.locator('.wz [aria-label="Payé avec"] .chip.on').inner_text().strip() == "Carte Perso", "« Retour » a perdu les choix")
+    go()
+    check(pg.input_value("#sw-left") == "10", "nombre de fois perdu")
+    go("Créer l'échéance")
+    sc = a.js("return Object.values(D.A().sch).find(x => x.name === 'Spotify test');")
+    check(sc and sc["account"] == carte and sc["amount"] == -11.99 and sc["pay"] == "cb" and sc["freq"] == {"n": 1, "u": "m"} and sc["next"] == "2026-12-15" and sc["anchor"] == 15
+          and sc["offM"] == [8] and sc["left"] == 10 and sc["start"] == "2026-12-15" and not sc["auto"], "échéance créée : %s" % sc)
+    check(a.js("return D.A().cat[arg]?.name;", sc["splits"][0]["cat"]) == cname, "catégorie")
+    # revenu, chaque année
+    a.js("D.SHEET.open({type: 'op', kind: 'sch'});"); a.wait(500)
+    pg.locator(".wz-wide", has_text="Revenu").click(); a.wait(300)
+    check("D'où vient cet argent ?" in pg.inner_text(".wz"), "question du revenu")
+    pg.fill("#sw-name", "Prime test"); pg.fill("#sw-amt", "500")
+    go()
+    check("Reçu sur" in pg.inner_text(".wz"), "« Reçu sur »")
+    chip("Revient", "Chaque année")
+    pg.fill("#sw-date", "2027-06-30")
+    go()
+    check(pg.locator('.wz [aria-label="Mois sans prélèvement"]').count() == 0, "« Sauf en » pour une échéance annuelle")
+    go("Créer l'échéance")
+    sc = a.js("return Object.values(D.A().sch).find(x => x.name === 'Prime test');")
+    check(sc and sc["amount"] == 500 and sc["freq"] == {"n": 1, "u": "y"} and sc["next"] == "2027-06-30" and sc["pay"] == "virement", "revenu annuel : %s" % sc)
+    # virement : pas de cartes, nom proposé
+    a.js("D.SHEET.open({type: 'op', kind: 'sch'});"); a.wait(500)
+    pg.locator(".wz-wide", has_text="Virement").click(); a.wait(300)
+    dep = [x.strip() for x in pg.locator('.wz [aria-label="Depuis"] .chip').all_inner_texts()]
+    check("Carte Perso" not in dep and "Courant" in dep, "comptes du virement : %s" % dep)
+    pg.fill("#sw-amt", "100")
+    chip("Vers", "Livret")
+    go(); chip("Quel jour", "le 1er"); chip("À partir de", "Décembre"); go(); go("Créer l'échéance")
+    sc = a.js("return Object.values(D.A().sch).find(x => x.name === 'Virement vers Livret' && x.amount === -100);")
+    check(sc and sc["splits"] == [{"to": liv, "amount": -100}] and sc["next"] == "2026-12-01" and sc["pay"] == "virement", "virement : %s" % sc)
+    a.no_errors("échéance pas à pas")
     a.close()
 
 

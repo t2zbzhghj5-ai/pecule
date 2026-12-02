@@ -35,12 +35,13 @@ reste sur la machine ; rien n'est écrit dans le dépôt (`tests/out/` est ignor
 | `creation_compte_pas_a_pas` | v98 (maquette C) : nouveau compte en étapes (type, nom et couleur, solde à la date choisie, découvert autorisé) ; la fiche montre « Solde au <date choisie> » ; carte à débit immédiat : l'achat saisi sur la carte va sur son compte, la carte n'a pas de solde, sa page liste ses achats ; plafond prévenu à 80 % ; découvert dépassé prévenu |
 | `creation_options` | v98 : livret (taux, plafond Livret A, objectif en barre), porte-monnaie (« vers Porte-monnaie » après « retrait »), carte à débit différé, prêt (mensualité calculée), compte joint sans partage |
 | `creation_budget_pas_a_pas` | v98 (maquette C) : nouveau budget en 3 étapes (pour quoi, combien, sur quels comptes), aperçu, « une seule fois », « me prévenir à 80 % » |
+| `echeance_pas_a_pas` | v99 (maquette A) : nouvelle échéance en 4 étapes (genre, quoi et combien, quand, jusqu'à quand + sauf en + aperçu), « Retour » garde les choix ; revenu annuel ; virement sans cartes |
 | `saisie_texte_comprend` | v96 : ce que le texte du + comprend (montant, nom, catégorie, compte, « cb/carte + mot », virement « vers », revenu, jours, « le 28 » passé, 50/50, plusieurs lignes, notification, « chaque mois » → échéance à vérifier) ; rien sans le bouton |
 | `pas_de_zoom_saisie` | iPhone (écran tactile) : tous les champs du + et du formulaire sont en 16 px au moins, pour que Safari ne zoome pas en les touchant |
 | `fiche_saisie` | Fiche de saisie (maquette A) : bloc du montant, 4 lignes, options ; champs retirés absents ; « Déjà passée à la banque » valide ; date de débit seulement pour une carte |
 | `saisie_autre_date` | Bouton + : « Autre date… » dans un autre mois (dépense) et 1re date d'une échéance (« Échéance », en bas du +) gardées même si le champ change sans événement (comme sur l'iPhone) |
 | `saisie_texte_et_suggestions` | Champ de texte en haut du + : « Boulangerie 4,20 € hier » : montant, libellé et date remplis ; libellés proposés dès la 1re lettre |
-| `saisie_echeance` | Bouton + › « Échéance » : la fiche reprend la saisie ; fin avant la prochaine refusée ; création et occurrences |
+| `saisie_echeance` | (v99 : par la nouvelle échéance pas à pas) Bouton + › « Échéance » : la fiche reprend la saisie ; fin avant la prochaine refusée ; création et occurrences |
 | `cinquante_cinquante` | 50/50 ajouté au virement et à l'opération de la partenaire ; décocher ; mois suivant en prévu |
 | `cinquante_cinquante_depuis_le_courant` | 50/50 : un livret qui vire parfois vers le joint en fin de mois n'est jamais pris pour le compte d'où part ta moitié |
 | `cinquante_cinquante_sans_compte_joint` | Compte joint indiqué explicitement, jamais deviné par son nom : sans compte joint (cas de Marie), rien du 50/50 ; l'interrupteur « Compte joint » de la fiche du compte l'active |
