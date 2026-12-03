@@ -2610,6 +2610,15 @@ def regrouper_budgets(br, url):
     # v100 : comme les autres budgets, « il reste », la barre et « dépensés sur »
     wt = " ".join(wide.inner_text().split())
     check("il reste" in wt and " sur " in wt and wide.locator(".bbar").count() >= 1, "v100 : ligne Vacances sans « il reste », barre ou « sur » : %s" % wt)
+    # v101 : sous le total, une ligne par enveloppe, comme les autres budgets ; la toucher ouvre son détail
+    envs = pg.locator('.bp-envs[aria-label="Enveloppes de Vacances"] .bp-env')
+    et = [" ".join(envs.nth(i).inner_text().split()) for i in range(envs.count())]
+    check(len(et) == 3 and all("il reste" in x and " sur " in x for x in et) and envs.locator(".bbar").count() == 3, "v101 : lignes des enveloppes : %s" % et)
+    check(any(x.startswith("Été") and "1 800 € il reste" in x and "1 200 € à venir sur 3 000 €" in x for x in et), "v101 : enveloppe Été : %s" % et)
+    check(any(x.startswith("Hiver") and "500 € il reste" in x and "rien de dépensé sur 500 €" in x for x in et), "v101 : enveloppe Hiver : %s" % et)
+    envs.filter(has_text="Printemps").click(); a.wait(500)
+    check("Printemps" in pg.locator(".top").first.inner_text(), "v101 : la ligne Printemps n'ouvre pas son détail")
+    a.js("D.NAV.tab('budgets')"); a.wait(400)
     # fiche : catégorie Vacances → « Pour quel séjour ? »
     a.js("D.SHEET.open({type: 'op', kind: 'tx', acc: arg})", liv); a.wait(500)
     sh = pg.locator(".sheet").last

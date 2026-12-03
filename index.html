@@ -520,6 +520,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .bprow{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;color:var(--ink);font:inherit;text-align:left;padding:11px 0;min-height:56px;cursor:pointer}.bprow .grow{min-width:0;display:flex;flex-direction:column;gap:5px}
 .bp-h{display:flex;align-items:flex-start;gap:8px}.bp-n{flex:1;min-width:0;font-size:15.5px;font-weight:700;line-height:1.25}.bp-r{flex:none;display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
 .bp-r .amt{font-size:16px}.bp-r .amt.neg{color:var(--neg)}.bp-r .amt.mut{color:var(--muted)}.bp-r small{font-size:11.5px;color:var(--muted)}.bp-s{font-size:13px;color:var(--muted);line-height:1.35}
+.bp-envs{margin:-4px 0 10px 48px;display:flex;flex-direction:column;border-left:2px solid color-mix(in srgb,var(--pi) 22%,transparent);padding-left:10px}
+.bp-env{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:var(--ink);font:inherit;text-align:left;padding:8px 0;min-height:48px;cursor:pointer}.bp-env+.bp-env{border-top:1px solid color-mix(in srgb,var(--pi) 10%,transparent)}
+.bp-env .grow{min-width:0;display:flex;flex-direction:column;gap:4px}.bp-env .bp-n{font-size:14.5px;font-weight:600;display:flex;align-items:center;flex-wrap:wrap;gap:3px 8px}.bp-env .bp-r .amt{font-size:14.5px}.bp-env .bp-s{font-size:12.5px}
 .bp-due{margin:-6px 0 10px 48px;border:0;background:none;color:var(--pi);font:inherit;font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;padding:4px 0;min-height:32px}
 .sdc{padding:0;overflow:hidden}.sdr{display:flex;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid var(--line);min-height:56px}.sdr:first-child{border-top:0}.sdn{min-height:48px}
 .sdl{font-size:15px;color:var(--muted)}.sdv{display:flex;flex-direction:column;align-items:flex-end;text-align:right;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}.sdv small{font-size:12.5px;font-weight:500;color:var(--muted)}
@@ -1685,7 +1688,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 100;
+const APP_VERSION = 101;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1734,7 +1737,8 @@ const NEWS = {
   97: ["Le + propose les mots pendant que tu tapes, dans une barre sous ton texte : dès la 1re lettre, tes libellés (avec leur catégorie), tes comptes et cartes, tes catégories, les jours. Après le montant, il propose ce qui manque : « Pour quoi ? », « Payé avec ? » (tous tes comptes, l'habituel d'abord), puis « Quand ? ». Un toucher écrit le mot. Aucun montant n'est proposé, et une habitude touchée n'écrit que son nom."],
   98: ["Nouveau compte et nouveau budget pas à pas : une question par écran, en grandes tuiles de couleur, avec un aperçu.", "Le solde d'un nouveau compte est celui de la date que tu choisis : aujourd'hui, la fin du mois dernier ou une autre date.", "Carte : débit différé ou immédiat. Une carte à débit immédiat met chaque achat directement sur son compte et garde la liste de ses achats.", "Nouvelles options, toutes facultatives : découvert autorisé, plafond d'une carte, plafond et objectif d'un livret, « vers Espèces » après « retrait », et pour un budget « me prévenir à 80 % ou 100 % »."],
   99: ["Nouvelle échéance pas à pas : le genre, quoi et combien, quand, jusqu'à quand, avec un aperçu comme dans l'Échéancier (les 3 prochaines dates, le coût sur un an).", "Depuis le +, « chaque mois » ouvre l'échéance déjà remplie, à la dernière étape : touche ce qui a été compris pour revenir à l'étape."],
-  100: ["Budgets : les budgets annuels datés (Vacances, Anniversaires…) affichent eux aussi « il reste », la barre et « dépensés sur » leur montant, comme les budgets du mois."]
+  100: ["Budgets : les budgets annuels datés (Vacances, Anniversaires…) affichent eux aussi « il reste », la barre et « dépensés sur » leur montant, comme les budgets du mois."],
+  101: ["Budgets : sous Vacances, Anniversaires et les autres budgets à plusieurs enveloppes, une ligne par enveloppe, comme les autres budgets : « il reste », la barre, « dépensés sur » et sa date. Touche-la pour son détail."]
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","grp","set","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -6012,10 +6016,19 @@ function Budgets() {
       else if (mon) { const r = regAt(lines, nm); sub = spentT + " sur " + fmt0(e.bud) + " en " + mL + mvTxt(envMoved(e)) + (r > .004 && Math.abs(r - e.bud) > .5 ? " · " + fmt0(r) + " par mois" : ""); }
       else sub = spentT + " sur " + fmt0(e.bud) + " jusqu'au " + dayShort(e.pe) + mvTxt(envMoved(e)); }
     const due = !e.income && e.main.length === 1 && yearlyUndated(e.main[0].l);
+    /* v101 : budget à plusieurs enveloppes (Vacances, Anniversaires) : sous le total, une ligne par enveloppe, comme les autres budgets (« il reste », barre, « dépensés sur ») */
+    const envRow = x => { const du = x.l.first ? dueDay(x.l, x.pe) : null, ng = x.rest < 0, mv = lineMoved(x.l, x.ps, x.pe), nm = capF(lineName(x.l));
+      const s = (x.spent > .004 ? fmt0(x.spent) + " dépensés" : "rien de dépensé") + (x.plan > .004 ? " et " + fmt0(x.plan) + " à venir" : "") + " sur " + fmt0(x.bud) + (du ? "" : " jusqu'au " + dayShort(x.pe)) + mvTxt(mv);
+      return html`<button class="bp-env" aria-label=${nm + " : " + (ng ? "dépassé de " : "il reste ") + fmt0(Math.abs(x.rest)) + ", " + s} onClick=${() => NAV.push({v: "line", id: x.l.id, d: x.ps})}>${lineGlyph(x.l, null, 28, 14)}
+        <span class="grow"><span class="bp-h"><span class="bp-n">${nm}${du && html`<span class=${"bw-chip pc p-" + pfam(catColor(x.l.cat))}>le ${dayShort(du)}</span>`}</span><span class="bp-r"><b class=${"amt" + (ng ? " neg" : "")}>${fmt0(Math.abs(x.rest))}</b><small>${ng ? "dépassé" : "il reste"}</small></span></span>
+          <${BudBar} col=${catColor(x.l.cat)} tr="color-mix(in srgb, var(--pi) 14%, transparent)" pct=${x.bud > 0 ? x.spent / x.bud : x.spent > 0 ? 1 : 0} ppct=${x.bud > 0 ? x.plan / x.bud : 0} over=${x.act > x.bud + .004} h=${5} />
+          <span class="bp-s">${s}</span></span></button>`; };
+    const envs = multi ? e.main.slice().sort((p, q) => (p.l.first ? dueDay(p.l, p.pe) : p.pe).localeCompare(q.l.first ? dueDay(q.l, q.pe) : q.pe)) : [];
     return html`<div class="bprow-w"><button class="bprow" onClick=${open}>${par ? html`<${CatGlyph} id=${par} box=${36} s=${17} />` : lineGlyph(first, null, 36, 17)}
       <span class="grow"><span class="bp-h"><span class="bp-n">${b.name}${b.hidden ? html`<span class="tag">masqué</span>` : ""}</span><span class="bp-r"><b class=${"amt" + (neg ? " neg" : mut ? " mut" : "")}>${right}</b>${lab && html`<small>${lab}</small>`}</span></span>
         ${bar && html`<${BudBar} col=${catColor(first?.cat)} tr="color-mix(in srgb, var(--pi) 14%, transparent)" pct=${e.bud > 0 ? e.spent / e.bud : e.spent > 0 ? 1 : 0} ppct=${e.bud > 0 ? e.plan / e.bud : 0} over=${e.act > e.bud + .004} h=${6} />`}
         <span class="bp-s">${sub}</span></span></button>
+      ${envs.length > 0 && html`<div class="bp-envs" role="group" aria-label=${"Enveloppes de " + b.name}>${envs.map(envRow)}</div>`}
       ${due && html`<button class="bp-due" aria-label=${"Ajouter une date à " + b.name} onClick=${() => SHEET.open({type: "due", line: e.main[0].l.id})}><${Ic} n="cal" s=${14} />Ajouter une date</button>`}</div>`;
   };
   const accOf = b => (b.accounts || []).filter(id => A().acc[id]).sort((x, y) => order.indexOf(x) - order.indexOf(y))[0] || null;
