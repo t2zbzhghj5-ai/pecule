@@ -263,7 +263,9 @@ button.row:active{background:var(--surface2)}
 .sheet-h strong{font-family:var(--display);font-size:16px;font-weight:800;text-align:center}
 .sheet-h .r{justify-self:end}
 .sheet-h .l{justify-self:start}
-.sheet-b{overflow:auto;-webkit-overflow-scrolling:touch;padding:16px 16px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px}
+.sheet-b{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:16px 16px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px}
+/* v102 : le contenu d'une feuille ne se tasse jamais (sinon une longue liste, comme celle de « Fusionner », était coupée et ne défilait plus) : c'est la feuille qui défile */
+.sheet-b>*{flex-shrink:0}
 @keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 .field{display:flex;flex-direction:column;gap:6px}
@@ -368,6 +370,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .dops .grp-in{margin-left:0;margin-right:0}
 .fz-row{display:flex;align-items:center;gap:12px;padding:11px 14px;border:0;border-top:1px solid var(--line);background:none;width:100%;text-align:left;color:inherit;font:inherit;min-height:58px}
 .card>.fz-row:first-child{border-top:0}
+.fz-more{display:block;width:100%;padding:12px 14px;text-align:center;font-weight:600}
+.fz-list .fz-day{border-top:1px solid var(--line)}.fz-list .fz-more+.fz-day{border-top:0}.fz-list .fz-day+.fz-row{border-top:0}
+.fz-date{width:auto;min-height:36px;padding:4px 10px;border-radius:99px;font-size:14px;font-weight:600}.fz-date.on{outline:2px solid var(--accent)}
 .fz-tot{display:flex;justify-content:space-between;align-items:baseline;padding:0 4px}.fz-tot b{font-family:var(--display);font-size:24px;font-variant-numeric:tabular-nums}
 .searchbox{position:relative}
 .searchbox input{padding-left:38px;background:var(--surface)}
@@ -1688,7 +1693,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 101;
+const APP_VERSION = 102;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1738,7 +1743,8 @@ const NEWS = {
   98: ["Nouveau compte et nouveau budget pas à pas : une question par écran, en grandes tuiles de couleur, avec un aperçu.", "Le solde d'un nouveau compte est celui de la date que tu choisis : aujourd'hui, la fin du mois dernier ou une autre date.", "Carte : débit différé ou immédiat. Une carte à débit immédiat met chaque achat directement sur son compte et garde la liste de ses achats.", "Nouvelles options, toutes facultatives : découvert autorisé, plafond d'une carte, plafond et objectif d'un livret, « vers Espèces » après « retrait », et pour un budget « me prévenir à 80 % ou 100 % »."],
   99: ["Nouvelle échéance pas à pas : le genre, quoi et combien, quand, jusqu'à quand, avec un aperçu comme dans l'Échéancier (les 3 prochaines dates, le coût sur un an).", "Depuis le +, « chaque mois » ouvre l'échéance déjà remplie, à la dernière étape : touche ce qui a été compris pour revenir à l'étape."],
   100: ["Budgets : les budgets annuels datés (Vacances, Anniversaires…) affichent eux aussi « il reste », la barre et « dépensés sur » leur montant, comme les budgets du mois."],
-  101: ["Budgets : sous Vacances, Anniversaires et les autres budgets à plusieurs enveloppes, une ligne par enveloppe, comme les autres budgets : « il reste », la barre, « dépensés sur » et sa date. Touche-la pour son détail."]
+  101: ["Budgets : sous Vacances, Anniversaires et les autres budgets à plusieurs enveloppes, une ligne par enveloppe, comme les autres budgets : « il reste », la barre, « dépensés sur » et sa date. Touche-la pour son détail."],
+  102: ["Fusionner : des opérations de jours différents se fusionnent aussi, et c'est toi qui choisis le jour de la ligne fusionnée. Chaque part garde sa date.", "La fenêtre « Fusionner » montre les opérations du compte jour par jour, une semaine avant et après, avec « Plus tôt » et « Plus tard » : tu coches tout ce qui va ensemble, même ce que tu n'avais pas sélectionné dans la liste."]
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","grp","set","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -2817,21 +2823,21 @@ function grpMirror(a, items, skip) {
   const b = grpSrc(items[0], a)?.acc; if (!b || !A().acc[b] || !items.every(x => grpSrc(x, a)?.acc === b)) return null;
   const gm = grpOf(b); return items.some(x => { const g = gm.get(x.id); return g && !(skip && skip.has(g.id)); }) ? null : b;
 }
-/* remplace les parts présentes dans la liste (au moins 2, à la même date) par une ligne {grp, items}, placée là où la dernière part est cumulée
-   dans le solde « puis » ; desc = liste des plus récentes d'abord */
+/* remplace les parts présentes dans la liste (au moins 2) par une ligne {grp, items}, datée du jour choisi pour la fusion (v102 : les parts
+   peuvent être de jours différents), placée là où la dernière part est cumulée dans le solde « puis » ; desc = liste des plus récentes d'abord */
 function grpFold(list, acc, desc) {
   const gm = grpOf(acc); if (!gm.size) return list;
   const by = new Map(); list.forEach((x, i) => { const g = gm.get(x.id); if (g) { if (!by.has(g.id)) by.set(g.id, []); by.get(g.id).push(i); } });
   const drop = new Set(), at = new Map();
   for (const [gid, ix] of by) {
-    const g = A().grp[gid], n = {}; for (const i of ix) n[list[i].date] = (n[list[i].date] || 0) + 1;
-    const d = Object.keys(n).sort((p, q) => n[q] - n[p] || (p === g.date ? -1 : q === g.date ? 1 : 0))[0];
-    const keep = ix.filter(i => list[i].date === d); if (keep.length < 2) continue;
-    const last = desc ? keep[0] : keep[keep.length - 1];
-    keep.forEach(i => drop.add(i)); at.set(last, {grp: g, id: gid, date: d, items: keep.map(i => list[i]), last: list[last]});
+    if (ix.length < 2) continue;
+    const g = gm.get(list[ix[0]].id), last = desc ? ix[0] : ix[ix.length - 1];
+    ix.forEach(i => drop.add(i)); at.set(last, {grp: g, id: gid, date: g.date, items: ix.map(i => list[i]), last: list[last]});
   }
   return at.size ? list.flatMap((x, i) => at.has(i) ? [at.get(i)] : drop.has(i) ? [] : [x]) : list;
 }
+/* le jour où une opération est montrée sur ce compte : celui de sa fusion, sinon le sien */
+const grpD = (x, acc) => { const g = acc && grpOf(acc).get(x.id); return g ? g.date : x.date; };
 /* tant qu'une part attend, les parts déjà validées restent avec elle (dans « À valider » ou « À venir ») */
 function grpPull(open, all, acc, isVal) {
   const gm = grpOf(acc); if (!gm.size) return [];
@@ -2855,17 +2861,18 @@ function grpSrc(x, a) {
   const w = (x.payee || "").trim() || ((x.name || "").trim().split(/[\s(]/)[0] || ""); return w.length >= 2 ? {k: "p:" + norm(w), w} : null;
 }
 const accDu = n => (/^[aeéèêiîoôuyh]/i.test(n) ? "d'" : "du ") + n;
-function grpDefName(items, a) {
+function grpDefName(items, a, d) {
   if (!items.length) return "";
   const ss = items.map(x => grpSrc(x, a)), s0 = ss[0], tot = items.reduce((s, x) => s + amtFor(x, a), 0);
   if (s0 && ss.every(s => s && s.k === s0.k)) return s0.acc ? (tot >= 0 ? "Virements " + accDu(accName(s0.acc)) : "Virements vers " + accName(s0.acc)) : (tot >= 0 ? "Versements de " : "") + (items.find(x => x.payee)?.payee || s0.w);
-  return "Opérations du " + dayShort(items[0].date).replace(/\.$/, "") + ".";
+  return "Opérations du " + dayShort(d || items[0].date).replace(/\.$/, "") + ".";
 }
-/* ce qui peut être fusionné : les opérations de ce compte à cette date, saisies ou prévues (hors restes de budget, qui se recalculent) */
-function fuseCands(acc, date) {
-  const real = (idx()[acc] || []).map(([x]) => x).filter(x => x.date === date && sideSt(x, acc) !== "annulee");
-  const occ = occurrences(date).filter(o => o.date === date && o.kind !== "bud" && sides(o).some(([x]) => x === acc));
-  return sortTx([...occ, ...real], "dd", acc).reverse();
+/* ce qui peut être fusionné : les opérations de ce compte entre deux dates, saisies ou prévues (hors restes de budget, qui se recalculent),
+   des plus récentes aux plus anciennes (v102 : plus seulement un jour) */
+function fuseCands(acc, from, to = from) {
+  const real = (idx()[acc] || []).map(([x]) => x).filter(x => x.date >= from && x.date <= to && sideSt(x, acc) !== "annulee");
+  const occ = occurrences(to).filter(o => o.date >= from && o.date <= to && o.kind !== "bud" && sides(o).some(([x]) => x === acc));
+  return sortTx([...occ, ...real], "dd");
 }
 function GrpRow({r, a, run, dateCol, sameDay, cls, sel, onSel}) {
   const [op, setOp] = useState(false);
@@ -2900,19 +2907,25 @@ function GrpRow({r, a, run, dateCol, sameDay, cls, sel, onSel}) {
       </div></div>`}
   </div>`;
 }
-/* « Fusionner » : tu coches ce qui fait un seul mouvement à la banque ce jour-là, sur ce compte. Avec gid : modifier une fusion existante. */
+/* « Fusionner » : tu coches ce qui fait un seul mouvement à la banque, sur ce compte, et tu choisis le jour de la ligne (v102 : les opérations
+   peuvent être de jours différents ; la liste couvre une semaine avant et après, « Plus tôt » et « Plus tard » l'élargissent). Avec gid : modifier une fusion. */
 function FuseSheet({acc, date, ids0, gid, close}) {
-  const g0 = gid ? A().grp[gid] : null, a = acc || g0?.account, d = date || g0?.date;
-  const cands = fuseCands(a, d), gm = grpOf(a);
-  const [sel, setSel] = useState(() => new Set((g0 ? g0.members : ids0 || []).filter(i => cands.some(x => x.id === i))));
+  const g0 = gid ? A().grp[gid] : null, a = acc || g0?.account, d0 = g0?.date || date;
+  const mem0 = g0 ? g0.members : ids0 || [], memD = mem0.map(i => A().tx[i]?.date).filter(Boolean);
+  const [rng, setRng] = useState(() => [[addDays(d0, -7), ...memD].sort()[0], [addDays(d0, 7), ...memD].sort().pop()]);
+  const cands = fuseCands(a, rng[0], rng[1]), gm = grpOf(a);
+  const [sel, setSel] = useState(() => new Set(mem0));
   const [nm, setNm] = useState(g0 ? grpName(g0, a) : null);
-  const on = cands.filter(x => sel.has(x.id)), tot = r2(on.reduce((s, x) => s + amtFor(x, a), 0)), def = grpDefName(on, a);
+  /* le jour de la ligne : celui que tu choisis ; tant que tu n'as rien choisi, le dernier jour coché */
+  const [day0, setDay] = useState(g0 ? g0.date : null);
+  const on = cands.filter(x => sel.has(x.id)), tot = r2(on.reduce((s, x) => s + amtFor(x, a), 0));
+  const days = [...new Set(on.map(x => x.date))].sort(), day = day0 || days[days.length - 1] || d0, def = grpDefName(on, a, day);
   const tog = x => { const n = new Set(sel); n.has(x.id) ? n.delete(x.id) : n.add(x.id); setSel(n); };
-  /* raccourcis : cocher d'un coup ce qui vient du même compte ou de la même personne (au moins 2 lignes) */
-  const src = []; for (const x of cands) { const k = grpSrc(x, a); if (!k) continue; let e = src.find(y => y.k === k.k); if (!e) src.push(e = {...k, ids: []}); e.ids.push(x.id); }
+  /* raccourcis : cocher d'un coup ce qui vient du même compte ou de la même personne le même jour (au moins 2 lignes) */
+  const src = []; for (const x of cands) { const k = grpSrc(x, a); if (!k) continue; const kk = k.k + "|" + x.date; let e = src.find(y => y.kk === kk); if (!e) src.push(e = {...k, kk, date: x.date, ids: []}); e.ids.push(x.id); }
   const chips = src.filter(e => e.ids.length >= 2).map(e => {
     const v = cands.filter(x => e.ids.includes(x.id)).reduce((s, x) => s + amtFor(x, a), 0);
-    return {...e, l: e.acc ? (v >= 0 ? (/^[aeéèêiîoôuyh]/i.test(accName(e.acc)) ? "D'" : "Du ") : "Vers ") + accName(e.acc) : (v >= 0 ? "De " : "") + (cands.find(x => e.ids.includes(x.id) && x.payee)?.payee || e.w)};
+    return {...e, l: (e.acc ? (v >= 0 ? (/^[aeéèêiîoôuyh]/i.test(accName(e.acc)) ? "D'" : "Du ") : "Vers ") + accName(e.acc) : (v >= 0 ? "De " : "") + (cands.find(x => e.ids.includes(x.id) && x.payee)?.payee || e.w)) + " le " + dayShort1(e.date).replace(/\.$/, "")};
   });
   /* fusions de ce compte qui perdent des parts cochées ; l'autre côté d'un virement entre tes comptes */
   const confl = Object.values(A().grp).filter(g => g.id !== (g0 && g0.id) && (g.account === a || g.also === a) && g.members.some(m => sel.has(m) && on.some(x => x.id === m)));
@@ -2921,22 +2934,33 @@ function FuseSheet({acc, date, ids0, gid, close}) {
     const ids = on.map(x => x.id); if (ids.length < 2) return;
     const id = g0 ? g0.id : uid("grp"), ops = [], typed = (nm || "").trim(), custom = !!typed && typed !== def;
     for (const g of confl) { const rest = g.members.filter(m => !ids.includes(m)); ops.push(rest.length >= 2 ? ["put", {...g, members: rest}] : ["del", g]); }
-    ops.push(["put", {k: "grp", id, account: a, also: mir, date: d, name: typed || def, ...(mir ? {name2: custom ? typed : grpDefName(on, mir)} : {}), members: ids}]);
-    close(); await Store.bulk(ops); toast((g0 ? "Fusion enregistrée" : nWord(ids.length, "ligne") + " fusionnées en une") + (mir ? ", aussi sur " + accName(mir) : ""));
+    ops.push(["put", {k: "grp", id, account: a, also: mir, date: day, name: typed || def, ...(mir ? {name2: custom ? typed : grpDefName(on, mir, day)} : {}), members: ids}]);
+    close(); await Store.bulk(ops); toast((g0 ? "Fusion enregistrée" : nWord(ids.length, "ligne") + " fusionnées en une") + " · " + dayShort1(day).replace(/\.$/, "") + (mir ? ", aussi sur " + accName(mir) : ""));
   };
+  /* la liste, jour par jour */
+  const byDay = []; for (const x of cands) { if (!byDay.length || byDay[byDay.length - 1][0] !== x.date) byDay.push([x.date, []]); byDay[byDay.length - 1][1].push(x); }
+  const more = (k, txt) => html`<button class="link fz-more" onClick=${() => setRng(k ? [rng[0], addDays(rng[1], 14)] : [addDays(rng[0], -14), rng[1]])}>${txt}</button>`;
   return html`<${Sheet} title=${g0 ? "Modifier la fusion" : "Fusionner"} close=${close} left=${html`<button class="link" onClick=${close}>Annuler</button>`}>
-    <div class="help" style="margin-top:0"><b>${accName(a)} · ${dayLabel(d)}</b><br />Coche ce qui fait un seul mouvement à la banque.</div>
+    <div class="help" style="margin-top:0"><b>${accName(a)}</b><br />Coche ce qui fait un seul mouvement à la banque, même sur plusieurs jours, puis choisis le jour de la ligne.</div>
     ${chips.length > 0 && html`<div class="chips" aria-label="Cocher d'un coup">${chips.map(e => { const same = e.ids.length === sel.size && e.ids.every(i => sel.has(i));
       return html`<button class=${"chip" + (same ? " on" : "")} aria-pressed=${same} onClick=${() => setSel(new Set(e.ids))}>${e.l} · ${e.ids.length}</button>`; })}</div>`}
-    <div class="card">${cands.length ? cands.map(x => { const v = amtFor(x, a), og = gm.get(x.id), other = og && og.id !== (g0 && g0.id);
+    <div class="card fz-list">
+      ${more(true, "Plus tard ›")}
+      ${byDay.length ? byDay.map(([dd, l]) => html`<div class="mhead fz-day">${capF(dayLabel(dd))}</div>${l.map(x => { const v = amtFor(x, a), og = gm.get(x.id), other = og && og.id !== (g0 && g0.id);
       return html`<button class="fz-row" role="checkbox" aria-checked=${sel.has(x.id)} onClick=${() => tog(x)}>
         <span class=${"check" + (sel.has(x.id) ? " on" : "")}>${sel.has(x.id) && html`<${Ic} n="check" s=${14} w=${3} />`}</span>
         <span class="grow" style=${x.virtual ? "opacity:.75" : ""}><div class="t1" style=${x.virtual ? "font-style:italic" : ""}>${x.name}</div><div class="t2">${other ? "dans « " + grpName(og, a) + " » · " : ""}${x.virtual ? (x.edited ? "prévue, modifiée · " : "prévue · ") : STATUS[sideSt(x, a)].toLowerCase() + " · "}${txDesc(x, a)}</div></span>
-        <span class=${"amt" + (v > 0 ? " pos" : "")}>${fmt(v, true)}</span></button>`; }) : html`<div class="empty">Aucune opération ce jour-là.</div>`}</div>
+        <span class=${"amt" + (v > 0 ? " pos" : "")}>${fmt(v, true)}</span></button>`; })}`) : html`<div class="empty">Aucune opération sur ces jours-là.</div>`}
+      ${more(false, "‹ Plus tôt")}
+    </div>
     <div class="fz-tot"><span style="font-weight:700">${on.length ? "Total coché · " + nWord(on.length, "ligne") : "Rien de coché"}</span><b class=${tot > 0 ? "pos" : ""}>${fmt(tot, true)}</b></div>
+    <${Field} label="Jour de la ligne" id="fz-d" help=${days.length > 1 ? "Les parts gardent leur propre date ; dans la liste du compte, la ligne fusionnée se place à ce jour-là." : null}>
+      <div class="chips" role="group" aria-label="Jour de la ligne">${days.map(x => html`<button class=${"chip" + (x === day ? " on" : "")} aria-pressed=${x === day} onClick=${() => setDay(x)}>${dayShort1(x).replace(/\.$/, "")}</button>`)}
+        <input id="fz-d" type="date" class=${"fz-date" + (days.includes(day) ? "" : " on")} aria-label="Autre jour" value=${day} onInput=${e => e.target.value && setDay(e.target.value)} /></div>
+    </${Field}>
     <${Field} label="Nom de la ligne" id="fz-nm"><input id="fz-nm" value=${nm ?? def} placeholder=${def || "Nom"} onInput=${e => setNm(e.target.value)} /></${Field}>
     ${mir && html`<div class="banner" style="margin:0"><${Ic} n="swap" s=${18} /><span>Virements entre tes comptes : la même ligne apparaît aussi sur <b>${accName(mir)}</b>.</span></div>`}
-    <div class="help">Une seule ligne dans la liste du compte, avec ses parts. Chaque part garde sa catégorie, son budget et son calcul (prorata, 50/50) ; le total suit. « Séparer » remet les lignes comme avant.</div>
+    <div class="help">Une seule ligne dans la liste du compte, avec ses parts. Chaque part garde sa date, sa catégorie, son budget et son calcul (prorata, 50/50) ; le total suit. « Séparer » remet les lignes comme avant.</div>
     <button class="btn pri" disabled=${on.length < 2} onClick=${save}>${on.length < 2 ? "Coche au moins 2 lignes" : g0 ? "Enregistrer" : "Fusionner en 1 ligne"}</button>
     ${g0 && html`<button class="btn" onClick=${() => { close(); Store.del(A().grp[g0.id] || g0); toast(g0.also ? "Lignes séparées, des deux côtés" : "Lignes séparées, comme avant"); }}>Séparer</button>`}
   </${Sheet}>`;
@@ -3908,12 +3932,13 @@ function DashOps({id}) {
   const planned = S().hidePlanned ? [] : occurrences(to).filter(o => o.date <= to && sides(o).some(([x]) => x === id));
   const asc = l => sortTx(l, "dd", id).reverse();
   /* « En cours » comme dans iCompta : tout ce qui n'est pas validé ; les validées seulement sur demande */
-  const pend0 = asc([...planned.filter(o => o.date < t), ...all.filter(x => x.date < t && !isVal(x))]);
-  const up0 = asc([...planned.filter(o => o.date >= t), ...all.filter(x => x.date >= t && x.date <= to && !isVal(x))]);
+  const eD = x => grpD(x, id);
+  const pend0 = asc([...planned.filter(o => eD(o) < t), ...all.filter(x => eD(x) < t && !isVal(x))]);
+  const up0 = asc([...planned.filter(o => eD(o) >= t), ...all.filter(x => eD(x) >= t && x.date <= to && !isVal(x))]);
   /* v93 : regroupements faits à la main ; une part déjà validée reste avec celles qui attendent */
   const pull = grpPull([...pend0, ...up0], all, id, isVal), pS = new Set(pull.map(x => x.id));
-  const pendR = pull.length ? asc([...pend0, ...pull.filter(x => x.date < t)]) : pend0;
-  const pend = grpFold(pendR, id, false), up = grpFold(pull.length ? asc([...up0, ...pull.filter(x => x.date >= t)]) : up0, id, false);
+  const pendR = pull.length ? asc([...pend0, ...pull.filter(x => eD(x) < t)]) : pend0;
+  const pend = grpFold(pendR, id, false), up = grpFold(pull.length ? asc([...up0, ...pull.filter(x => eD(x) >= t)]) : up0, id, false);
   const done = grpFold(asc(all.filter(x => isVal(x) && x.date >= from && x.date <= to && !pS.has(x.id))), id, false);
   const run = (S().runMode || "all") !== "none" ? runBal(id, to) : null;
   /* « À valider » : le solde part du solde validé et ajoute chaque opération en retard, la plus ancienne d'abord ; la dernière donne le solde d'où repartent les suivantes */
@@ -4212,13 +4237,14 @@ function accBuckets(a) {
   const all = (idx()[id] || []).map(([x]) => x).filter(x => sideSt(x, id) !== "annulee");
   const planned = S().hidePlanned ? [] : occurrences(end).filter(o => o.date <= end && sides(o).some(([x]) => x === id));
   const asc = l => sortTx(l, "dd", id).reverse();
-  const pend = asc([...planned.filter(o => o.date < t), ...all.filter(x => x.date < t && !isVal(x))]);
-  const up = asc([...planned.filter(o => o.date >= t), ...all.filter(x => x.date >= t && x.date <= end && !isVal(x))]);
+  const eD = x => grpD(x, id);
+  const pend = asc([...planned.filter(o => eD(o) < t), ...all.filter(x => eD(x) < t && !isVal(x))]);
+  const up = asc([...planned.filter(o => eD(o) >= t), ...all.filter(x => eD(x) >= t && x.date <= end && !isVal(x))]);
   const from = accPeriod(a)[0], val = sortTx(all.filter(x => isVal(x) && x.date <= t), "dd", id);
   let done = val.filter(x => x.date >= from); if (done.length < 3) done = val.slice(0, 5);
   /* v93 : listes affichées, avec les regroupements faits à la main ; une part validée reste avec celles qui attendent */
   const pull = grpPull([...pend, ...up], all, id, isVal), pS = new Set(pull.map(x => x.id));
-  const dpend = pull.length ? asc([...pend, ...pull.filter(x => x.date < t)]) : pend, dup = pull.length ? asc([...up, ...pull.filter(x => x.date >= t)]) : up;
+  const dpend = pull.length ? asc([...pend, ...pull.filter(x => eD(x) < t)]) : pend, dup = pull.length ? asc([...up, ...pull.filter(x => eD(x) >= t)]) : up;
   const run = (S().runMode || "all") !== "none" ? runBal(id, end) : null, runV = {};
   if (run) { let r = balance(id, {cleared: true}); for (const x of dpend) { if (!isVal(x)) r += amtFor(x, id); runV[x.id] = r2(r); } }
   return {pend, up, done, end, from, run, runV, show: {pend: grpFold(dpend, id, false), up: grpFold(dup, id, false), done: grpFold(done.filter(x => !pS.has(x.id)), id, true)}};
@@ -4320,7 +4346,7 @@ function AccountView({id}) {
   list = sortTx(list, sort, id);
   const byDate = sort === "dd" || sort === "da";
   VISIBLE[id] = list.filter(x => !x.virtual).map(x => x.id);
-  const groups = []; if (byDate) { for (const x of list) { const k = ym(x.date); if (!groups.length || groups[groups.length - 1][0] !== k) groups.push([k, []]); groups[groups.length - 1][1].push(x); } } else if (list.length) groups.push(["", list]);
+  const groups = []; if (byDate) { for (const x of list) { const k = ym(grpD(x, id)); if (!groups.length || groups[groups.length - 1][0] !== k) groups.push([k, []]); groups[groups.length - 1][1].push(x); } } else if (list.length) groups.push(["", list]);
   const runMode = S().runMode || "all";
   if (runMode === "shown") { let r = 0; for (const x of sortTx(list.filter(x => !x.virtual && x.st !== "annulee"), "dd", id).reverse()) { r += amtFor(x, id); runMap[x.id] = r2(r); } }
   const runShow = runMode !== "none" && (runMode === "all" || byDate);
@@ -4333,7 +4359,8 @@ function AccountView({id}) {
   const selReal = () => [...sel].filter(i => A().tx[i]);
   const endSel = () => { setSel(new Set()); setSelMode(false); };
   const batch = async (fn, msg) => { const l = selected().filter(x => sideSt(x, id) !== "verrouillee"); await Store.bulk(l.map(x => fn(x)).filter(Boolean)); setSel(new Set()); setSelMode(false); toast(msg.replace("#", l.length)); };
-  const fuse = () => { const l = selItems(); if (l.length < 2 || l.some(x => x.date !== l[0].date)) { toast("Pour fusionner, choisis au moins 2 opérations du même jour"); return; } endSel(); SHEET.open({type: "fuse", acc: id, date: l[0].date, ids0: l.map(x => x.id)}); };
+  /* v102 : des opérations de jours différents se fusionnent aussi ; la feuille permet d'en cocher d'autres et de choisir le jour de la ligne */
+  const fuse = () => { const l = selItems(); if (!l.length) return; endSel(); SHEET.open({type: "fuse", acc: id, date: l.map(x => x.date).sort().pop(), ids0: l.map(x => x.id)}); };
   return html`
     <${Top} title=${a.name} back right=${html`<span style="display:flex;gap:6px"><button class="ibtn" aria-pressed=${search} aria-label="Rechercher dans les opérations" style=${search ? "background:var(--accent);color:var(--onacc)" : ""} onClick=${() => { setSearch(!search); appTop(); }}><${Ic} n="search" /></button><button class="ibtn" aria-label="Actions du compte" onClick=${() => SHEET.open({type:"accActions", id})}><${Ic} n="more" /></button></span>`} />
     <main class="scr accp">
@@ -4393,10 +4420,12 @@ function runBal(id, until) {
    le solde « puis » de la ligne fusionnée et des lignes autour se suivent juste */
 const sortTx = (list, k, acc) => { if (k === "da") return sortTx(list, "dd", acc).reverse();
   const gm = acc && k === "dd" ? grpOf(acc) : null, rk = (x, g) => g ? 1 : x.virtual ? 0 : 2;
+  /* v102 : les parts d'une fusion sont rangées au jour choisi pour la fusion */
+  const ed = x => { const g = gm && gm.get(x.id); return g ? g.date : x.date; };
   return list.slice().sort((p, q) => {
   const vp = acc ? amtFor(p, acc) : p.amount, vq = acc ? amtFor(q, acc) : q.amount;
   switch (k) { case "da": return p.date.localeCompare(q.date); case "ad": return vp - vq; case "aa": return vq - vp; case "n": return p.name.localeCompare(q.name, "fr"); default: {
-    const c = q.date.localeCompare(p.date); if (c) return c;
+    const c = ed(q).localeCompare(ed(p)); if (c) return c;
     if (gm && gm.size) { const gp = gm.get(p.id), gq = gm.get(q.id); if (gp !== gq) return rk(p, gp) - rk(q, gq) || (gp.id < gq.id ? -1 : 1); }
     return (q.virtual ? 1 : 0) - (p.virtual ? 1 : 0); } }
 }); };
@@ -5082,7 +5111,7 @@ function OpSheet({kind, src, occ, acc, preset, close}) {
 
   const fut = !!occ && occ.kind === "sch" && (occ.odate || occ.date) > today();
   /* v93 : fusion à la main, seulement si tu la demandes (au moins une autre opération ce jour-là sur ce compte) */
-  const fz = !isSch && base && base.st !== "annulee" && !(base.virtual && base.kind === "bud") ? (fa => { const g = grpOf(fa).get(base.id); return g || fuseCands(fa, base.date).length >= 2 ? {a: fa, g} : null; })(acc && sides(base).some(([x]) => x === acc) ? acc : base.account) : null;
+  const fz = !isSch && base && base.st !== "annulee" && !(base.virtual && base.kind === "bud") ? (fa => { const g = grpOf(fa).get(base.id); return g || fuseCands(fa, addDays(base.date, -7), addDays(base.date, 7)).length >= 2 ? {a: fa, g} : null; })(acc && sides(base).some(([x]) => x === acc) ? acc : base.account) : null;
   const title = isSch ? (base ? "Échéance" : "Nouvelle échéance") : fut ? "Échéance prévue" : occ ? (occ.kind === "card" ? "Valider le débit" : "Valider l'échéance") : base ? "Opération" : "Nouvelle opération";
   const editAll = () => { const sc = A().sch[occ.sch], d0 = occ.odate || occ.date; close(); setTimeout(() => SHEET.open({type:"op", kind:"sch", src: sc, preset: f.date !== d0 && d0 === sc.next ? {next: f.date} : null}), 30); };
   return html`<${Sheet} title=${title} close=${close} right=${!locked && html`<button class="link" onClick=${() => save(fut || undefined)}>${fut ? "Enregistrer" : occ ? "Valider" : "Enregistrer"}</button>`}>
@@ -5218,7 +5247,7 @@ function OpSheet({kind, src, occ, acc, preset, close}) {
     ${occ && html`<button class="btn" onClick=${() => { skipOcc(occ); close(); toast("Échéance ignorée"); }}>Ignorer cette fois</button>`}
     ${occ && occ.kind === "sch" && !fut && html`<button class="btn" onClick=${() => save(true)}>Modifier cette fois, sans valider</button>`}
     ${occ && occ.kind === "sch" && !fut && html`<button class="btn" onClick=${editAll}>Modifier toute l'échéance</button>`}
-    ${fz && html`<button class="btn" onClick=${() => { close(); setTimeout(() => SHEET.open(fz.g ? {type: "fuse", gid: fz.g.id, acc: fz.a, date: base.date} : {type: "fuse", acc: fz.a, date: base.date, ids0: [base.id]}), 30); }}><${Ic} n="layers" s=${18} />${fz.g ? "Fusionnée dans « " + grpName(fz.g, fz.a) + " »" : "Fusionner avec d'autres du même jour"}</button>`}
+    ${fz && html`<button class="btn" onClick=${() => { close(); setTimeout(() => SHEET.open(fz.g ? {type: "fuse", gid: fz.g.id, acc: fz.a, date: base.date} : {type: "fuse", acc: fz.a, date: base.date, ids0: [base.id]}), 30); }}><${Ic} n="layers" s=${18} />${fz.g ? "Fusionnée dans « " + grpName(fz.g, fz.a) + " »" : "Fusionner avec d'autres opérations"}</button>`}
     ${base && !base.virtual && !locked && html`<button class="btn danger" onClick=${remove}><${Ic} n="trash" s=${18} />Supprimer</button>`}
   </${Sheet}>`;
 }

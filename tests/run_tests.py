@@ -755,6 +755,43 @@ def fusion_manuelle(br, url):
 
 
 @test
+def fusion_jours_differents(br, url):
+    """v102 : on fusionne aussi des opérations de jours différents, et on choisit le jour de la ligne. Une seule opération cochée dans la liste
+    suffit pour ouvrir « Fusionner » : la feuille montre les autres jours (une semaine avant et après) ; le jour proposé est le dernier coché,
+    on en choisit un autre ; chaque part garde sa date ; la ligne fusionnée se place au jour choisi avec le solde « puis » de l'ensemble."""
+    a = App(br, url, now=dt.datetime(2026, 11, 28, 10, 0))
+    a.import_ic(FICTIF)
+    pg = a.pg
+    j = a.acc_id("Joint")
+    a.js("""D.Store.bulk([['put', {k: 'tx', id: 'tx_j1', account: arg, date: '2026-12-01', name: 'Versement un', amount: 60, splits: [{cat: null, amount: 60}], st: 'saisie', pay: 'virement'}],
+      ['put', {k: 'tx', id: 'tx_j3', account: arg, date: '2026-12-03', name: 'Versement trois', amount: 40, splits: [{cat: null, amount: 40}], st: 'saisie', pay: 'virement'}]]);""", j)
+    a.wait(300)
+    a.js("D.NAV.push({v: 'acc', id: arg});", j); a.wait(500)
+    pg.click('[aria-label="Rechercher dans les opérations"]'); a.wait(400)
+    pg.click('[aria-label="Sélectionner"]'); a.wait(300)
+    pg.locator(".card .row", has_text="Versement un").first.locator("button.grow").click(); a.wait(150)
+    pg.locator(".selbar .btn", has_text="Fusionner").click(); a.wait(500)
+    sh = pg.locator(".sheet").last
+    check(sh.locator(".fz-row", has_text="Versement trois").count() == 1, "la feuille ne montre pas les autres jours")
+    sh.locator(".fz-row", has_text="Versement trois").click(); a.wait(200)
+    check(sh.locator('[aria-label="Jour de la ligne"] .chip.on').inner_text().startswith("3"), "jour proposé : %r" % sh.locator('[aria-label="Jour de la ligne"] .chip.on').inner_text())
+    sh.locator(".fz-more", has_text="Plus tôt").click(); a.wait(200)
+    sh.locator("#fz-d").fill("2026-12-02"); a.wait(200)
+    sh.locator(".btn.pri", has_text="Fusionner en 1 ligne").click(); a.wait(700)
+    g = a.js("return Object.values(D.A().grp);")
+    check(len(g) == 1 and g[0]["date"] == "2026-12-02" and sorted(g[0]["members"]) == ["tx_j1", "tx_j3"], "fusion enregistrée : %s" % g)
+    dates = a.js("return [D.A().tx.tx_j1.date, D.A().tx.tx_j3.date];")
+    check(dates == ["2026-12-01", "2026-12-03"], "dates des parts changées : %s" % dates)
+    row = pg.locator(".grpw")
+    check(row.count() == 1, "lignes fusionnées : %d" % row.count())
+    rt = row.first.inner_text().replace("\u202f", "").replace("\u00a0", "").replace(" ", "")
+    run = a.js("const m = D.runBal(arg, '2027-01-31'); return Math.max(m.tx_j1, m.tx_j3);", j)
+    check("2parts" in rt and "100,00" in rt and ("%.2f" % run).replace(".", ",") in rt, "ligne fusionnée : %r (solde attendu %.2f)" % (rt, run))
+    a.no_errors("fusion sur plusieurs jours")
+    a.close()
+
+
+@test
 def fusion_deux_cotes(br, url):
     """v94 : une fusion faite seulement de virements entre deux de tes comptes vaut des deux côtés (une seule opération) : sur le Joint
     « Virements du Courant », sur le Courant « Virements vers Joint », même parts ; « Séparer » d'un côté sépare les deux. v95 : une fusion
