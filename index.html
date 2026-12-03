@@ -1685,7 +1685,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 99;
+const APP_VERSION = 100;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1733,7 +1733,8 @@ const NEWS = {
   96: ["Nouveau + : écris comme tu parles (« Boulangerie 4,20 hier », « 200 vers le livret », « reçu 120 sur le joint », « Netflix 13,49 chaque mois le 5 ») ou colle une notification. Les mots compris se colorent, et dessous, ce que Pécule a compris en pastilles de couleur : touche-en une pour la changer. Catégorie d'après tes habitudes, carte ou compte, virement, revenu, jours, 50/50, plusieurs lignes d'un coup. À l'ouverture, « Encore une fois ? » propose 4 habitudes. Rien n'est enregistré sans le bouton."],
   97: ["Le + propose les mots pendant que tu tapes, dans une barre sous ton texte : dès la 1re lettre, tes libellés (avec leur catégorie), tes comptes et cartes, tes catégories, les jours. Après le montant, il propose ce qui manque : « Pour quoi ? », « Payé avec ? » (tous tes comptes, l'habituel d'abord), puis « Quand ? ». Un toucher écrit le mot. Aucun montant n'est proposé, et une habitude touchée n'écrit que son nom."],
   98: ["Nouveau compte et nouveau budget pas à pas : une question par écran, en grandes tuiles de couleur, avec un aperçu.", "Le solde d'un nouveau compte est celui de la date que tu choisis : aujourd'hui, la fin du mois dernier ou une autre date.", "Carte : débit différé ou immédiat. Une carte à débit immédiat met chaque achat directement sur son compte et garde la liste de ses achats.", "Nouvelles options, toutes facultatives : découvert autorisé, plafond d'une carte, plafond et objectif d'un livret, « vers Espèces » après « retrait », et pour un budget « me prévenir à 80 % ou 100 % »."],
-  99: ["Nouvelle échéance pas à pas : le genre, quoi et combien, quand, jusqu'à quand, avec un aperçu comme dans l'Échéancier (les 3 prochaines dates, le coût sur un an).", "Depuis le +, « chaque mois » ouvre l'échéance déjà remplie, à la dernière étape : touche ce qui a été compris pour revenir à l'étape."]
+  99: ["Nouvelle échéance pas à pas : le genre, quoi et combien, quand, jusqu'à quand, avec un aperçu comme dans l'Échéancier (les 3 prochaines dates, le coût sur un an).", "Depuis le +, « chaque mois » ouvre l'échéance déjà remplie, à la dernière étape : touche ce qui a été compris pour revenir à l'étape."],
+  100: ["Budgets : les budgets annuels datés (Vacances, Anniversaires…) affichent eux aussi « il reste », la barre et « dépensés sur » leur montant, comme les budgets du mois."]
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","grp","set","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -6002,10 +6003,12 @@ function Budgets() {
       sub = !lines.length ? "aucune catégorie pour l'instant" : soon ? "dès le " + dayShort(soon) + (soon.slice(0, 4) !== t.slice(0, 4) ? " " + soon.slice(0, 4) : "") : "rien en cours à cette date"; }
     else if (mon && e.bud < .005 && e.act < .005) { const r = regAt(lines, nm); right = r > .004 ? fmt0(r) : "—"; lab = r > .004 ? "par mois" : ""; mut = r <= .004; sub = (r > .004 ? "dès le " + dayShort(nm) + " · " : "") + "rien en " + mL; }
     else if (multi) { const nx = e.main.filter(x => x.l.first).map(x => ({x, d: dueDay(x.l, x.pe)})).filter(o => o.d >= t).sort((p, q) => p.d.localeCompare(q.d))[0];
-      right = fmt0(Math.abs(e.rest)); neg = e.rest < 0; lab = neg ? "dépassé" : ""; sub = (nx ? "prochaine : " + capF(lineName(nx.x.l)) + ", le " + dayShort(nx.d) + " · " : "") + e.main.length + " enveloppes"; }
+      /* v100 : comme les autres budgets, « il reste », la barre et « X dépensés sur Y » (budgets annuels du LDDS) */
+      right = fmt0(Math.abs(e.rest)); neg = e.rest < 0; lab = neg ? "dépassé" : "il reste"; bar = true;
+      sub = (nx ? "prochaine : " + capF(lineName(nx.x.l)) + ", le " + dayShort(nx.d) + " · " : "") + spentT + " sur " + fmt0(e.bud) + " · " + e.main.length + " enveloppes" + mvTxt(envMoved(e)); }
     else { const x0 = e.main[0], du = e.main.length === 1 && x0.l.first ? dueDay(x0.l, x0.pe) : null;
-      right = fmt0(Math.abs(e.rest)); neg = e.rest < 0; lab = neg ? "dépassé" : du ? "" : "il reste"; bar = true;
-      if (du) sub = "le " + dayShort(du) + " · " + spentT + mvTxt(envMoved(e));
+      right = fmt0(Math.abs(e.rest)); neg = e.rest < 0; lab = neg ? "dépassé" : "il reste"; bar = true;
+      if (du) sub = "le " + dayShort(du) + " · " + spentT + " sur " + fmt0(e.bud) + mvTxt(envMoved(e));
       else if (mon) { const r = regAt(lines, nm); sub = spentT + " sur " + fmt0(e.bud) + " en " + mL + mvTxt(envMoved(e)) + (r > .004 && Math.abs(r - e.bud) > .5 ? " · " + fmt0(r) + " par mois" : ""); }
       else sub = spentT + " sur " + fmt0(e.bud) + " jusqu'au " + dayShort(e.pe) + mvTxt(envMoved(e)); }
     const due = !e.income && e.main.length === 1 && yearlyUndated(e.main[0].l);

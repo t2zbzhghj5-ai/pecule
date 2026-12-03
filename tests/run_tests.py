@@ -2462,6 +2462,7 @@ def budget_annuel_date(br, url):
     check(btn("Cadeaux annuels").count() == 0, "le bouton doit disparaître une fois la date choisie")
     card = pg.locator("main .bprow", has_text="Cadeaux annuels")
     check(card.count() == 1 and "le " in norm(card.inner_text()) and "300 €" in norm(card.inner_text()), "ligne du budget daté : %s" % [norm(x) for x in card.all_inner_texts()])
+    check("il reste" in norm(card.inner_text()) and "sur 300" in norm(card.inner_text()), "v100 : budget daté sans « il reste » ni « sur » : %s" % norm(card.inner_text()))
     # « Une seule fois » : pas de date passée
     btn("Sorties annuelles").click(); a.wait(500)
     sh = pg.locator(".sheet").last
@@ -2606,6 +2607,9 @@ def regrouper_budgets(br, url):
     a.js("D.NAV.tab('budgets')"); a.wait(600)
     wide = pg.locator(".bprow", has_text="Vacances")
     check(wide.count() == 1 and "3 enveloppes" in wide.inner_text(), "ligne Vacances sans ses 3 séjours : %s" % (wide.inner_text() if wide.count() else None))
+    # v100 : comme les autres budgets, « il reste », la barre et « dépensés sur »
+    wt = " ".join(wide.inner_text().split())
+    check("il reste" in wt and " sur " in wt and wide.locator(".bbar").count() >= 1, "v100 : ligne Vacances sans « il reste », barre ou « sur » : %s" % wt)
     # fiche : catégorie Vacances → « Pour quel séjour ? »
     a.js("D.SHEET.open({type: 'op', kind: 'tx', acc: arg})", liv); a.wait(500)
     sh = pg.locator(".sheet").last
