@@ -35,7 +35,7 @@ import fixture_icompta  # noqa: E402
 
 # ---------------------------------------------------------------- serveur (avec accès de test aux calculs)
 HOOK = ('window.__dbg = {A, S, Store, Hist, NAV, SHEET, occurrences, quickParse, balance, amtFor, accList, today, budgets, lineAt, cardNext, cardPending, '
-        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest};\n')
+        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest, SIM, simDoc, sims, simEnter, simExit, simNew, simStale, simUndo, simKeep, withSim, simFigures, glanceState, mainAcc};\n')
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -307,7 +307,7 @@ def all_screens(a):
               {"type": "accPick"}, {"type": "half"}, {"type": "gloss"}, {"type": "icImport"}, {"type": "import"}, {"type": "acc"}, {"type": "accActions", "id": ids["acc"]},
               {"type": "reconcile", "id": ids["acc"]}, {"type": "bdg", "id": ids["bdg"]}, {"type": "bdgActions", "id": ids["bdg"]}, {"type": "line", "budget": ids["bdg"]},
               {"type": "line", "id": ids["line"]}, {"type": "lineDates", "budget": ids["bdg"]}, {"type": "amt", "line": ids["line"]}, {"type": "bdgLines", "budget": ids["bdg"]}, {"type": "fillAvg", "budget": ids["bdg"]}, {"type": "cash"}, {"type": "reset", "id": ids["acc"]},
-              {"type": "sim"}, {"type": "jointSetup"}, {"type": "schedImport"}, {"type": "cat"}, {"type": "cat", "id": ids["cat"]}, {"type": "rule"}, {"type": "per"},
+              {"type": "sim"}, {"type": "simchg"}, {"type": "simadd"}, {"type": "jointSetup"}, {"type": "schedImport"}, {"type": "cat"}, {"type": "cat", "id": ids["cat"]}, {"type": "rule"}, {"type": "per"},
               {"type": "schDetail", "id": ids["sch"], "aid": ids["acc"]}, {"type": "export", "ids": [ids["acc"]]}, {"type": "catpick"}, {"type": "archive", "id": ids["acc"]}]
     for s in sheets:
         a.js("""const s = {...arg}; if (s.src === 'TX') s.src = D.A().tx[%s]; if (s.src === 'SCH') s.src = D.A().sch[%s]; D.SHEET.open(s);""" % (json.dumps(ids["tx"]), json.dumps(ids["sch"])), s)
@@ -3214,6 +3214,115 @@ def echeance_modifiee(br, url):
     p1 = a.projected(["2027-01-31"])["Joint"][0]
     check(near(p1, p0 - 200), "Joint fin janv. : %s → %s (attendu −200, 2 loyers)" % (p0, p1))
     a.no_errors("échéance")
+    a.close()
+
+
+def real_docs(a):
+    """Ta vraie gestion telle qu'enregistrée sur l'appareil, sans les scénarios (ni les copies mensuelles, faites au démarrage)."""
+    return a.pg.evaluate("""() => JSON.stringify(JSON.parse(localStorage.getItem('pecule-local') || '[]').filter(d => d.k !== 'sim' && d.k !== 'bak').sort((x, y) => (x.k + x.id).localeCompare(y.k + y.id)))""")
+
+
+@test
+def simulation_bac_a_sable(br, url):
+    """v103, Simuler (« Pécule bis ») : Réglages › Simuler › « Créer et entrer » ; en simulation, l'échéancier et les budgets se modifient
+    (écarts gardés dans le scénario) et les Prévisions suivent, mais RIEN n'est écrit dans la vraie gestion (opérations, saisie, pointage,
+    réglages refusés ; un lot mêlant une opération est refusé en entier) ; « modifiée » et « Supprimées dans ce scénario » dans l'échéancier,
+    « Rétablir » ; écart qui ne s'applique plus quand la vraie échéance change (« Garder », « Retirer ») ; « Quitter » ; le scénario reste,
+    pas la simulation, après un rechargement."""
+    a = App(br, url)
+    a.import_ic(FICTIF)
+    pg = a.pg
+    a.wait(800)
+    real0 = real_docs(a)
+    loyer = a.js("return Object.values(D.A().sch).find(s => s.name === 'Loyer');")
+    joint = a.acc_id("Joint")
+    other = a.js("return Object.values(D.A().sch).find(s => s.id !== arg[0] && (s.account === arg[1]) && s.name !== 'Loyer')?.id || null;", [loyer["id"], joint])
+    check(other, "pas d'autre échéance sur le Joint dans le fichier fictif")
+    p_real = a.projected(["2027-01-31"])["Joint"][0]
+    # création et entrée
+    a.js("D.SHEET.open({type: 'sims'});"); a.wait(500)
+    check("Un scénario, c'est ta vraie gestion plus tes écarts" in a.body(), "fenêtre Simuler")
+    pg.fill("#sim-n", "Achat appart")
+    pg.click("text=Créer et entrer"); a.wait(900)
+    sid = a.js("return D.SIM.id;")
+    check(sid and a.js("return D.simDoc().name;") == "Achat appart", "pas entré dans le scénario")
+    check("Simulation · Achat appart" in a.body(), "barre de simulation absente")
+    check(pg.evaluate("location.hash") == "#echeancier", "l'entrée devrait ouvrir l'échéancier")
+    a.no_errors("entrée en simulation")
+    # écarts : loyer modifié, une échéance supprimée, un crédit ajouté, une enveloppe changée
+    a.js("const s = {...D.A().sch[arg]}; s.amount = -1300; s.splits = [{...s.splits[0], amount: -1300}]; D.Store.put(s);", loyer["id"]); a.wait(300)
+    p_sim = a.projected(["2027-01-31"])["Joint"][0]
+    check(near(p_sim, p_real - 200), "Joint fin janv. en simulation : %s, attendu %s" % (p_sim, p_real - 200))
+    check(near(a.js("return D.withSim(null, () => D.A().sch[arg].amount);", loyer["id"]), loyer["amount"]), "le vrai loyer a changé")
+    a.js("D.Store.del(D.A().sch[arg]);", other); a.wait(300)
+    check(not a.js("return !!D.A().sch[arg];", other) and a.js("return !!D.withSim(null, () => D.A().sch[arg]);", other), "suppression : vue ou réel faux")
+    cour = a.acc_id("Courant")
+    a.js("D.Store.put({k: 'sch', id: 'sch_sim_credit', account: arg, name: 'Crédit immo', amount: -1911, splits: [{cat: null, amount: -1911}], pay: 'prelevement', freq: {n: 1, u: 'm'}, next: '2027-02-05', anchor: 5, end: null, left: null, auto: false, paused: false, skips: []});", cour); a.wait(300)
+    line = a.js("return Object.values(D.A().bud)[0];")
+    a.js("D.Store.put({...D.A().bud[arg], amount: 999});", line["id"]); a.wait(300)
+    check(a.js("return Object.keys(D.simDoc().ops).length;") == 4, "4 écarts attendus : %s" % a.js("return Object.keys(D.simDoc().ops);"))
+    # tout le reste est refusé, sans rien écrire
+    a.js("D.Store.put({k: 'tx', id: 'tx_sim_no', account: arg, date: D.today(), name: 'Interdit', amount: -10, splits: [{amount: -10, cat: null}], st: 'creee'});", cour); a.wait(300)
+    check("seuls l'échéancier et les budgets se modifient" in a.body(), "pas de message pour une opération refusée")
+    a.js("D.Store.bulk([['put', {...D.A().sch[arg[0]], amount: -5}], ['put', {k: 'tx', id: 'tx_sim_no2', account: arg[1], date: D.today(), name: 'Interdit', amount: -10, splits: [{amount: -10, cat: null}], st: 'creee'}]]);", [loyer["id"], cour]); a.wait(300)
+    check(near(a.js("return D.A().sch[arg].amount;", loyer["id"]), -1300), "un lot avec une opération ne doit rien changer, même l'échéance")
+    a.js("D.Store.put({...D.A().acc[arg], name: 'Renommé'});", cour); a.wait(200)
+    a.js("D.Store.put({...D.A().set.set_main, half: !D.A().set.set_main.half});"); a.wait(200)
+    tx_id = a.js("return Object.values(D.A().tx).find(t => t.st !== 'pointee' && !t.kind)?.id;")
+    if tx_id:
+        a.js("D.Store.put({...D.A().tx[arg], st: 'pointee'});", tx_id); a.wait(200)
+    check(real_docs(a) == real0, "la vraie gestion a été modifiée pendant la simulation")
+    # écrans en simulation : étiquettes, lignes supprimées, + de la simulation
+    a.js("D.NAV.tab('echeancier');"); a.wait(500)
+    pg.click(".accpill"); pg.click('.sheet .row:has-text("Joint")'); a.wait(500)
+    body = a.body()
+    check("modifiée" in body and "Supprimées dans ce scénario" in body and "Rétablir" in body, "étiquettes de l'échéancier en simulation")
+    pg.click("button[aria-label='Ajouter dans la simulation']"); a.wait(400)
+    check("Une échéance qui revient" in a.body() and "une seule fois" in a.body(), "+ de la simulation")
+    pg.click("text=Une dépense ou une rentrée, une seule fois"); a.wait(500)
+    a.no_errors("+ simulation")
+    pg.keyboard.press("Escape"); a.js("try { D.SHEET.close(); } catch (e) {}"); a.wait(300)
+    a.js("D.NAV.tab('echeancier');"); a.wait(400)
+    pg.click(".accpill"); pg.click('.sheet .row:has-text("Joint")'); a.wait(400)
+    pg.click("text=Rétablir"); a.wait(400)
+    check(a.js("return !!D.A().sch[arg];", other) and len(a.js("return Object.keys(D.simDoc().ops);")) == 3, "« Rétablir » n'a pas remis l'échéance")
+    all_screens(a)
+    check(a.js("return D.SIM.id;") == sid, "les écrans ont fait sortir de la simulation")
+    check(real_docs(a) == real0, "un écran a modifié la vraie gestion pendant la simulation")
+    # Ce que j'ai changé
+    a.js("D.SHEET.open({type: 'simchg'});"); a.wait(600)
+    body = a.body()
+    check("3 écarts" in body and "Crédit immo" in body and "Loyer" in body and "en vrai" in body, "« Ce que j'ai changé » incomplet")
+    a.no_errors("Ce que j'ai changé")
+    pg.keyboard.press("Escape"); a.js("try { D.SHEET.close(); } catch (e) {}"); a.wait(300)
+    # quitter, puis la vraie gestion change : l'écart ne s'applique plus
+    pg.click(".simbar-q"); a.wait(500)
+    check(not a.js("return D.SIM.id;") and "Simulation ·" not in a.body(), "« Quitter » n'a pas fait sortir")
+    check(near(a.projected(["2027-01-31"])["Joint"][0], p_real), "après Quitter, les prévisions devraient être les vraies")
+    a.js("const s = {...D.A().sch[arg]}; s.amount = -1250; s.splits = [{...s.splits[0], amount: -1250}]; D.Store.put(s);", loyer["id"]); a.wait(400)
+    real1 = real_docs(a)
+    check(real1 != real0, "la vraie modification hors simulation n'a pas été enregistrée")
+    key = "sch:" + loyer["id"]
+    check(a.js("return D.simStale(D.simDoc(arg[0]).ops[arg[1]]);", [sid, key]) == "changed", "l'écart du loyer devrait « ne plus s'appliquer »")
+    a.js("D.SHEET.open({type: 'sims'});"); a.wait(500)
+    check("1 écart ne s'applique plus" in a.body(), "carte du scénario sans alerte")
+    pg.click(".simcard"); a.wait(800)
+    a.js("D.SHEET.open({type: 'simchg'});"); a.wait(500)
+    check("cet écart ne s'applique plus" in a.body(), "alerte absente de « Ce que j'ai changé »")
+    pg.click(".simwarn-b button:has-text('Garder')"); a.wait(400)
+    check(a.js("return D.simStale(D.simDoc().ops[arg]);", key) is None and near(a.js("return D.A().sch[arg].amount;", loyer["id"]), -1300), "« Garder » : l'écart devrait s'appliquer de nouveau à −1 300")
+    a.js("D.simUndo(D.SIM.id, arg);", key); a.wait(300)
+    check(near(a.js("return D.A().sch[arg].amount;", loyer["id"]), -1250), "écart retiré : la simulation devrait reprendre le vrai loyer")
+    check(real_docs(a) == real1, "la vraie gestion a changé pendant la 2e simulation")
+    # rechargement : le scénario reste, la simulation non
+    pg.reload(); a.wait(1500)
+    check(not a.js("return D.SIM.id;") and a.js("return D.sims().length;") == 1, "après rechargement : sortie de simulation, scénario gardé")
+    r2_ = real_docs(a)
+    if r2_ != real1:
+        x, y = {d["k"] + d["id"]: d for d in json.loads(real1)}, {d["k"] + d["id"]: d for d in json.loads(r2_)}
+        diff = [k for k in set(x) | set(y) if x.get(k) != y.get(k)]
+        check(False, "rechargement : vraie gestion modifiée : %s" % [(k, str(x.get(k))[:150], str(y.get(k))[:150]) for k in diff[:3]])
+    a.no_errors("après rechargement")
     a.close()
 
 

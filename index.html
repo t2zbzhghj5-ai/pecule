@@ -380,8 +380,41 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .tag{font-size:11px;font-weight:700;color:var(--muted);background:var(--surface2);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:1px}
 .side,.plus-l{display:none}
 .bgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+/* Simuler (v103) : barre de la simulation au-dessus du menu, cartes des scénarios, étiquettes */
+.simbar{position:fixed;left:12px;right:12px;bottom:calc(var(--vvb, 0px) + 76px + env(safe-area-inset-bottom));z-index:7;max-width:456px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:7px 7px 7px 14px;border-radius:18px;background:var(--pi);color:var(--bg);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.simbar-t{all:unset;cursor:pointer;flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;min-height:42px}
+.simbar-t b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.simbar-t span{font-size:12px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.simbar-q{all:unset;cursor:pointer;background:var(--bg);color:var(--pi);border-radius:12px;padding:0 14px;min-height:42px;display:flex;align-items:center;font-size:14px;font-weight:700}
+.app.simon .tabbar{border-top:3px solid var(--simc)}
+.app.simon .scr{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
+.simcard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;font:inherit;cursor:pointer;background:var(--pb);color:var(--pi);border-radius:20px;padding:15px 16px}
+.simcard.on{box-shadow:inset 0 0 0 2px var(--pi)}
+.simcard .sc-n{display:block;font-size:16px;font-weight:700}
+.simcard .sc-s{display:block;font-size:13px;opacity:.9;margin-top:2px}
+.simcard .sc-w{display:inline-block;margin-top:6px;background:var(--surface);color:var(--warn);border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700}
+.simcard .sc-go{font-size:14px;font-weight:700;white-space:nowrap}
+.simsw{width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;background:var(--pb)}
+.simsw.on{box-shadow:inset 0 0 0 3px var(--pi)}
+.simres{background:var(--pb);color:var(--pi);border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.simres-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.simres .l{font-size:13px;font-weight:600;opacity:.9}
+.simres .v{font-size:26px;font-weight:800;letter-spacing:-.02em}
+.simres .v.bad{color:var(--neg)}
+.simres .s{font-size:13px;opacity:.9}
+.simres-x{display:flex;justify-content:space-between;font-size:12px;font-weight:600;opacity:.9}
+.simwarn{background:var(--p-peach);color:var(--pi-peach);border-radius:20px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.4}
+.simwarn-b{display:flex;gap:8px}
+.simwarn-b button{flex:1;border:0;font:inherit;font-size:14px;font-weight:600;cursor:pointer;background:var(--surface);color:var(--ink);border-radius:12px;min-height:44px}
+.simdot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--pi-peach)}
+.simdot.add{background:var(--pi-mint)}.simdot.del{background:var(--pi-rose)}
+.simtag{font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:1px;background:var(--p-peach);color:var(--pi-peach)}
+.simtag.add{background:var(--p-mint);color:var(--pi-mint)}.simtag.del{background:var(--p-rose);color:var(--pi-rose)}.simtag.warn{background:var(--p-butter);color:var(--pi-butter)}
 /* Grand écran (Mac, iPad à l'horizontale) : menu latéral, contenu plus large, fenêtres centrées */
 @media (min-width: 1000px){
+  .simbar{left:calc(var(--side) + 24px);right:24px;bottom:20px;max-width:640px}
+  .app.simon .tabbar{border-top:0;border-right:3px solid var(--simc)}
+  .app.simon .scr{padding-bottom:120px}
   :root{--side:236px}
   .app{max-width:none;margin:0 0 0 var(--side)}
   .top{max-width:860px;margin:0 auto;padding:22px 32px 12px}
@@ -1693,7 +1726,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 102;
+const APP_VERSION = 103;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1744,9 +1777,10 @@ const NEWS = {
   99: ["Nouvelle échéance pas à pas : le genre, quoi et combien, quand, jusqu'à quand, avec un aperçu comme dans l'Échéancier (les 3 prochaines dates, le coût sur un an).", "Depuis le +, « chaque mois » ouvre l'échéance déjà remplie, à la dernière étape : touche ce qui a été compris pour revenir à l'étape."],
   100: ["Budgets : les budgets annuels datés (Vacances, Anniversaires…) affichent eux aussi « il reste », la barre et « dépensés sur » leur montant, comme les budgets du mois."],
   101: ["Budgets : sous Vacances, Anniversaires et les autres budgets à plusieurs enveloppes, une ligne par enveloppe, comme les autres budgets : « il reste », la barre, « dépensés sur » et sa date. Touche-la pour son détail."],
-  102: ["Fusionner : des opérations de jours différents se fusionnent aussi, et c'est toi qui choisis le jour de la ligne fusionnée. Chaque part garde sa date.", "La fenêtre « Fusionner » montre les opérations du compte jour par jour, une semaine avant et après, avec « Plus tôt » et « Plus tard » : tu coches tout ce qui va ensemble, même ce que tu n'avais pas sélectionné dans la liste."]
+  102: ["Fusionner : des opérations de jours différents se fusionnent aussi, et c'est toi qui choisis le jour de la ligne fusionnée. Chaque part garde sa date.", "La fenêtre « Fusionner » montre les opérations du compte jour par jour, une semaine avant et après, avec « Plus tôt » et « Plus tard » : tu coches tout ce qui va ensemble, même ce que tu n'avais pas sélectionné dans la liste."],
+  103: ["Nouveau : Simuler, ton « Pécule bis ». Réglages › Simuler : crée un scénario (un nom, une couleur) et entre dedans. Tu y modifies librement l'échéancier et les budgets (supprimer le loyer, ajouter un crédit, une dépense une seule fois…) et les Prévisions suivent. Tes vrais comptes ne bougent jamais.", "Un scénario ne garde que tes écarts : il suit toujours ta vraie gestion. Si elle change ce qu'un écart touchait, Pécule te le signale et c'est toi qui choisis : garder, ajuster ou retirer.", "En simulation, une barre de la couleur du scénario reste au-dessus du menu : touche-la pour « Ce que j'ai changé » (le résultat face au réel, chaque écart annulable), ou « Quitter » pour revenir à la réalité. Remplace l'ancienne fenêtre « Et si… »."]
 };
-const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","grp","set","bak"];
+const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","grp","set","sim","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
 const Store = {
   d: blank(), v: 0, mode: "loading", ready: false, cache: false, col: null, ls: new Set(), q: {}, autoDone: false,
@@ -1806,12 +1840,85 @@ const Store = {
     });
     this.q[id] = p; return p;
   },
-  put(o) { o = JSON.parse(JSON.stringify(immFix(o))); Hist.rec(o.k, o.id, this.d[o.k][o.id], o); this.d[o.k][o.id] = o; this.emit(); return this.w(o.id, () => this.col.doc(o.id).set(o)); },
-  del(o) { Hist.rec(o.k, o.id, this.d[o.k]?.[o.id], null); delete this.d[o.k][o.id]; this.emit(); return this.w(o.id, () => this.col.doc(o.id).delete()); },
-  async bulk(list, prog) { for (let i = 0; i < list.length; i++) { const [op, o] = list[i]; await (op === "del" ? this.del(o) : this.put(o)); if (this.col) await sleep(110); prog && prog(i+1, list.length); } },
+  /* En simulation (v103), tout passe par le scénario : rien n'est écrit dans ta vraie gestion (voir « Simuler ») */
+  put(o) { return SIM.id && o.k !== "sim" && simDoc() ? simPut(o) : this.realPut(o); },
+  del(o) { return SIM.id && o.k !== "sim" && simDoc() ? simDel(o) : this.realDel(o); },
+  realPut(o) { o = JSON.parse(JSON.stringify(immFix(o))); Hist.rec(o.k, o.id, this.d[o.k][o.id], o); this.d[o.k][o.id] = o; this.emit(); return this.w(o.id, () => this.col.doc(o.id).set(o)); },
+  realDel(o) { Hist.rec(o.k, o.id, this.d[o.k]?.[o.id], null); delete this.d[o.k][o.id]; this.emit(); return this.w(o.id, () => this.col.doc(o.id).delete()); },
+  async bulk(list, prog) { if (SIM.id && simDoc() && list.some(([, o]) => o.k !== "sim" && !SIM_KINDS.includes(o.k))) return simBlock();
+    for (let i = 0; i < list.length; i++) { const [op, o] = list[i]; await (op === "del" ? this.del(o) : this.put(o)); if (this.col) await sleep(110); prog && prog(i+1, list.length); } },
 };
-const A = () => Store.d;
+const A = () => SIM.id && Store.d.sim?.[SIM.id] ? simView() : Store.d;
 const S = () => A().set.set_main || {};
+
+/* ============ Simuler (v103) : le « Pécule bis » ============
+   Un scénario {k:"sim", id, name, color, at, ops} ne garde que tes écarts sur l'échéancier et les budgets (sch, bdg, bud), jamais une copie :
+   ils s'appliquent toujours à ta vraie gestion du moment, qui reste la seule enregistrée comme telle.
+   Un écart : {k, id, add: document} (ajouté), {k, id, del: true} (supprimé) ou {k, id, set: {champ: valeur}, was: {champ: valeur réelle d'alors}, uns: [champs retirés]} (modifié).
+   En simulation, A() rend « réel + écarts » ; Store.put/del n'écrivent que dans le scénario ; tout le reste (opérations, comptes, pointage…) est refusé.
+   Si la vraie gestion change un champ qu'un écart modifie, ou supprime ce qu'il touche, l'écart « ne s'applique plus » : Pécule ne corrige rien, tu choisis. */
+const SIM_KINDS = ["sch", "bdg", "bud"];
+const SIM = {id: null, vv: null, view: null, warned: 0};
+const SIM_COLORS = [["lilac", "lilas"], ["rose", "rose"], ["butter", "jaune"], ["sky", "bleu"], ["mint", "menthe"], ["peach", "pêche"]];
+const simDoc = id => Store.d.sim?.[id || SIM.id] || null;
+const sims = () => Object.values(Store.d.sim || {}).sort((a, b) => (b.at || "").localeCompare(a.at || ""));
+const sameJ = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+function simApply(base, sc) {
+  const ops = Object.values(sc?.ops || {}), v = {...base};
+  for (const k of SIM_KINDS) if (ops.some(o => o.k === k)) v[k] = {...base[k]};
+  for (const o of ops) {
+    if (!SIM_KINDS.includes(o.k)) continue;
+    const r = base[o.k]?.[o.id];
+    if (o.add) v[o.k][o.id] = o.add;
+    else if (o.del) delete v[o.k][o.id];
+    else if (o.set && r) { const x = {...r, ...o.set}; for (const f of o.uns || []) delete x[f]; v[o.k][o.id] = x; }
+  }
+  return v;
+}
+function simView() { const key = Store.v + "|" + SIM.id; if (SIM.vv !== key) { SIM.view = simApply(Store.d, simDoc()); SIM.vv = key; } return SIM.view; }
+/* « gone » : ce que l'écart touche n'existe plus en vrai ; « changed » : la vraie gestion a changé un champ que l'écart modifie */
+function simStale(o) {
+  if (o.add) return null;
+  const r = Store.d[o.k]?.[o.id]; if (!r) return "gone";
+  if (o.set && Object.keys(o.was || {}).some(f => !sameJ(r[f], o.was[f]))) return "changed";
+  return null;
+}
+function simBlock() {
+  const n = Date.now(); if (n - SIM.warned > 2500) { SIM.warned = n; toast("Simulation : seuls l'échéancier et les budgets se modifient ici. Quitte la simulation pour le reste."); }
+  return Promise.resolve();
+}
+function simSave(sc) { sc = JSON.parse(JSON.stringify(sc)); Store.d.sim[sc.id] = sc; Store.emit(); return Store.w(sc.id, () => Store.col.doc(sc.id).set(sc)); }
+function simRemove(id) { delete Store.d.sim[id]; if (SIM.id === id) { SIM.id = null; SIM.vv = null; } Store.emit(); return Store.w(id, () => Store.col.doc(id).delete()); }
+function simDiff(o) {
+  const r = Store.d[o.k]?.[o.id]; if (!r) return {k: o.k, id: o.id, add: o};
+  const set = {}, was = {}, uns = [];
+  for (const f of new Set([...Object.keys(o), ...Object.keys(r)])) { if (sameJ(o[f], r[f])) continue; if (o[f] === undefined) uns.push(f); else set[f] = o[f]; was[f] = r[f] ?? null; }
+  return Object.keys(was).length ? {k: o.k, id: o.id, set, was, ...(uns.length ? {uns} : {})} : null;
+}
+function simPut(o) {
+  o = JSON.parse(JSON.stringify(immFix(o)));
+  if (o.k === "set") { const r = Store.d.set[o.id] || {}; const ch = [...new Set([...Object.keys(o), ...Object.keys(r)])].filter(f => !sameJ(o[f], r[f])); return ch.every(f => UI_KEYS.has(f)) ? Store.realPut(o) : simBlock(); }
+  if (!SIM_KINDS.includes(o.k)) return simBlock();
+  const sc0 = simDoc(), sc = {...sc0, ops: {...(sc0.ops || {})}}, key = o.k + ":" + o.id, d = simDiff(o);
+  if (d) sc.ops[key] = {...d, at: nowLocal()}; else delete sc.ops[key];
+  sc.at = nowLocal(); return simSave(sc);
+}
+function simDel(o) {
+  if (!SIM_KINDS.includes(o.k)) return simBlock();
+  const sc0 = simDoc(), sc = {...sc0, ops: {...(sc0.ops || {})}}, key = o.k + ":" + o.id, r = Store.d[o.k]?.[o.id];
+  if (r) sc.ops[key] = {k: o.k, id: o.id, del: true, was: {name: r.name ?? null}, at: nowLocal()}; else delete sc.ops[key];
+  sc.at = nowLocal(); return simSave(sc);
+}
+function simEnter(id) { if (!simDoc(id)) return; SIM.id = id; SIM.vv = null; Store.emit(); }
+function simExit() { if (!SIM.id) return; SIM.id = null; SIM.vv = null; Store.emit(); }
+/* calcule f dans le monde d'un scénario (id) ou dans le réel (null), puis revient où on était */
+function withSim(id, f) { const was = SIM.id; SIM.id = id && simDoc(id) ? id : null; try { return f(); } finally { SIM.id = was; } }
+function simNew(name, color) { const sc = {k: "sim", id: uid("sim"), name: (name || "").trim() || "Scénario", color: color || "lilac", ops: {}, created: nowLocal(), at: nowLocal()}; simSave(sc); return sc.id; }
+function simUndo(id, key) { const sc0 = simDoc(id); if (!sc0) return; const sc = {...sc0, ops: {...sc0.ops}}; delete sc.ops[key]; sc.at = nowLocal(); return simSave(sc); }
+/* « Garder » : l'écart reprend les valeurs réelles d'aujourd'hui comme point de départ, ta valeur simulée ne change pas */
+function simKeep(id, key) { const sc0 = simDoc(id), o = sc0?.ops[key], r = o && Store.d[o.k]?.[o.id]; if (!o || !r || !o.set) return;
+  const was = {}; for (const f of Object.keys(o.was || {})) was[f] = r[f] ?? null;
+  const sc = {...sc0, ops: {...sc0.ops, [key]: {...o, was}}}; return simSave(sc); }
 
 /* ============ Filet de sécurité des données (v79) ============
    - l'enregistrement sur l'appareil ne peut plus échouer en silence (Store.saveErr → bandeau rouge) ;
@@ -1882,7 +1989,7 @@ function histLabel(c) {
 }
 
 let memoV = -1; const memoM = new Map();
-const memo = (key, fn) => { if (memoV !== Store.v) { memoM.clear(); memoV = Store.v; } if (!memoM.has(key)) memoM.set(key, fn()); return memoM.get(key); };
+const memo = (key, fn) => { const v = Store.v + "|" + (SIM.id || ""); if (memoV !== v) { memoM.clear(); memoV = v; } if (!memoM.has(key)) memoM.set(key, fn()); return memoM.get(key); };
 
 /* Toasts */
 const Toasts = { list: [], ls: new Set() };
@@ -3490,43 +3597,135 @@ function MonthClose({k: k0}) {
     </main>`;
 }
 
-/* ============ Simulateur « et si » ============ */
-function SimSheet({close}) {
-  const t = today();
-  const cash = accList().filter(inCash);
-  const [items, setItems] = useState([{name: "Achat", amt: "", date: addDays(t, 7), account: cash[0]?.id, rep: false}]);
-  const [hz, setHz] = useState("eonm");
-  const end = hz === "eom" ? eom(ym(t)) : hz === "3m" ? eom(ymAdd(ym(t), 3)) : eom(ymAdd(ym(t), 1));
-  const ids = cash.map(a => a.id);
-  const base = dailySeries(ids, addDays(t, -7), end);
-  const sims = items.map(x => ({...x, v: calc(x.amt)})).filter(x => !isNaN(x.v) && x.v && x.date && ids.includes(x.account));
-  const evs = []; for (const x of sims) { let d = x.date, g = 0; while (d <= end && g++ < 60) { evs.push([d, x.v]); if (!x.rep) break; d = addMonths(d, 1, Number(x.date.slice(8))); } }
-  const sim = base.map(([d, v]) => [d, r2(v + evs.filter(e => e[0] <= d).reduce((s, e) => s + e[1], 0))]);
-  const minOf = ser => ser.filter(p => p[0] >= t).reduce((m, p) => p[1] < m[1] ? p : m, [t, Infinity]);
-  const mb = minOf(base), ms = minOf(sim), endB = base[base.length - 1][1], endS = sim[sim.length - 1][1];
-  const W = 340, H = 150, all = [...base, ...sim].map(p => p[1]); let mn = Math.min(...all), mx = Math.max(...all); const pd = (mx - mn) * .12 || 50; mn -= pd; mx += pd;
-  const X = i => i * W / (base.length - 1), Y = v => 10 + (H - 32) * (1 - (v - mn) / (mx - mn));
-  const set = (i, o) => setItems(items.map((x, j) => j === i ? {...x, ...o} : x));
-  return html`<${Sheet} title="Et si…" close=${close} left=${html`<button class="link" onClick=${close}>Fermer</button>`}>
-    <div class="help">Ajoute une dépense (montant négatif, ex. −800) ou une rentrée hypothétique : rien n'est enregistré, tu vois juste l'effet sur tes comptes du quotidien.</div>
-    ${items.map((x, i) => html`<div class="card pad" style="display:flex;flex-direction:column;gap:8px">
-      <div style="display:flex;gap:8px"><input aria-label="Nom" value=${x.name} onInput=${e => set(i, {name: e.target.value})} /><input aria-label="Montant" inputmode="decimal" placeholder="−800" value=${x.amt} onInput=${e => set(i, {amt: e.target.value})} style="width:110px;text-align:right;font-weight:700" /><button class="ibtn plain" aria-label="Retirer" onClick=${() => setItems(items.filter((_, j) => j !== i))}><${Ic} n="x" s=${16} /></button></div>
-      <div class="grid2"><input type="date" aria-label="Date" value=${x.date} onInput=${e => set(i, {date: e.target.value})} /><${AccSelect} v=${x.account} set=${v => set(i, {account: v})} /></div>
-      <${Toggle} on=${x.rep} set=${v => set(i, {rep: v})} label="Tous les mois" /></div>`)}
-    <button class="link" style="align-self:flex-start" onClick=${() => setItems([...items, {name: "Dépense", amt: "", date: addDays(t, 14), account: cash[0]?.id, rep: false}])}>+ Ajouter une ligne</button>
-    <${Seg} v=${hz} set=${setHz} opts=${[["eom", "Fin du mois"], ["eonm", "Mois prochain"], ["3m", "3 mois"]]} />
-    <section class="card pad">
-      <svg class="chart" viewBox=${`0 0 ${W} ${H}`} role="img" aria-label="Solde avec et sans la simulation">
-        ${mn < 0 && mx > 0 && html`<line x1="0" x2=${W} y1=${Y(0)} y2=${Y(0)} stroke="var(--neg)" stroke-dasharray="3 4" opacity=".6" />`}
-        <path d=${smoothPath(base.map((p, i) => [X(i), Y(p[1])]))} fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="4 4" />
-        <path d=${smoothPath(sim.map((p, i) => [X(i), Y(p[1])]))} fill="none" stroke="var(--accent)" stroke-width="2.6" />
-        <text x="2" y=${H - 6}>${dayShort(base[0][0])}</text><text x=${W - 2} y=${H - 6} text-anchor="end">${dayShort(end)}</text>
-      </svg>
-      <div class="legend" style="margin:6px 0 10px"><span><i style="background:var(--accent)"></i>avec la simulation</span><span><i style="background:var(--muted)"></i>sans</span></div>
-      <div class="kv"><span>Solde le ${dayShort(end)}</span><span>${fmt(endS)} <span class="muted" style="font-weight:500">(${fmt(endS - endB, true)})</span></span></div>
-      <div class="kv"><span>Point le plus bas</span><span class=${ms[1] < 0 ? "bad" : ""}>${fmt(ms[1])} le ${dayShort(ms[0])}</span></div>
-      ${ms[1] < 0 && mb[1] >= 0 && html`<div class="help" style="color:var(--neg);margin-top:6px">Avec cette dépense, tes comptes passeraient à découvert le ${dayShort(ms[0])}.</div>`}
+/* ============ Simuler (v103) : écrans du « Pécule bis » (maquette « bac à sable » validée le 4 déc. 2026) ============
+   Réglages › Simuler : tes scénarios, « Entrer » ; en simulation, une barre de la couleur du scénario au-dessus du menu (« Quitter »),
+   tes écrans habituels avec tes écarts, et « Ce que j'ai changé » : le résultat face au réel et chaque écart, annulable un par un. */
+const simTag = (k, id) => { const o = SIM.id && simDoc()?.ops?.[k + ":" + id]; if (!o || o.del) return ""; const e = k === "bdg" ? "" : "e";
+  return html`<span class=${"simtag " + (o.add ? "add" : simStale(o) ? "warn" : "mod")}>${o.add ? "ajouté" + e : simStale(o) ? "à revoir" : "modifié" + e}</span>`; };
+function simFigures(full) {
+  return memo("simfig" + (full ? 1 : 0), () => {
+    const t = today(), main = mainAcc(), a = main ? A().acc[main] : null;
+    const rest = a && a.type !== "pret" && a.type !== "carte" ? glanceState(main).eomB : null;
+    if (!full) return {main, rest};
+    const ids = accList().filter(x => x.type !== "pret").map(x => x.id);
+    const ser = ids.length ? dailySeries(ids, t, addMonths(t, 36)).filter(p => p[0] >= t) : [];
+    let low = ser[0] || null; for (const p of ser) if (p[1] < low[1]) low = p;
+    return {main, rest, ser, low, last: ser[ser.length - 1] || null};
+  });
+}
+const SIM_KL = {sch: ["Échéance", "e"], bdg: ["Budget", ""], bud: ["Enveloppe", "e"]};
+function simInfo(o) {
+  const r = Store.d[o.k]?.[o.id], doc = o.add || (r ? (o.set ? {...r, ...o.set} : r) : null), [kl, e] = SIM_KL[o.k] || ["Élément", ""];
+  const nm = d => o.k === "bud" ? capF(lineName(normLine(d))) + (A().bdg[d.budget] ? " · " + A().bdg[d.budget].name : "") : d.name || "Sans nom";
+  const name = doc ? nm(doc) : o.was?.name || "Élément supprimé";
+  const det = [];
+  if (o.set) for (const f of Object.keys(o.set)) {
+    if (f === "amount") det.push(fmt(o.was[f], o.k === "sch") + " → " + fmt(o.set[f], o.k === "sch"));
+    else if (f === "next") det.push("prochaine le " + dayY(o.set[f]));
+    else if (f === "freq" && o.set[f]) det.push(freqLabel(o.set[f]).toLowerCase());
+    else if (f === "end") det.push(o.set[f] ? "jusqu'au " + dayY(o.set[f]) : "sans date de fin");
+    else if (f === "left") det.push(o.set[f] != null ? "encore " + o.set[f] + " fois" : "sans limite");
+    else if (f === "paused") det.push(o.set[f] ? "suspendue" : "reprise");
+    else if (f === "account") det.push("sur " + accName(o.set[f]));
+    else if (f === "name") det.push("renommé" + e);
+  }
+  if (o.add && o.k === "sch" && doc) det.push(doc.left === 1 ? "une seule fois, le " + dayY(doc.next) : freqLabel(doc.freq).toLowerCase() + " dès le " + dayY(doc.next));
+  const v = o.k === "bdg" || !doc ? null : doc.amount;
+  return {name, sub: kl + " " + (o.add ? "ajouté" : o.del ? "supprimé" : "modifié") + e + (det.length ? " · " + det.join(" · ") : ""), v, signed: o.k === "sch", kind: o.add ? "add" : o.del ? "del" : "mod"};
+}
+function simStaleText(o) {
+  const r = Store.d[o.k]?.[o.id];
+  if (simStale(o) === "gone") return "Elle n'existe plus dans ta vraie gestion : cet écart ne s'applique plus.";
+  const fs = Object.keys(o.was || {}).filter(f => !sameJ(r[f], o.was[f]));
+  const how = fs.includes("amount") ? " (" + fmt(o.was.amount, o.k === "sch") + " → " + fmt(r.amount, o.k === "sch") + ")" : "";
+  return "En vrai, elle a changé depuis" + how + ". Ton écart (" + (o.set.amount != null ? fmt(o.set.amount, o.k === "sch") : "tes réglages") + ") ne s'applique plus tel quel : que veux-tu en faire ?";
+}
+function simAdjust(o, close) { close(); setTimeout(() => { if (o.k === "sch") SHEET.open({type: "schDetail", id: o.id}); else if (o.k === "bud") NAV.push({v: "line", id: o.id}); else NAV.push({v: "budget", id: o.id}); }, 30); }
+function SimList({close}) {
+  const list = sims();
+  const [name, setName] = useState(""), [col, setCol] = useState(SIM_COLORS[list.length % SIM_COLORS.length][0]);
+  const go = id => { simEnter(id); close(); setTimeout(() => NAV.tab("echeancier"), 30); };
+  const create = () => go(simNew(name.trim() || "Scénario " + (list.length + 1), col));
+  const real = withSim(null, () => simFigures(false));
+  return html`<${Sheet} title="Simuler" close=${close} left=${html`<button class="link" onClick=${close}>Fermer</button>`}>
+    <div class="card pad" style="font-size:14px;line-height:1.45"><b>Un scénario, c'est ta vraie gestion plus tes écarts.</b> <span class="muted">Il suit ta gestion du moment ; dedans, tu modifies librement l'échéancier et les budgets pour voir ce que ça donnerait. Tes vrais comptes ne bougent jamais.</span></div>
+    ${list.length > 0 && html`<div class="sec-h" style="margin-top:4px"><h2>Mes scénarios</h2>${real.rest != null && html`<span class="muted">en vrai : ${fmt0(real.rest)} à dépenser</span>`}</div>`}
+    ${list.map(sc => { const ops = Object.values(sc.ops || {}), n = ops.length, st = ops.filter(simStale).length, f = withSim(sc.id, () => simFigures(false));
+      return html`<button class=${"simcard p-" + (sc.color || "lilac") + (SIM.id === sc.id ? " on" : "")} onClick=${() => go(sc.id)}>
+        <span class="grow" style="min-width:0"><span class="sc-n">${sc.name}</span><span class="sc-s">${n ? n + " écart" + (n > 1 ? "s" : "") : "aucun écart pour l'instant"}${f.rest != null && n ? " · " + fmt0(f.rest) + " à dépenser" : ""}</span>${st > 0 && html`<span class="sc-w">${st > 1 ? st + " écarts ne s'appliquent plus" : "1 écart ne s'applique plus"}</span>`}</span>
+        <span class="sc-go">${SIM.id === sc.id ? "Tu y es" : "Entrer ›"}</span></button>`; })}
+    <section class="card pad" style="display:flex;flex-direction:column;gap:12px">
+      <h2 style="margin:0;font-size:17px">Nouveau scénario</h2>
+      <${Field} label="Nom" id="sim-n"><input id="sim-n" value=${name} placeholder=${"Ex. : Achat appart, Loyer à 2 100 €"} onInput=${e => setName(e.target.value)} /></${Field}>
+      <div class="field"><span class="lb">Couleur</span><div style="display:flex;gap:10px;flex-wrap:wrap">${SIM_COLORS.map(([c, l]) => html`<button type="button" class=${"simsw p-" + c + (col === c ? " on" : "")} aria-label=${"Couleur " + l} aria-pressed=${col === c ? "true" : "false"} onClick=${() => setCol(c)}></button>`)}</div></div>
+      <button class="btn pri" onClick=${create}>Créer et entrer</button>
     </section>
+  </${Sheet}>`;
+}
+function SimBar() {
+  const sc = simDoc(); if (!SIM.id || !sc) return null;
+  const ops = Object.values(sc.ops || {}), n = ops.length, st = ops.some(simStale);
+  return html`<div class=${"simbar p-" + (sc.color || "lilac")} role="region" aria-label="Simulation en cours">
+    <${Ic} n="magic" s=${18} />
+    <button class="simbar-t" onClick=${() => SHEET.open({type: "simchg"})}><b>Simulation · ${sc.name}</b><span>${n ? n + " écart" + (n > 1 ? "s" : "") + (st ? " · à revoir" : "") + " · voir le résultat" : "tes vrais comptes ne bougent pas"}</span></button>
+    <button class="simbar-q" onClick=${() => { simExit(); toast("Retour à ta vraie gestion"); }}>Quitter</button></div>`;
+}
+function SimChart({real, sim}) {
+  const W = 320, H = 118, step = Math.max(1, Math.round(real.length / 60));
+  const pick = ser => ser.filter((p, i) => i % step === 0 || i === ser.length - 1);
+  const a = pick(real), b = pick(sim); if (a.length < 2 || b.length < 2) return null;
+  const all = [...a, ...b].map(p => p[1]); let mn = Math.min(...all), mx = Math.max(...all); const pd = (mx - mn) * .1 || 50; mn -= pd; mx += pd;
+  const X = (i, n) => i * W / (n - 1), Y = v => 6 + (H - 12) * (1 - (v - mn) / (mx - mn));
+  return html`<svg class="chart" viewBox=${`0 0 ${W} ${H}`} role="img" aria-label="Tous tes comptes sur 3 ans, en vrai et dans le scénario" style="width:100%;height:auto;display:block">
+    ${mn < 0 && mx > 0 && html`<line x1="0" x2=${W} y1=${Y(0)} y2=${Y(0)} stroke="var(--neg)" stroke-dasharray="3 4" opacity=".7" />`}
+    <path d=${smoothPath(a.map((p, i) => [X(i, a.length), Y(p[1])]))} fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="2" stroke-dasharray="5 5" />
+    <path d=${smoothPath(b.map((p, i) => [X(i, b.length), Y(p[1])]))} fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+  </svg>`;
+}
+function SimChanges({close}) {
+  const sc = simDoc();
+  const [ren, setRen] = useState(null);
+  if (!sc) return html`<${Sheet} title="Ce que j'ai changé" close=${close} left=${html`<button class="link" onClick=${close}>Fermer</button>`}><div class="card"><div class="empty"><b>Aucune simulation en cours</b>Réglages › Simuler pour entrer dans un scénario.</div></div></${Sheet}>`;
+  const real = withSim(null, () => simFigures(true)), sim = withSim(sc.id, () => simFigures(true));
+  const ops = Object.entries(sc.ops || {}).sort((x, y) => (y[1].at || "").localeCompare(x[1].at || ""));
+  const stale = ops.filter(([, o]) => simStale(o));
+  const fam = sc.color || "lilac";
+  const quit = () => { close(); simExit(); toast("Retour à ta vraie gestion"); };
+  return html`<${Sheet} title="Ce que j'ai changé" close=${close} left=${html`<button class="link" onClick=${close}>Fermer</button>`}>
+    <section class=${"simres p-" + fam}>
+      <div class="simres-g">
+        ${sim.rest != null && html`<div><div class="l">À dépenser · ${accName(sim.main)}</div><div class=${"v" + (sim.rest < 0 ? " bad" : "")}>${fmt0(sim.rest)}</div><div class="s">en vrai : ${fmt0(real.rest)}</div></div>`}
+        ${sim.low && html`<div><div class="l">Au plus bas, tous comptes</div><div class=${"v" + (sim.low[1] < 0 ? " bad" : "")}>${fmt0(sim.low[1])}</div><div class="s">le ${dayY(sim.low[0])}${sim.low[1] < 0 ? " · à découvert" : ""}</div></div>`}
+      </div>
+      ${sim.ser.length > 1 && html`<${SimChart} real=${real.ser} sim=${sim.ser} />
+      <div class="simres-x"><span>${dayY(sim.ser[0][0])}</span><span>⋯ en vrai · ━ scénario</span><span>${dayY(sim.last[0])}</span></div>
+      <div class="s">Dans 3 ans, tous comptes : <b>${fmt0(sim.last[1])}</b> (en vrai : ${fmt0(real.last[1])})</div>`}
+    </section>
+    ${stale.map(([key, o]) => { const i = simInfo(o), gone = simStale(o) === "gone";
+      return html`<section class="simwarn" role="alert"><div style="display:flex;gap:10px;align-items:flex-start"><${Ic} n="info" s=${19} /><div><b>${i.name} : cet écart ne s'applique plus</b><div>${simStaleText(o)}</div></div></div>
+        <div class="simwarn-b">${!gone && html`<button onClick=${() => simKeep(sc.id, key)}>Garder</button><button onClick=${() => simAdjust(o, close)}>Ajuster</button>`}<button onClick=${() => simUndo(sc.id, key)}>Retirer</button></div></section>`; })}
+    <div class="sec-h" style="margin-top:4px"><h2>${ops.length ? ops.length + " écart" + (ops.length > 1 ? "s" : "") : "Aucun écart"}</h2></div>
+    ${!ops.length ? html`<div class="card"><div class="empty"><b>Rien de changé pour l'instant</b>Modifie l'échéancier ou un budget : chaque changement apparaîtra ici, annulable d'un geste.</div></div>`
+      : html`<div class="card">${ops.map(([key, o]) => { const i = simInfo(o);
+        return html`<div class="row" style="min-height:62px"><span class=${"simdot " + i.kind}></span><span class="grow" style="min-width:0"><div class="t1" style=${"white-space:normal" + (i.kind === "del" ? ";text-decoration:line-through" : "")}>${i.name}</div><div class="t2" style="white-space:normal">${i.sub}</div></span>
+          ${i.v != null && html`<span class=${"amt" + (i.signed && i.v > 0 ? " pos" : "")} style=${"font-size:15px" + (i.kind === "del" ? ";text-decoration:line-through;opacity:.6" : "")}>${fmt(i.v, i.signed)}</span>`}
+          <button class="ibtn plain" aria-label=${"Annuler cet écart : " + i.name} onClick=${() => simUndo(sc.id, key)}><${Ic} n="undo" s=${17} /></button></div>`; })}</div>`}
+    <button class="btn pri" onClick=${quit}>Quitter la simulation</button>
+    ${ren == null ? html`<div style="display:flex;gap:10px"><button class="btn" style="flex:1" onClick=${() => setRen(sc.name)}>Renommer</button><button class="btn danger" style="flex:1" onClick=${() => confirmIt("Supprimer « " + sc.name + " » ?", "Le scénario et ses écarts disparaissent. Ta vraie gestion ne change pas.", "Supprimer", () => { close(); simRemove(sc.id); toast("Scénario supprimé"); })}>Supprimer</button></div>`
+      : html`<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><${Field} label="Nom du scénario" id="sim-r"><input id="sim-r" value=${ren} onInput=${e => setRen(e.target.value)} /></${Field}><button class="btn pri" onClick=${() => { if (ren.trim()) simSave({...sc, name: ren.trim()}); setRen(null); }}>Enregistrer le nom</button></div>`}
+  </${Sheet}>`;
+}
+/* + en simulation : pas d'opération (ta vraie gestion), seulement l'échéancier et les budgets */
+function SimAdd({close}) {
+  const go = s => { close(); setTimeout(() => SHEET.open(s), 30); };
+  const sc = simDoc();
+  return html`<${Sheet} title=${"Ajouter dans « " + (sc?.name || "la simulation") + " »"} close=${close}>
+    <div class="card">
+      <button class="row" onClick=${() => go({type: "op", kind: "sch", preset: {once: true}})}><span class="ic sm p-peach" style="background:var(--pb);color:var(--pi)"><${Ic} n="tag" s=${18} /></span><span class="grow"><div class="t1">Une dépense ou une rentrée, une seule fois</div><div class="t2">un achat, un apport, une prime…</div></span><span class="muted">›</span></button>
+      <button class="row" onClick=${() => go({type: "op", kind: "sch"})}><span class="ic sm p-sky" style="background:var(--pb);color:var(--pi)"><${Ic} n="cal" s=${18} /></span><span class="grow"><div class="t1">Une échéance qui revient</div><div class="t2">un crédit, un loyer, un abonnement…</div></span><span class="muted">›</span></button>
+      <button class="row" onClick=${() => go({type: "bdg"})}><span class="ic sm p-mint" style="background:var(--pb);color:var(--pi)"><${Ic} n="target" s=${18} /></span><span class="grow"><div class="t1">Un budget</div><div class="t2">une enveloppe de plus</div></span><span class="muted">›</span></button>
+    </div>
+    <div class="help">Les opérations restent celles de ta vraie gestion : la simulation ne change que l'échéancier et les budgets.</div>
   </${Sheet}>`;
 }
 
@@ -3574,7 +3773,7 @@ function CashSheet({close}) {
         ${ci.bud > 0 && html`<span>Autres budgets à dépenser</span><span class="v">${fmt(-ci.bud)}</span>`}
         ${ci.useCards && html`<span>Encours cartes, débit le mois prochain</span><span class="v">${fmt(-ci.cards)}</span>`}
       </div></section>
-    <button class="btn pri" onClick=${() => { close(); setTimeout(() => SHEET.open({type: "sim"}), 30); }}>🔮 Et si… simuler une dépense</button>
+    <button class="btn pri" onClick=${() => { close(); setTimeout(() => SHEET.open({type: "sims"}), 30); }}>Simuler : et si… ?</button>
   </${Sheet}>`;
 }
 /* ============ Vue d'ensemble ============ */
@@ -4870,7 +5069,7 @@ function SchWizard({acc, preset, close}) {
   const [f, setF] = useState(() => ({mode: md0, name: P0.name || "", amt: P0.amount ? amtStr(Math.abs(P0.amount)) : "", cat: sp.to ? null : sp.cat || null, from: from0, to: sp.to || "", allC: false,
     fk: fk0, on: fq0 && fk0 === "o" ? String(fq0.n || 1) : "2", ou: fq0 && fk0 === "o" ? fq0.u : "w",
     day: day0 ? (SW_DAYS.includes(day0) ? day0 : "o") : null, dayT: day0 ? String(day0) : "", start: day0 ? nx0.slice(0, 7) : null, sOth: !!day0 && ![k0, k1].includes(nx0.slice(0, 7)), date: nx0 && !day0 ? nx0 : t,
-    endK: "none", end: "", left: "", offM: []}));
+    endK: preset?.once ? "count" : "none", end: "", left: preset?.once ? "1" : "", offM: []}));
   const set = o => setF(x => ({...x, ...o}));
   const [st, setSt] = useState(filled ? 3 : md0 ? 1 : 0), [err, setErr] = useState("");
   const M = f.mode || "expense", fam = M === "income" ? "mint" : M === "transfer" ? "sky" : "peach";
@@ -5847,7 +6046,7 @@ function Schedules() {
     }
     return html`<button class="row" style=${"min-height:64px" + (isDead ? ";opacity:.55" : "")} onClick=${() => SHEET.open({type: "schDetail", id: x.id, aid: sel})}>
       <span class="dcirc">${mode === "m" ? html`<b>${dayLbl(dayOf(x))}</b>` : np && !isDead ? html`<b>${Number(np.slice(8))}</b><span>${monthShort(np)}</span>` : html`<b>–</b>`}</span>
-      <span class="grow"><div class="t1">${x.name}</div><div class="t2">${bits.join(" · ")}</div></span>
+      <span class="grow"><div class="t1">${x.name}${simTag("sch", x.id)}</div><div class="t2">${bits.join(" · ")}</div></span>
       <span class=${"amt" + (v > 0 ? " pos" : "")} style="font-size:15px">${fmt(v, true)}</span></button>`; };
   /* calculé par Pécule : prochain montant et date */
   const occ = sel ? occurrences(addDays(t, 70)) : [];
@@ -5865,6 +6064,7 @@ function Schedules() {
   const later = [calc.some(c => c.k[0] === "c") ? (calc.filter(c => c.k[0] === "c").length > 1 ? "les dépenses des cartes" : "les dépenses de la carte") : "", calc.some(c => c.k[0] === "h") ? "le 50/50" : "", calc.some(c => c.k[0] === "l") ? "la mensualité du prêt" : ""].filter(Boolean);
   const laterTxt = later.length ? "Avant " + (later.length > 1 ? later.slice(0, -1).join(", ") + " et " + later[later.length - 1] : later[0]) + ", calculés à part (en bas)." : "";
   const sa = sel && A().acc[sel], fam = sa ? accFam(sa) : "sky";
+  const simGone = SIM.id && simDoc() ? Object.values(simDoc().ops || {}).filter(o => o.k === "sch" && o.del).map(o => Store.d.sch[o.id]).filter(x => x && sel && inv(x, sel)) : [];
   return html`
     <${Top} title="Échéancier" sub="Ce qui revient, mois après mois" right=${html`<button class="ibtn" aria-label="Importer un échéancier" onClick=${() => SHEET.open({type: "schedImport"})}><${Ic} n="import" /></button>`} />
     <main class="scr wide dash sch2" style="gap:16px">
@@ -5886,6 +6086,7 @@ function Schedules() {
         ${days.map(d => html`<div><div class="sec-h"><h2>${d === 1 ? "Le 1er du mois" : "Le " + d}</h2></div><div class="card">${monthly.filter(x => dayOf(x) === d).sort(cmpAmt).map(x => html`<${Row} x=${x} mode="m" key=${x.id} />`)}</div></div>`)}
         ${others.length > 0 && html`<div><div class="sec-h"><h2>${yearly ? "Une fois par an" : "Autres rythmes"}</h2></div><div class="card">${others.map(x => html`<${Row} x=${x} mode="other" key=${x.id} />`)}</div></div>`}
         ${dead.length > 0 && html`<div><div class="sec-h"><h2>Suspendues ou terminées</h2></div><div class="card">${dead.map(x => html`<${Row} x=${x} mode="dead" key=${x.id} />`)}</div></div>`}
+        ${simGone.length > 0 && html`<div><div class="sec-h"><h2>Supprimées dans ce scénario</h2></div><div class="card">${simGone.map(x => html`<div class="row" style="min-height:64px" key=${x.id}><span class="grow"><div class="t1" style="text-decoration:line-through;color:var(--muted)">${x.name}<span class="simtag del">supprimée</span></div><div class="t2">${what(x)} · ${freqLabel(x.freq).toLowerCase()}</div></span><span class="amt" style="font-size:15px;text-decoration:line-through;opacity:.6">${fmt(amtFor(x, sel), true)}</span><button class="btn sm" style="margin-left:6px" onClick=${() => simUndo(SIM.id, "sch:" + x.id)}>Rétablir</button></div>`)}</div></div>`}
       </div>
       ${!accs.length && html`<div class="card dash-full"><div class="empty"><b>Rien de prévu</b>Ajoute ton salaire, ton loyer, tes abonnements… avec le bouton +.</div></div>`}
     </main>`;
@@ -6624,7 +6825,7 @@ function Reports() {
       <section><div class="sec-h"><h2>Aller plus loin</h2></div>
         <div class="card">
           <button class="row" onClick=${() => NAV.push({v: "close"})}><span class="ic sm" style="background:var(--surface2)"><${Ic} n="cal" s=${18} /></span><span class="grow"><div class="t1">Bilan du mois</div><div class="t2">le mois écoulé en une page</div></span><span class="muted">›</span></button>
-          <button class="row" onClick=${() => SHEET.open({type: "sim"})}><span class="ic sm" style="background:var(--surface2)"><${Ic} n="magic" s=${18} /></span><span class="grow"><div class="t1">Et si… ?</div><div class="t2">simuler une dépense, une hausse de salaire</div></span><span class="muted">›</span></button>
+          <button class="row" onClick=${() => SHEET.open({type: "sims"})}><span class="ic sm" style="background:var(--surface2)"><${Ic} n="magic" s=${18} /></span><span class="grow"><div class="t1">Simuler</div><div class="t2">${SIM.id && simDoc() ? "en cours : " + simDoc().name : sims().length ? sims().length + " scénario" + (sims().length > 1 ? "s" : "") + " · loyer, achat, crédit…" : "et si… ? un loyer, un achat, un crédit"}</div></span><span class="muted">›</span></button>
           <button class="row" onClick=${() => NAV.push({v: "repMine"})}><span class="ic sm" style="background:var(--surface2)"><${Ic} n="layers" s=${18} /></span><span class="grow"><div class="t1">Mes rapports</div><div class="t2">tes vues sur mesure</div></span><span class="muted">›</span></button>
         </div></section>
     </main>`;
@@ -7587,7 +7788,9 @@ function SheetHost({s, close}) {
     case "drafts": return html`<${DraftsSheet} ...${p} />`;
     case "quick": return html`<${QuickSheet} ...${p} />`;
     case "interpret": return html`<${ConfirmSheet} ...${p} />`;
-    case "sim": return html`<${SimSheet} ...${p} />`;
+    case "sim": case "sims": return html`<${SimList} ...${p} />`;
+    case "simchg": return html`<${SimChanges} ...${p} />`;
+    case "simadd": return html`<${SimAdd} ...${p} />`;
     case "jointSetup": return html`<${JointSetup} ...${p} />`;
     case "jointTransfer": return html`<${JointTransfer} ...${p} />`;
     case "claudeCat": return html`<${ClaudeCatSheet} ...${p} />`;
@@ -7674,17 +7877,19 @@ function App() {
   if (S().pin && UNLOCKED !== S().pin) return html`<${LockScreen} onOk=${() => setV(x => x + 1)} />`;
   const top = stack[stack.length - 1];
   const content = top ? html`<${View} v=${top} key=${stack.length} />` : tab === "comptes" ? html`<${Accounts} />` : tab === "echeancier" ? html`<${Schedules} />` : tab === "budgets" ? html`<${Budgets} />` : tab === "analyses" ? html`<${Reports} />` : tab === "prev" ? html`<${Previsions} />` : tab === "mes" ? html`<${AccListView} asTab />` : html`<${Accounts} />`;
-  return html`<div class="app">
+  const simOn = !!(SIM.id && simDoc());
+  return html`<div class=${"app" + (simOn ? " simon" : "")} style=${simOn ? "--simc:var(--pi-" + (simDoc().color || "lilac") + ")" : ""}>
     ${Store.saveErr && html`<${SaveErrBar} />`}
     ${content}
-    <nav class="tabbar" aria-label="Navigation"><div class="tabbar-in"><div class="side side-brand" aria-hidden="true">Pécule</div>${[...TABS.slice(0, 2), null, ...TABS.slice(2), "sep", ...TABS_SIDE].map(x => x === "sep" ? html`<div class="side side-sep"></div>` : x ? (([k, l, ic, side]) => html`<button class=${"tab" + (side ? " side" : "") + (tab === k && !top ? " on" : "")} aria-current=${tab === k && !top ? "page" : null} onClick=${() => NAV.tab(k)}><${Ic} n=${ic} s=${22} />${l}</button>`)(x) : html`<div class="tab-plus" style="position:relative"><button aria-label="Saisir" onClick=${() => SHEET.open({type: "quick", ...(top && top.v === "acc" ? {acc: top.id} : {})})}><${Ic} n="plus" s=${22} w=${2.6} /><span class="plus-l" aria-hidden="true">Saisir</span></button></div>`)}</div></nav>
+    <${SimBar} />
+    <nav class="tabbar" aria-label="Navigation"><div class="tabbar-in"><div class="side side-brand" aria-hidden="true">Pécule</div>${[...TABS.slice(0, 2), null, ...TABS.slice(2), "sep", ...TABS_SIDE].map(x => x === "sep" ? html`<div class="side side-sep"></div>` : x ? (([k, l, ic, side]) => html`<button class=${"tab" + (side ? " side" : "") + (tab === k && !top ? " on" : "")} aria-current=${tab === k && !top ? "page" : null} onClick=${() => NAV.tab(k)}><${Ic} n=${ic} s=${22} />${l}</button>`)(x) : html`<div class="tab-plus" style="position:relative"><button aria-label=${simOn ? "Ajouter dans la simulation" : "Saisir"} onClick=${() => simOn ? SHEET.open({type: "simadd"}) : SHEET.open({type: "quick", ...(top && top.v === "acc" ? {acc: top.id} : {})})}><${Ic} n="plus" s=${22} w=${2.6} /><span class="plus-l" aria-hidden="true">Saisir</span></button></div>`)}</div></nav>
     ${sheets.map((s, i) => html`<${SheetHost} key=${s.key} s=${s} close=${() => setSheets(x => x.filter(y => y.key !== s.key))} />`)}
     <${ToastHost} />
   </div>`;
 }
 /* 50/50 (v75) : chaque dépense cochée a ses deux lignes (virement vers le joint, ligne de la partenaire), tenues à jour par halfSync */
 let halfT = null;
-Store.sub(() => { if (halfT || Store.bad) return; halfT = setTimeout(() => { halfT = null; try { jointMigrate(); halfCatMigrate(); halfSync(); prSync(); } catch (e) { console.error(e); } }, 60); });
+Store.sub(() => { if (halfT || Store.bad || SIM.id) return; /* en simulation : aucun calcul automatique n'écrit quoi que ce soit */ halfT = setTimeout(() => { halfT = null; try { jointMigrate(); halfCatMigrate(); halfSync(); prSync(); } catch (e) { console.error(e); } }, 60); });
 /* Haut de l'écran : c'est #app qui défile, pas la page */
 function appTop() { const el = document.getElementById("app"); if (el) el.scrollTop = 0; }
 /* iOS décale parfois la page quand le clavier se ferme : on la remet en place pour que la barre du bas reste collée en bas */

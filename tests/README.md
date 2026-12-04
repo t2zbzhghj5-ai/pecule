@@ -86,6 +86,7 @@ reste sur la machine ; rien n'est écrit dans le dépôt (`tests/out/` est ignor
 | `budgets_report` | Report du reste : rien n'est reporté depuis les mois d'avant Pécule ; un dépassement du mois en cours se reporte |
 | `budgets_suivent_les_saisies` | Dépense par carte → budget de sa catégorie ; changer de catégorie change de budget ; rattachement périmé ignoré |
 | `valider_echeance` | Valider une échéance à venir : opération créée, échéancier avancé, soldes inchangés |
+| `simulation_bac_a_sable` | v103, Simuler (« Pécule bis ») : Réglages › Simuler › « Créer et entrer » ; en simulation, échéancier et budgets modifiés dans le scénario (écarts), Prévisions qui suivent, et **aucune écriture dans la vraie gestion** (opérations, pointage, comptes, réglages refusés ; un lot mêlé à une opération refusé en entier ; tous les écrans ouverts) ; « modifiée », « Supprimées dans ce scénario », « Rétablir », + de la simulation ; écart qui ne s'applique plus quand la vraie échéance change (« Garder », retrait) ; « Quitter » ; après rechargement le scénario reste, la simulation non |
 | `echeance_modifiee` | Modifier une échéance : les prévisions suivent |
 | `sauvegarde_aller_retour` | Télécharger la sauvegarde puis la restaurer sur une app vide : tout est identique |
 | `restauration_exacte` | Restaurer depuis Réglages : retour exact à l'état sauvegardé |
