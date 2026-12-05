@@ -402,7 +402,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .simok{display:flex;align-items:center;gap:10px;background:var(--pb);color:var(--pi);border-radius:18px;padding:12px 14px;font-size:14px;font-weight:600}
 .simday{display:flex;align-items:center;gap:10px;background:var(--surface2);border-radius:14px;padding:6px 6px 6px 14px}
 .simday label{font-size:14px;font-weight:600;color:var(--muted);flex:none}
-.simday select{flex:1;min-height:38px;font-weight:700}
+.simday{flex-wrap:wrap}
+.simday select{flex:1 1 120px;min-width:0;min-height:38px;font-weight:700}
+.simday-h{flex:none;font-size:12px;font-weight:600;color:var(--muted);padding:0 4px 4px 0}
+.simday-h.ok{color:var(--pos)}
 .simtg{display:flex;gap:2px;background:var(--surface2);border-radius:999px;padding:3px;flex:none}
 .simtg button{border:0;font:inherit;cursor:pointer;background:none;color:var(--muted);min-height:32px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
 .simtg button.on{background:var(--surface);color:var(--ink)}
@@ -3777,20 +3780,21 @@ function SimPage() {
   const day = a ? (days[a.id] ?? simStopDay(a)) : 0, same = a && day === simStopDay(a);
   const pv = a ? simPoints(a, months, day) : {out: [], now: null, ser: []}, pts = pv.out, ser = pv.ser.filter(p => p[0] <= (pts[pts.length - 1]?.[0] || p[0]));
   const P = daily ? ser : pts, vals = P.map(p => p[1]), lowV = vals.length ? Math.min(...vals) : 0, lowP = P[vals.indexOf(lowV)], last = P[P.length - 1];
-  const dayL = d => d === 0 ? "la fin du mois" : "le " + (d === 1 ? "1er" : d);
+  const dayL = d => d === 0 ? "fin du mois" : "le " + (d === 1 ? "1er" : d);
   return html`<${Top} title="Simuler" back /><main class="scr" style="display:flex;flex-direction:column;gap:18px">
     <section class="simok p-mint" role="status"><${Ic} n="check" s=${20} /><span>Identique à ta compta : aucune hypothèse pour l'instant.</span></section>
     ${!accs.length ? html`<div class="card"><div class="empty"><b>Aucun compte</b>Crée un compte pour voir sa courbe.</div></div>` : html`
     <div class="simpills" role="group" aria-label="Compte">${accs.map(x => html`<button class=${"p-" + accFam(x) + (sel === x.id ? " on" : "")} aria-pressed=${sel === x.id ? "true" : "false"} onClick=${() => setAcc(x.id)}>${x.name}</button>`)}</div>
-    <div class="simseg" role="group" aria-label="Période">${SIM_SPANS.map(m => html`<button class=${months === m ? "on" : ""} aria-pressed=${months === m ? "true" : "false"} onClick=${() => setMonths(m)}>${m} mois</button>`)}</div>
+    <div class="simseg" role="group" aria-label="Période, en mois">${SIM_SPANS.map(m => html`<button class=${months === m ? "on" : ""} aria-pressed=${months === m ? "true" : "false"} aria-label=${m + " mois"} onClick=${() => setMonths(m)}>${months === m ? m + " mois" : m}</button>`)}</div>
     ${a && html`<div class="simday">
       <label for="sim-day">Arrêté au</label>
       <select id="sim-day" value=${String(day)} onChange=${e => setDays(o => ({...o, [a.id]: Number(e.target.value)}))}>
-        ${[...Array.from({length: 28}, (_, i) => i + 1), 0].map(d => html`<option value=${String(d)}>${dayL(d)}${d === simStopDay(a) ? " · Prévisions" : ""}</option>`)}
-      </select></div>`}
+        ${[...Array.from({length: 28}, (_, i) => i + 1), 0].map(d => html`<option value=${String(d)}>${dayL(d)}</option>`)}
+      </select>
+      <span class=${"simday-h" + (same ? " ok" : "")} style="flex-basis:100%">${same ? "comme Prévisions" : html`<button class="link" onClick=${() => setDays(o => ({...o, [a.id]: simStopDay(a)}))}>Prévisions : ${dayL(simStopDay(a))}</button>`}</span></div>`}
     ${a && P.length > 1 && html`<section class="card pad" style="display:flex;flex-direction:column;gap:14px;border-radius:26px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:17px">${a.name}</b>
-        <span class="simtg" role="group" aria-label="Affichage"><button class=${!daily ? "on" : ""} aria-pressed=${!daily ? "true" : "false"} onClick=${() => setDaily(false)}>${day === 0 ? "Fin de mois" : "Chaque " + (day === 1 ? "1er" : day)}</button><button class=${daily ? "on" : ""} aria-pressed=${daily ? "true" : "false"} onClick=${() => setDaily(true)}>Jour par jour</button></span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:17px">${a.name}</b>
+        <span class="simtg" role="group" aria-label="Affichage"><button class=${!daily ? "on" : ""} aria-pressed=${!daily ? "true" : "false"} onClick=${() => setDaily(false)}>${day === 0 ? "Fin de mois" : "Le " + (day === 1 ? "1er" : day)}</button><button class=${daily ? "on" : ""} aria-pressed=${daily ? "true" : "false"} onClick=${() => setDaily(true)}>Jour par jour</button></span></div>
       <${SimAxisChart} ser=${ser} pts=${pts} fam=${fam} months=${months} daily=${daily} key=${sel + months + day + daily} />
       <div class="simstats">
         <div><div class="l">Aujourd'hui</div><b>${fmt0(pv.now ?? ser[0]?.[1] ?? 0)}</b></div>

@@ -3261,7 +3261,7 @@ def simulation_etape1(br, url):
         # la page Simuler : le chiffre affiché « Le … » est la dernière barre, « Au plus bas » la plus basse
         a.js("D.NAV.push({v: 'sim'});"); a.wait(700)
         pg.click('.simpills button:has-text("%s")' % nm); a.wait(250)
-        pg.click('.simseg button:has-text("12 mois")'); a.wait(250)
+        pg.click('.simseg button[aria-label="12 mois"]'); a.wait(250)
         fin = pg.inner_text(".simstats > div:last-child b")
         check(sq(fin) == sq(a.js("const a = D.A().acc[arg]; const o = D.simPoints(a, 12, D.simStopDay(a)).out; return D.fmt0(o[o.length - 1][1]);", acc_id)), "%s : chiffre de fin affiché %s" % (nm, fin))
         # un autre jour d'arrêt (le 10) : les points sont les soldes du 10 de chaque mois
@@ -3276,6 +3276,15 @@ def simulation_etape1(br, url):
     a.js("D.NAV.push({v: 'sim'});"); a.wait(700)
     pg.locator("main svg[role=img]").first.click(position={"x": 200, "y": 80}); a.wait(200)
     check(pg.locator('main [role=status]:has-text(" : ")').count() >= 1, "toucher la courbe devrait afficher le solde du jour")
+    # aucun texte coupé, même sur un petit iPhone (320 px de large)
+    pg.set_viewport_size({"width": 320, "height": 700}); a.wait(400)
+    for _ in range(2):
+        cut = pg.evaluate("""() => { const out = [...document.querySelectorAll('main button, main span, main b, main label, main div')].filter(e => e.textContent.trim() && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > e.parentElement.getBoundingClientRect().right + 1)).map(e => e.textContent.trim().slice(0, 30));
+          const s = document.querySelector('#sim-day'), c = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(s); c.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+          if (c.measureText(s.options[s.selectedIndex].text).width + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) > s.clientWidth) out.push('menu Arrêté au'); return out; }""")
+        check(not cut, "texte coupé à 320 px : %s" % cut)
+        pg.click('.simtg button:has-text("Jour par jour")'); a.wait(200)
+    pg.set_viewport_size({"width": 390, "height": 844}); a.wait(300)
     check(real_docs(a) == real0, "Simuler a modifié la vraie gestion")
     all_screens(a)
     a.close()
