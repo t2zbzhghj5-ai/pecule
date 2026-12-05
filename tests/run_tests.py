@@ -3283,6 +3283,25 @@ def simulation_allegee(br, url):
     pg.click('.sheet .row:has-text("%s")' % other); a.wait(300)
     pg.click('.sheet button:has-text("Retirer de la simulation")'); a.wait(1000)
     check("retirée" in a.body(), "hypothèse « retirée » absente")
+    # le prêt (Comptes › Prêt) : son échéance est calculée par Pécule, elle doit être proposée et compter
+    loan = a.js("return Object.values(D.A().acc).find(x => x.type === 'pret' && x.loan?.payment);")
+    if loan:
+        pg.click('.simadd button:has-text("Changer")'); a.wait(400)
+        check("Échéance " + loan["name"] in pg.inner_text(".sheet"), "l'échéance du prêt n'est pas proposée dans « Changer »")
+        pg.click('.sheet .row:has-text("Échéance %s")' % loan["name"]); a.wait(300)
+        pg.fill("#sh-a", str(loan["loan"]["payment"] + 200)); pg.fill("#sh-f", "2027-02-01")
+        pg.click('.sheet button:has-text("Changer dans la simulation")'); a.wait(1000)
+        check("Échéance " + loan["name"] in a.body(), "hypothèse sur le prêt absente")
+        lf = loan["loan"]["from"]
+        hl = [{"hid": "l1", "t": "chg", "k": "loan", "id": loan["id"], "amount": -(loan["loan"]["payment"] + 200), "was": -loan["loan"]["payment"], "from": "2027-02-01"}]
+        e0, e1 = a.js("const R0 = D.simResult([], 12), R1 = D.simResult(arg[0], 12); return [R0.per[arg[1]].end, R1.per[arg[1]].end];", [hl, lf])
+        check(e1 < e0 - 1000, "mensualité du prêt +200 € dès février : le compte payeur devrait baisser : %s → %s" % (e0, e1))
+        hs = [{"hid": "l2", "t": "del", "k": "loan", "id": loan["id"], "from": "2027-02-01"}]
+        e2 = a.js("return D.simResult(arg[0], 12).per[arg[1]].end;", [hs, lf])
+        check(e2 > e0 + 1000, "prêt arrêté dès février : le compte payeur devrait monter : %s → %s" % (e0, e2))
+        pg.click('.simadd button:has-text("Retirer")'); a.wait(400)
+        check("Échéance " + loan["name"] in pg.inner_text(".sheet"), "l'échéance du prêt n'est pas proposée dans « Retirer »")
+        a.js("D.SHEET.close();"); a.wait(300)
     # ↕ Changer un budget, puis « Trouver »
     if "Trouver" in a.body():
         pg.click(".simverd .go"); a.wait(600)

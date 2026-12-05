@@ -1632,7 +1632,7 @@ function prItems(k) {
       out.push({kind: "sch", id: s.id, name: s.name, acc: s.account, v: r2(-v), smooth: !monthly});
     }
     for (const l of Object.values(D.acc)) { const L = l.loan; if (l.type !== "pret" || !L?.prorata || !L.payment || !accs.has(L.from)) continue;
-      if (L.first && ym(L.first) > k) continue; if (-balance(l.id, {upTo: ps}) <= 0.004 && L.first && L.first < ps) continue;
+      if (L.first && ym(L.first) > k) continue; if (L.stop && ps >= L.stop) continue; if (-balance(l.id, {upTo: ps}) <= 0.004 && L.first && L.first < ps) continue;
       out.push({kind: "loan", id: l.id, name: "Échéance " + l.name, acc: L.from, v: r2(rateAt(L.pays, ps, L.payment))}); }
     for (const b of budgets(true)) { if (!bAccs(b).some(x => accs.has(x))) continue;
       for (const l of linesOf(b.id)) { if (!l.prorata && !b.prorata) continue; const p = periodAt(l, ps) || periodsOf(l, ps, pe)[0]; if (!p) continue;
@@ -1718,7 +1718,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 104;
+const APP_VERSION = 105;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1771,7 +1771,8 @@ const NEWS = {
   101: ["Budgets : sous Vacances, Anniversaires et les autres budgets à plusieurs enveloppes, une ligne par enveloppe, comme les autres budgets : « il reste », la barre, « dépensés sur » et sa date. Touche-la pour son détail."],
   102: ["Fusionner : des opérations de jours différents se fusionnent aussi, et c'est toi qui choisis le jour de la ligne fusionnée. Chaque part garde sa date.", "La fenêtre « Fusionner » montre les opérations du compte jour par jour, une semaine avant et après, avec « Plus tôt » et « Plus tard » : tu coches tout ce qui va ensemble, même ce que tu n'avais pas sélectionné dans la liste."],
   103: ["Nouveau : Simuler, ton « Pécule bis ». Réglages › Simuler : crée un scénario (un nom, une couleur) et entre dedans. Tu y modifies librement l'échéancier et les budgets (supprimer le loyer, ajouter un crédit, une dépense une seule fois…) et les Prévisions suivent. Tes vrais comptes ne bougent jamais.", "Un scénario ne garde que tes écarts : il suit toujours ta vraie gestion. Si elle change ce qu'un écart touchait, Pécule te le signale et c'est toi qui choisis : garder, ajuster ou retirer.", "En simulation, une barre de la couleur du scénario reste au-dessus du menu : touche-la pour « Ce que j'ai changé » (le résultat face au réel, chaque écart annulable), ou « Quitter » pour revenir à la réalité. Remplace l'ancienne fenêtre « Et si… »."],
-  104: ["Simuler, en plus simple : une seule page (Réglages › Simuler). Ajoute une dépense ou une rentrée, retire une échéance, change le montant d'une échéance ou d'un budget : Pécule te répond « Ça passe » ou « Ça ne passe pas », compte par compte, avec la courbe en vrai et avec tes hypothèses.", "Le partage du Joint est refait dans la simulation : si le loyer change, ta part et celle de l'autre personne aussi, comme en vrai.", "« Trouver » : quand ça ne passe pas, baisse tes budgets et un compteur te dit ce qu'il manque encore. Tes scénarios s'enregistrent ; ta vraie gestion ne bouge jamais. Remplace le mode simulation de la version 103."]
+  104: ["Simuler, en plus simple : une seule page (Réglages › Simuler). Ajoute une dépense ou une rentrée, retire une échéance, change le montant d'une échéance ou d'un budget : Pécule te répond « Ça passe » ou « Ça ne passe pas », compte par compte, avec la courbe en vrai et avec tes hypothèses.", "Le partage du Joint est refait dans la simulation : si le loyer change, ta part et celle de l'autre personne aussi, comme en vrai.", "« Trouver » : quand ça ne passe pas, baisse tes budgets et un compteur te dit ce qu'il manque encore. Tes scénarios s'enregistrent ; ta vraie gestion ne bouge jamais. Remplace le mode simulation de la version 103."],
+  105: ["Simuler : l'échéance de ton prêt (calculée par Pécule depuis Comptes › le prêt) est maintenant proposée dans « Changer » et « Retirer », sous « Prêts ». Change la mensualité à partir d'une date, ou arrête-la (prêt soldé, bien vendu) : capital et intérêts sont recalculés, et le partage au prorata aussi."]
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","grp","set","sim","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -1871,10 +1872,13 @@ const schScaled = (r, amt) => { const sp = r.splits || [], tot = sp.reduce((a, x
   return {amount: amt, splits: sp.length <= 1 ? [{...(sp[0] || {cat: null}), amount: amt}] : sp.map(x => ({...x, amount: tot ? r2(x.amount * amt / tot) : r2(amt / sp.length)}))}; };
 const simFirst = (r, from) => { let d = r.next, g = 0; while (d < from && g++ < 800) d = step(d, r.freq, r.anchor); return d; };
 function simBuild(hyps) {
-  const B = Store.d, v = {...B, sch: {...B.sch}, bud: {...B.bud}}, t = today();
+  const B = Store.d, v = {...B, sch: {...B.sch}, bud: {...B.bud}, acc: {...B.acc}}, t = today();
   for (const h of hyps) {
     if (h.t === "add") { const d = h.date && h.date > t ? h.date : t, id = "sch_sim_" + h.hid;
       v.sch[id] = {k: "sch", id, account: h.acc, name: h.name || "Hypothèse", amount: h.amount, splits: [{cat: null, amount: h.amount}], pay: "virement", freq: {n: 1, u: h.every === "y" ? "y" : "m"}, next: d, anchor: Number(d.slice(8)), start: d, end: null, left: h.every === "once" ? 1 : null, auto: false, paused: false, skips: []};
+      continue; }
+    if (h.k === "loan") { const l = B.acc[h.id], L = l?.loan; if (!L) continue; const from = h.from && h.from > t ? h.from : t;
+      v.acc[h.id] = {...l, loan: h.t === "del" ? {...L, stop: from} : {...L, pays: [...(L.pays || []).filter(x => x.from < from), {from, rate: Math.abs(h.amount)}]}};
       continue; }
     const r = B[h.k || "sch"]?.[h.id]; if (!r) continue;
     if (h.t === "del") { if (h.from && r.next && h.from > r.next) v.sch[h.id] = {...r, end: addDays(h.from, -1)}; else delete v.sch[h.id]; continue; }
@@ -1899,10 +1903,14 @@ function simView(hyps) {
 /* ce qu'une hypothèse touche n'existe plus, ou a changé en vrai depuis : Pécule le dit, tu décides (garder ou retirer) */
 function simStale(h) {
   if (h.t === "add") return null;
+  if (h.k === "loan") { const L = Store.d.acc[h.id]?.loan; if (!L) return "gone"; return h.t === "chg" && h.was != null && Math.abs(loanPay(L) - Math.abs(h.was)) > 0.004 ? "changed" : null; }
   const r = Store.d[h.k || "sch"]?.[h.id]; if (!r) return "gone";
   if (h.t === "chg" && h.was != null) { const now = h.k === "bud" ? baseAmt(normLine(r), ym(today()) + "-01") : r.amount; if (Math.abs(now - h.was) > 0.004) return "changed"; }
   return null;
 }
+const loanPay = L => rateAt(L.pays, today(), L.payment);
+/* les prêts (Comptes › le prêt) : leur échéance est calculée par Pécule, elle n'est pas dans l'échéancier */
+const simLoans = () => Object.values(Store.d.acc).filter(l => l.type === "pret" && l.loan?.payment && l.loan.from && l.loan.first && !l.hidden && -balance(l.id) > 0.004);
 const simRecurring = hyps => hyps.some(h => h.t === "del" || h.t === "chg" || (h.t === "add" && h.every !== "once"));
 const monthsTo = (a, b) => Math.max(1, daysBetween(a, b) / 30.44);
 function simResult(hyps, months) {
@@ -2183,7 +2191,7 @@ function occurrences(until) {
       const L = l.loan;
       if (l.type !== "pret" || !L || !L.payment || !L.from || !L.first) continue;
       let d = L.first, paid = 0, g = 0, n = 0; const anchor = Number(L.first.slice(8));
-      while (d <= until && g++ < 480) {
+      while (d <= until && g++ < 480 && !(L.stop && d >= L.stop)) {
         const id = "tx_loan_" + l.id + "_" + ym(d);
         if (!D.tx[id]) {
           const cap = r2(-balance(l.id, {upTo: d}) - paid);
@@ -3615,6 +3623,9 @@ const simNow = l => { const p = periodAt(l, today()); return baseAmt(l, p ? p[0]
 function simHypInfo(h) {
   const st = simStale(h);
   if (h.t === "add") return {sy: "+", col: "--pi-mint", title: h.name || "Hypothèse", sub: fmt(h.amount, true) + (h.every === "once" ? " une fois, le " : h.every === "y" ? " chaque année dès le " : " chaque mois dès le ") + dayY(h.date) + " · " + accName(h.acc), st};
+  if (h.k === "loan") { const l = Store.d.acc[h.id], L = l?.loan, nm = l ? "Échéance " + l.name : "Prêt supprimé";
+    if (h.t === "del") return {sy: "−", col: "--pi-rose", title: nm, sub: (L ? fmt(-loanPay(L), true) + " · " : "") + "arrêtée" + (h.from && h.from > today() ? " dès le " + dayY(h.from) : "") + (L ? " · " + accName(L.from) : ""), st};
+    return {sy: "↕", col: "--pi-peach", title: nm, sub: (h.was != null ? fmt(h.was, true) + " → " : "") + fmt(h.amount, true) + (h.from && h.from > today() ? " dès le " + dayY(h.from) : "") + (L ? " · " + accName(L.from) : ""), st}; }
   if ((h.k || "sch") === "sch") { const r = Store.d.sch[h.id];
     if (h.t === "del") return {sy: "−", col: "--pi-rose", title: r ? r.name : "Échéance supprimée", sub: (r ? fmt(r.amount, true) + " · " : "") + "retirée" + (h.from && h.from > today() ? " dès le " + dayY(h.from) : "") + (r ? " · " + accName(r.account) : ""), st};
     return {sy: "↕", col: "--pi-peach", title: r ? r.name : "Échéance supprimée", sub: (h.was != null ? fmt(h.was, true) + " → " : "") + fmt(h.amount, true) + (h.from && r && h.from > r.next ? " dès le " + dayY(h.from) : "") + (r ? " · " + accName(r.account) : ""), st}; }
@@ -3658,7 +3669,7 @@ function SimPage() {
   const curS = sel === "all" ? {real: sumOf("real"), sim: sumOf("sim")} : R.per[sel];
   const famOf = id => accFam(A().acc[id]), col = sel === "all" ? "--pi-lilac" : "--pi-" + famOf(sel);
   const remove = hid => setDraft(d => ({...d, hyps: d.hyps.filter(h => h.hid !== hid)}));
-  const keep = hid => setDraft(d => ({...d, hyps: d.hyps.map(h => { if (h.hid !== hid) return h; const r = Store.d[h.k || "sch"]?.[h.id]; return {...h, was: h.k === "bud" ? simNow(normLine(r)) : r.amount}; })}));
+  const keep = hid => setDraft(d => ({...d, hyps: d.hyps.map(h => { if (h.hid !== hid) return h; const r = h.k === "loan" ? null : Store.d[h.k || "sch"]?.[h.id]; return {...h, was: h.k === "loan" ? -loanPay(Store.d.acc[h.id].loan) : h.k === "bud" ? simNow(normLine(r)) : r.amount}; })}));
   const save = name => { const nm = (name ?? draft.name).trim() || "Scénario";
     const doc = {...(saved || {k: "sim", id: uid("sim"), created: nowLocal(), color: draft.color}), name: nm, hyps: draft.hyps, at: nowLocal()}; delete doc.ops;
     Store.put(doc); setCur(doc.id); setDraft(d => ({...d, name: nm})); setNaming(null); toast("Scénario enregistré"); };
@@ -3726,6 +3737,18 @@ function SimHyp({t, close}) {
     <${Field} label="Sur quel compte ?" id="sh-c"><select id="sh-c" value=${f.acc} onChange=${e => set("acc", e.target.value)}>${cash.map(a => html`<option value=${a.id}>${a.name}</option>`)}</select></${Field}>
     <button class="btn pri" disabled=${!(num > 0) || !f.acc || !f.date} onClick=${() => done({t: "add", name: f.name.trim() || (f.sign < 0 ? "Dépense" : "Rentrée"), amount: r2(f.sign * num), acc: f.acc, date: f.date < td ? td : f.date, every: f.every})}>Ajouter l'hypothèse</button>
   </${Sheet}>`;
+  const loans = simLoans();
+  const pickL = f.pick && f.kind === "loan" ? Store.d.acc[f.pick] : null;
+  if (pickL) { const L = pickL.loan, pay = loanPay(L), back = html`<button class="link" onClick=${() => setF(y => ({...y, kind: "sch", pick: null}))}>‹ Choisir autre chose</button>`;
+    const head = html`<div class="card pad"><div class="t1">Échéance ${pickL.name}</div><div class="t2">${fmt(-pay, true)} chaque mois · ${accName(L.from)} · reste ${fmt0(-balance(pickL.id))} à rembourser</div></div>`;
+    if (t === "del") return html`<${Sheet} title=${title} close=${close}>${back}${head}
+      <${Field} label="À partir du" id="sh-f" help="Par exemple si le prêt est soldé ou le bien vendu. Laisse vide pour l'arrêter tout de suite."><input id="sh-f" type="date" min=${td} value=${f.from} onInput=${e => set("from", e.target.value)} /></${Field}>
+      <button class="btn pri" onClick=${() => done({t: "del", k: "loan", id: pickL.id, from: f.from || null})}>Arrêter dans la simulation</button></${Sheet}>`;
+    return html`<${Sheet} title=${title} close=${close}>${back}${head}
+      <div class="grid2"><${Field} label="Nouvelle mensualité" id="sh-a"><input id="sh-a" inputmode="decimal" placeholder=${amtStr(pay)} value=${f.amt} onInput=${e => set("amt", e.target.value)} /></${Field}>
+        <${Field} label="À partir du" id="sh-f"><input id="sh-f" type="date" min=${td} value=${f.from || nextM} onInput=${e => set("from", e.target.value)} /></${Field}></div>
+      <div class="help">Pécule recalcule capital et intérêts avec cette mensualité, comme pour ton vrai prêt.</div>
+      <button class="btn pri" disabled=${!(num > 0)} onClick=${() => done({t: "chg", k: "loan", id: pickL.id, amount: -num, was: -pay, from: f.from || nextM})}>Changer dans la simulation</button></${Sheet}>`; }
   const pickS = f.pick && f.kind === "sch" ? Store.d.sch[f.pick] : null, pickB = f.pick && f.kind === "bud" ? buds.find(x => x.l.id === f.pick) : null;
   if (pickS || pickB) {
     const back = html`<button class="link" onClick=${() => set("pick", null)}>‹ Choisir autre chose</button>`;
@@ -3742,6 +3765,7 @@ function SimHyp({t, close}) {
   }
   return html`<${Sheet} title=${title} close=${close}>
     ${t === "chg" && html`<div class="simseg" role="group" aria-label="Quoi"><button class=${f.kind === "sch" ? "on" : ""} onClick=${() => set("kind", "sch")}>Une échéance</button><button class=${f.kind === "bud" ? "on" : ""} onClick=${() => set("kind", "bud")}>Un budget</button></div>`}
+    ${(f.kind === "sch" || t === "del") && loans.length > 0 && html`<div class="sec-h"><h2>Prêts</h2></div><div class="card">${loans.map(l => html`<button class="row" key=${l.id} onClick=${() => setF(y => ({...y, kind: "loan", pick: l.id}))}><span class="grow"><div class="t1">Échéance ${l.name}</div><div class="t2">chaque mois · ${accName(l.loan.from)}</div></span><span class="amt" style="font-size:15px">${fmt(-loanPay(l.loan), true)}</span></button>`)}</div><div class="sec-h"><h2>Échéancier</h2></div>`}
     ${f.kind === "sch" || t === "del" ? html`<div class="card">${schs.length ? schs.map(x => html`<button class="row" key=${x.id} onClick=${() => setF(y => ({...y, kind: "sch", pick: x.id}))}><span class="grow"><div class="t1">${x.name}</div><div class="t2">${freqLabel(x.freq).toLowerCase()} · ${accName(x.account)}</div></span><span class=${"amt" + (x.amount > 0 ? " pos" : "")} style="font-size:15px">${fmt(x.amount, true)}</span></button>`) : html`<div class="empty"><b>Aucune échéance</b>Ton échéancier est vide.</div>`}</div>`
       : html`<div class="card">${buds.length ? buds.map(({l, b}) => html`<button class="row" key=${l.id} onClick=${() => set("pick", l.id)}><span class="grow"><div class="t1">${lineName(l)}</div><div class="t2">${b.name} · ${simPerL(l)}</div></span><span class="amt" style="font-size:15px">${fmt0(simNow(l))}</span></button>`) : html`<div class="empty"><b>Aucun budget</b>Crée d'abord un budget.</div>`}</div>`}
   </${Sheet}>`;
