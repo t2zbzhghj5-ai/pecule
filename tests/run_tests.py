@@ -2744,7 +2744,7 @@ def accueil_a_valider_solde(br, url):
 
 @test
 def comptes_solde_valide_cartes(br, url):
-    """Écran Comptes (v80) : chaque carte affiche son prochain débit et sa date ; sa page garde le solde validé en tête (v48)."""
+    """Écran Comptes (v80) : chaque carte affiche son prochain débit et sa date (v112 : sous le nom ; en gros, son encours validé) ; sa page garde le solde validé en tête (v48)."""
     a = App(br, url)
     a.import_ic(FICTIF)
     pg = a.pg
@@ -2759,6 +2759,9 @@ def comptes_solde_valide_cartes(br, url):
     nxt = a.js("const o = D.occurrences(D.addDays(D.today(), 40)).find(x => x.card === arg); return o ? [o.amount, o.date] : null;", c)
     fm = lambda v: ("−" if v < 0 else "") + "{:,.2f}".format(abs(v)).replace(",", " ").replace(".", ",")
     check(nxt and fm(nxt[0]) in row and "Débit le" in row, "ligne de la carte : %r (attendu le prochain débit %s)" % (row, nxt))
+    # v112 : en gros, l'encours validé (comme la banque) ; l'achat à valider n'y est pas
+    amt = pg.locator("button.arow", has_text="Carte Joint").first.locator(".amt").inner_text().replace("\u202f", " ").replace("\xa0", " ")
+    check(fm(val) in amt and fm(enc) not in amt, "montant de la carte : %r (attendu l'encours validé %s, pas %s)" % (amt, fm(val), fm(enc)))
     want = fm(val)
     a.js("D.NAV.push({v: 'acc', id: arg});", c)
     a.wait(500)

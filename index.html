@@ -1760,7 +1760,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 111;
+const APP_VERSION = 112;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1821,6 +1821,7 @@ const NEWS = {
   109: ["Simuler, étape 2 : sous la courbe, l'échéancier et les budgets du compte tels qu'ils seraient dans la simulation. Touche une ligne pour changer son montant, sa date de départ, sa fréquence, son compte ou le prorata, ou pour l'enlever (« Rétablir » pour revenir). « + Ajouter » une échéance ou un budget.", "La courbe montre ta compta en pointillé et tes changements en couleur ; le partage au prorata est recalculé. Enregistre tes scénarios : la page s'ouvre toujours sur ta compta, touche une pastille pour en rouvrir un. Ta compta ne bouge jamais."],
   110: ["Simuler : enlever une enveloppe datée (vacances, cadeaux…) libère bien son argent : la courbe du compte remonte, au lieu de mettre le reste de côté tout de suite."],
   111: ["La page Simuler est retirée de Pécule (Réglages et Analyses). Ta compta, tes Prévisions et le prorata ne changent pas."],
+  112: ["Mes comptes : chaque carte à débit différé affiche son encours validé, comme l'app de ta banque. Le prochain débit est écrit juste en dessous (« Débit le 4 janv. : … »)."],
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","grp","set","sim","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -4642,17 +4643,18 @@ function accSections(tops) {
 const accFam = a => String(a.color || "").toUpperCase() === "#7B61FF" ? "lilac" : pfam(a.color);
 const accGlyph = a => a.type === "epargne" ? "piggy" : a.type === "pret" ? "home" : a.type === "especes" ? "cash" : a.type === "carte" ? null : a.joint || a.duo ? "people" : "bank";
 const accEnd = a => { const E = restEndOf(a); return [E, r2(balance(a.id, {upTo: E}) + occurrences(E).reduce((s, o) => s + amtFor(o, a.id), 0))]; };
+/* v112 : une carte à débit différé montre son encours validé (comme l'app de la banque) ; le prochain débit passe en dessous */
 function AccPoche({a, kids, nx}) {
   const b = shownBal(a), card = a.type === "carte", [E, e] = card ? [null, null] : accEnd(a), n = card ? nx[a.id] : null;
   const low = !card && ((a.warn != null && a.warn !== "" && e < Number(a.warn)) || (inCash(a) && e < 0));
   return html`<div class=${"apoche p-" + accFam(a)}>
     <button class="arow" onClick=${() => NAV.push({v: "acc", id: a.id})}>
       <span class="aic">${card ? html`<${Ic} n="card" s=${18} />` : html`<${IcSvg} k=${accGlyph(a)} s=${18} />`}</span>
-      <span class="grow"><span class="t1">${a.name}</span><span class=${"t2" + (low ? " bad" : "")}>${card ? (n ? "Débit le " + dayShort(n.date) : "Rien à débiter") : html`Après le prévu, <span style="white-space:nowrap">au ${dayShort(E)} : <b>${fmt(e)}</b></span>`}</span></span>
-      <span class="amt">${fmt(card ? (n ? n.amount : 0) : b)}</span></button>
+      <span class="grow"><span class="t1">${a.name}</span><span class=${"t2" + (low ? " bad" : "")}>${card ? (n ? "Débit le " + dayShort(n.date) + (isImm(a) ? "" : " : " + fmt(n.amount)) : "Rien à débiter") : html`Après le prévu, <span style="white-space:nowrap">au ${dayShort(E)} : <b>${fmt(e)}</b></span>`}</span></span>
+      <span class="amt">${fmt(card ? (isImm(a) ? (n ? n.amount : 0) : balance(a.id, {cleared: true})) : b)}</span></button>
     ${kids.length > 0 && html`<div class="akids">${kids.map(c => { const k = nx[c.id], im = isImm(c), mt = im ? r2(immOps(c.id).filter(x => x.date.startsWith(ym(today()))).reduce((s, x) => s + (x.amount || 0), 0)) : 0; return html`<button class="arow" onClick=${() => NAV.push({v: "acc", id: c.id})}>
-      <${Ic} n="card" s=${18} /><span class="grow"><span class="t1">${c.name}</span><span class="t2">${im ? "Débit immédiat · ce mois-ci" : k ? "Débit le " + dayShort(k.date) : "Rien à débiter"}</span></span>
-      <span class="amt">${fmt(im ? mt : k ? k.amount : 0)}</span></button>`; })}</div>`}
+      <${Ic} n="card" s=${18} /><span class="grow"><span class="t1">${c.name}</span><span class="t2">${im ? "Débit immédiat · ce mois-ci" : k ? "Débit le " + dayShort(k.date) + " : " + fmt(k.amount) : "Rien à débiter"}</span></span>
+      <span class="amt">${fmt(im ? mt : balance(c.id, {cleared: true}))}</span></button>`; })}</div>`}
   </div>`;
 }
 function AccTile({a}) {
