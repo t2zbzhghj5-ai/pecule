@@ -403,6 +403,17 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .simday{display:flex;align-items:center;gap:10px;background:var(--surface2);border-radius:14px;padding:6px 6px 6px 14px}
 .simday label{font-size:14px;font-weight:600;color:var(--muted);flex:none}
 .simday{flex-wrap:wrap}
+.simpills .dot.neg{background:var(--neg)}
+.simrow{gap:8px;min-height:64px}
+.simrow-b{border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;padding:0;min-width:0;min-height:44px}
+.simrow-b:disabled{cursor:default;opacity:1}
+.simaddb{background:var(--pb);color:var(--pi);font-weight:700}
+.simtag{font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;background:var(--p-peach);color:var(--pi-peach);white-space:nowrap}
+.simtag.add{background:var(--p-mint);color:var(--pi-mint)}.simtag.del{background:var(--p-rose);color:var(--pi-rose)}
+.simrow .t2 .simtag{margin:0 6px 0 0;display:inline-block}
+.simgrid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;background:var(--surface2);border-radius:14px;padding:4px}
+.simgrid2 button{border:0;font:inherit;cursor:pointer;background:none;color:var(--muted);min-height:40px;border-radius:10px;font-size:14px;font-weight:600;white-space:nowrap}
+.simgrid2 button.on{background:var(--surface);color:var(--ink)}
 .simday select{flex:1 1 120px;min-width:0;min-height:38px;font-weight:700}
 .simday-h{flex:none;font-size:12px;font-weight:600;color:var(--muted);padding:0 4px 4px 0}
 .simday-h.ok{color:var(--pos)}
@@ -1749,7 +1760,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 108;
+const APP_VERSION = 109;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1806,7 +1817,8 @@ const NEWS = {
   105: ["Simuler : l'échéance de ton prêt (calculée par Pécule depuis Comptes › le prêt) est maintenant proposée dans « Changer » et « Retirer », sous « Prêts ». Change la mensualité à partir d'une date, ou arrête-la (prêt soldé, bien vendu) : capital et intérêts sont recalculés, et le partage au prorata aussi."],
   106: ["Simuler, plus clair : un seul compte à la fois, dans sa couleur, avec la réponse en grand (« Ça passe », « Ça passe, de justesse » si un compte passe sous ton alerte, ou « Ça ne passe pas » sous ton découvert autorisé) et ce que tu pourras dépenser chaque mois.", "Nouveau dans + Ajouter : un virement entre tes comptes, un nouveau crédit (Pécule calcule la mensualité), un nouveau budget, et une dépense payée par carte à débit différé (débitée le mois suivant).", "Le prorata dans la simulation : case « Au prorata » sur ce que tu ajoutes au Joint (dépense ou rentrée), et ↕ Changer › Le prorata pour simuler d'autres salaires. Objectif d'épargne et période jusqu'à une date au choix."],
   107: ["Simuler, étape 1 : la page colle d'abord à ta compta. Sans hypothèse, chaque compte montre exactement la courbe de Prévisions, avec des graduations (montants, mois, ligne du 0), sur 3 à 36 mois ; touche la courbe pour lire le solde d'un jour.", "Les hypothèses reviennent à l'étape 2 ; tes scénarios enregistrés restent sur ton iPhone sans rien appliquer."],
-  108: ["Simuler colle à tes Prévisions : par défaut, la courbe passe par les mêmes points que tes barres (le solde le jour où s'arrête la période du compte, par exemple le 24, veille de ta paie). Mêmes chiffres, au centime.", "« Arrêté au » : choisis un autre jour du mois pour la simulation (le 5, le 15, la fin du mois…), sans changer tes Prévisions. « Jour par jour » montre aussi les creux entre deux dates."]
+  108: ["Simuler colle à tes Prévisions : par défaut, la courbe passe par les mêmes points que tes barres (le solde le jour où s'arrête la période du compte, par exemple le 24, veille de ta paie). Mêmes chiffres, au centime.", "« Arrêté au » : choisis un autre jour du mois pour la simulation (le 5, le 15, la fin du mois…), sans changer tes Prévisions. « Jour par jour » montre aussi les creux entre deux dates."],
+  109: ["Simuler, étape 2 : sous la courbe, l'échéancier et les budgets du compte tels qu'ils seraient dans la simulation. Touche une ligne pour changer son montant, sa date de départ, sa fréquence, son compte ou le prorata, ou pour l'enlever (« Rétablir » pour revenir). « + Ajouter » une échéance ou un budget.", "La courbe montre ta compta en pointillé et tes changements en couleur ; le partage au prorata est recalculé. Enregistre tes scénarios : la page s'ouvre toujours sur ta compta, touche une pastille pour en rouvrir un. Ta compta ne bouge jamais."]
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","grp","set","sim","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -1909,6 +1921,8 @@ function simHyps(sc) {
 const schScaled = (r, amt) => { const sp = r.splits || [], tot = sp.reduce((a, x) => a + (x.amount || 0), 0);
   return {amount: amt, splits: sp.length <= 1 ? [{...(sp[0] || {cat: null}), amount: amt}] : sp.map(x => ({...x, amount: tot ? r2(x.amount * amt / tot) : r2(amt / sp.length)}))}; };
 const simFirst = (r, from) => { let d = r.next, g = 0; while (d < from && g++ < 800) d = step(d, r.freq, r.anchor); return d; };
+const SIM_FREQ = {m: {n: 1, u: "m"}, q: {n: 3, u: "m"}, y: {n: 1, u: "y"}};
+const simEvery = f => !f ? "m" : f.u === "y" ? "y" : f.u === "m" && f.n === 3 ? "q" : "m";
 /* mensualité d'un crédit (capital + intérêts), taux annuel en %, durée en mois */
 const loanMonthly = (cap, rate, n) => { const r = (Number(rate) || 0) / 1200; if (!(cap > 0) || !(n > 0)) return 0; return r2(r ? cap * r / (1 - Math.pow(1 + r, -n)) : cap / n); };
 function simBuild(hyps) {
@@ -1917,7 +1931,7 @@ function simBuild(hyps) {
     if (h.t === "add" || h.t === "credit") { const d = h.date && h.date > t ? h.date : t, id = "sch_sim_" + h.hid;
       const cr = h.t === "credit", n = cr ? Math.round((Number(h.years) || 0) * 12) : null, amt = cr ? -r2(loanMonthly(h.capital, h.rate, n) + (Number(h.ins) || 0)) : h.amount;
       const acc = !cr && h.card && v.acc[h.card] ? h.card : h.acc;
-      v.sch[id] = {k: "sch", id, account: acc, name: h.name || (cr ? "Crédit" : "Hypothèse"), amount: amt, splits: [h.to ? {to: h.to, amount: amt} : {cat: null, amount: amt}], pay: h.to ? "virement" : h.card ? "cb" : "prelevement", freq: {n: 1, u: !cr && h.every === "y" ? "y" : "m"}, next: d, anchor: Number(d.slice(8)), start: d, end: null, left: cr ? n : h.every === "once" ? 1 : null, auto: false, paused: false, skips: [], ...(h.prorata ? {prorata: true} : {})};
+      v.sch[id] = {k: "sch", id, account: acc, name: h.name || (cr ? "Crédit" : "Hypothèse"), amount: amt, splits: [h.to ? {to: h.to, amount: amt} : {cat: null, amount: amt}], pay: h.to ? "virement" : h.card ? "cb" : "prelevement", freq: !cr && SIM_FREQ[h.every] ? SIM_FREQ[h.every] : {n: 1, u: "m"}, next: d, anchor: Number(d.slice(8)), start: d, end: null, left: cr ? n : h.every === "once" ? 1 : null, auto: false, paused: false, skips: [], ...(h.prorata ? {prorata: true} : {})};
       continue; }
     if (h.t === "bud") { const st = ym(h.date && h.date > t ? h.date : t) + "-01", bid = "bdg_sim_" + h.hid;
       v.bdg[bid] = {k: "bdg", id: bid, name: h.name || "Budget", emoji: "🎯", color: BUD_COLORS[0], accounts: h.acc ? [h.acc] : [], noCards: false, hidden: false, prorata: !!h.prorata, remaining: true, remAcc: null, payWith: null, order: 999, start: st, end: null, warnAt: 0};
@@ -1930,10 +1944,14 @@ function simBuild(hyps) {
       v.acc[h.id] = {...l, loan: h.t === "del" ? {...L, stop: from} : {...L, pays: [...(L.pays || []).filter(x => x.from < from), {from, rate: Math.abs(h.amount)}]}};
       continue; }
     const r = B[h.k || "sch"]?.[h.id]; if (!r) continue;
+    if (h.t === "del" && h.k === "bud") { const fp = (h.from ? ym(h.from) : ym(t)) + "-01"; v.bud[h.id] = {...r, end: addDays(fp, -1)}; continue; }
     if (h.t === "del") { if (h.from && r.next && h.from > r.next) v.sch[h.id] = {...r, end: addDays(h.from, -1)}; else delete v.sch[h.id]; continue; }
     if (h.t === "chg" && (h.k || "sch") === "sch") {
-      if (h.from && r.next && h.from > r.next) { const d = simFirst(r, h.from); v.sch[h.id] = {...r, end: addDays(d, -1)}; v.sch[h.id + "_sim"] = {...r, ...schScaled(r, h.amount), id: h.id + "_sim", next: d, start: d, ov: {}, skips: []}; }
-      else v.sch[h.id] = {...r, ...schScaled(r, h.amount), ov: {}};
+      /* v109 : on peut aussi changer la fréquence (once = une seule fois), le compte et le prorata */
+      const fq = h.every ? (h.every === "once" ? {freq: {n: 1, u: "m"}, left: 1} : {freq: SIM_FREQ[h.every] || r.freq, left: null}) : {};
+      const ex = {...schScaled(r, h.amount), ...fq, ...(h.acc && h.acc !== r.account ? {account: h.acc} : {}), ...(h.prorata != null ? {prorata: !!h.prorata} : {}), ov: {}};
+      if (h.from && r.next && h.from > r.next) { const d = h.every ? h.from : simFirst(r, h.from); v.sch[h.id] = {...r, end: addDays(d, -1)}; v.sch[h.id + "_sim"] = {...r, ...ex, id: h.id + "_sim", next: d, start: d, anchor: h.every ? Number(d.slice(8)) : r.anchor, skips: []}; }
+      else { const d = h.every && h.from ? h.from : r.next; v.sch[h.id] = {...r, ...ex, ...(h.every && h.from ? {next: d, anchor: Number(d.slice(8))} : {})}; }
       continue; }
     if (h.t === "chg" && h.k === "bud") { const fp = (h.from ? ym(h.from) : ym(t)) + "-01";
       v.bud[h.id] = {...r, hist: [...(r.hist || []).filter(x => x.from < fp), {from: fp, amount: h.amount}], ov: Object.fromEntries(Object.entries(r.ov || {}).filter(([k]) => k < fp))}; }
@@ -3734,12 +3752,13 @@ function niceTicks(mn, mx, n = 4) {
   return out;
 }
 const tickLab = v => Math.abs(v) >= 1000 ? (Math.round(v / 100) / 10).toLocaleString("fr-FR") + " k€" : Math.round(v).toLocaleString("fr-FR") + " €";
-function SimAxisChart({ser, pts, fam, months, daily}) {
+function SimAxisChart({ser, pts, fam, months, daily, cser, cpts}) {
   const [pick, setPick] = useState(null);
   const P = daily ? ser : pts, n = P.length; if (n < 2) return null;
+  const C = (daily ? cser : cpts) || null;
   const W = 340, H = 210, L = 50, R = 10, T = 12, B = 24, w = W - L - R, h = H - T - B;
-  const vals = P.map(p => p[1]), mn0 = Math.min(...vals), mx0 = Math.max(...vals);
-  const ticks = niceTicks(mn0 > 0 && mn0 < mx0 * .35 ? 0 : Math.min(mn0, 0 > mn0 ? mn0 : mn0), mx0), lo = ticks[0], hi = ticks[ticks.length - 1];
+  const vals = P.map(p => p[1]), all = C ? [...vals, ...C.map(p => p[1])] : vals, mn0 = Math.min(...vals), mnA = Math.min(...all), mx0 = Math.max(...all);
+  const ticks = niceTicks(mnA > 0 && mnA < mx0 * .35 ? 0 : mnA, mx0), lo = ticks[0], hi = ticks[ticks.length - 1];
   const X = i => L + (n === 1 ? w / 2 : i * w / (n - 1)), Y = v => T + h * (1 - (v - lo) / (hi - lo));
   const pi = "var(--pi-" + fam + ")";
   const st = daily ? Math.max(1, Math.floor(n / 120)) : 1, idx = []; for (let i = 0; i < n; i += st) idx.push(i); if (idx[idx.length - 1] !== n - 1) idx.push(n - 1);
@@ -3758,12 +3777,13 @@ function SimAxisChart({ser, pts, fam, months, daily}) {
       ${ticks.map(v => html`<line x1=${L} x2=${W - R} y1=${Y(v)} y2=${Y(v)} stroke=${v === 0 ? "var(--ink)" : "var(--line)"} stroke-opacity=${v === 0 ? ".55" : "1"} stroke-width=${v === 0 ? 1.5 : 1} /><text x=${L - 8} y=${Y(v) + 4} font-size="11" text-anchor="end" fill="var(--muted)">${tickLab(v)}</text>`)}
       ${marks.map(i => html`<line x1=${X(i)} x2=${X(i)} y1=${T + h} y2=${T + h + 4} stroke="var(--muted)" /><text x=${X(i)} y=${H - 6} font-size="11" text-anchor="middle" fill="var(--muted)">${lab(P[i][0])}</text>`)}
       <path d=${area} fill=${pi} opacity=".13" />
+      ${C && C.length === n && html`<path d=${idx.map((i, k) => (k ? "L" : "M") + X(i).toFixed(1) + "," + Y(C[i][1]).toFixed(1)).join(" ")} fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="5 5" />`}
       <path d=${line} fill="none" stroke=${pi} stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
       ${!daily && P.map((p, i) => html`<circle cx=${X(i)} cy=${Y(p[1])} r=${n > 18 ? 2.5 : 3.5} fill=${p[1] < 0 ? "var(--neg)" : pi} />`)}
       <circle cx=${X(lowI)} cy=${Y(mn0)} r="5" fill="var(--surface)" stroke=${mn0 < 0 ? "var(--neg)" : pi} stroke-width="2.5" />
       ${sel != null && html`<line x1=${X(sel)} x2=${X(sel)} y1=${T} y2=${T + h} stroke=${pi} stroke-dasharray="3 3" /><circle cx=${X(sel)} cy=${Y(P[sel][1])} r="5.5" fill=${pi} />`}
     </svg>
-    ${sel != null && html`<div role="status" style="position:absolute;top:0;left:58px;background:var(--surface);border-radius:10px;padding:4px 10px;font-size:13px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.12)">${dayY(P[sel][0])} : ${fmt0(P[sel][1])}</div>`}
+    ${sel != null && html`<div role="status" style="position:absolute;top:0;left:58px;right:8px;background:var(--surface);border-radius:10px;padding:4px 10px;font-size:13px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.12)">${dayY(P[sel][0])} : ${fmt0(P[sel][1])}${C && C[sel] && Math.abs(C[sel][1] - P[sel][1]) > 0.5 ? html` <span class="muted" style="font-weight:600">(compta : ${fmt0(C[sel][1])})</span>` : ""}</div>`}
   </div>`;
 }
 /* jour d'arrêt d'un compte, comme ses Prévisions : la veille de son jour de début de période (ex. 25 → le 24) ; 0 = fin du mois */
@@ -3772,19 +3792,82 @@ const simStopDay = a => { const r = Math.min(31, Math.max(1, Number(a?.resetDay)
 const simPoints = (a, months, day) => prevPoints(day === simStopDay(a) ? a : {...a, resetDay: day === 0 ? 1 : day + 1, restEnd: null}, months);
 /* la série jour par jour d'un compte (même fonction que Prévisions) */
 const simSeries = (id, months) => { const t = today(); return dailySeries([id], t, addMonths(t, months)).filter(p => p[0] >= t); };
+/* Étape 2 (v109, maquette B « l'échéancier en miroir », validée le 5 déc. 2026) : sous la courbe, l'échéancier et les budgets du compte
+   tels qu'ils seraient dans la simulation ; touche une ligne pour la modifier (montant, date, fréquence, compte, prorata) ou l'enlever ;
+   + Ajouter. Tes changements restent des hypothèses (moteur simBuild) : ta compta ne bouge jamais. */
+const SIMED = {get: null, set: null};
+const simActive = (x, t) => !x.paused && x.next && (!x.end || x.end >= t) && !(x.left != null && x.left <= 0);
+const simInv = (x, id) => x.account === id || (x.splits || []).some(sp => sp.to === id);
+const simFreqTxt = x => x.left === 1 ? "une fois" : freqLabel(x.freq).toLowerCase();
+const simBudAcc = (b, id) => { const ba = bAccs(b); return !ba.length || ba.includes(id); };
+function simShare(hyps, v) {
+  if (!v || !prOn()) return null;
+  const t = today(), start = hyps.reduce((m, h) => { const d = h.from || h.date || t; return d > m ? d : m; }, t), k = ym(start);
+  const a = prMonth(k), b = withView(v, "sh" + simKey(hyps), () => prMonth(k));
+  return Math.abs(b.mine - a.mine) > 0.5 || Math.abs(b.hers - a.hers) > 0.5 ? {k, me: r2(b.mine - a.mine), her: r2(b.hers - a.hers)} : null;
+}
 function SimPage() {
-  const accs = simCash(), m0 = Number(S().prevSpan), def = SIM_SPANS.includes(m0) ? m0 : 12;
+  const accs = simCash(), m0 = Number(S().prevSpan), def = SIM_SPANS.includes(m0) ? m0 : 12, t = today(), list = sims();
   const [accSel, setAcc] = useState(() => mainAcc() && accs.some(a => a.id === mainAcc()) ? mainAcc() : accs[0]?.id);
-  const [months, setMonths] = useState(def), [days, setDays] = useState({}), [daily, setDaily] = useState(false);
+  const [months, setMonths] = useState(def), [days, setDays] = useState({}), [daily, setDaily] = useState(false), [tab, setTab] = useState("sch");
+  const [cur, setCur] = useState(null), [hyps, setHyps] = useState([]), [naming, setNaming] = useState(null);
+  SIMED.get = () => hyps; SIMED.set = f => setHyps(h => f(h));
+  const saved = cur ? Store.d.sim?.[cur] : null, dirty = saved ? JSON.stringify(simHyps(saved)) !== JSON.stringify(hyps) : hyps.length > 0;
+  const openSc = id => { const go = () => { setCur(id); setHyps(id ? simHyps(Store.d.sim[id]).slice() : []); setNaming(null); };
+    if (dirty) confirmIt("Laisser tes changements ?", "Ils ne sont pas enregistrés.", "Laisser", go); else go(); };
+  const save = name => { const nm = (name ?? saved?.name ?? "").trim() || "Scénario";
+    const doc = {...(saved || {k: "sim", id: uid("sim"), created: nowLocal(), color: SIM_COLORS[list.length % SIM_COLORS.length][0]}), name: nm, hyps, at: nowLocal()}; delete doc.ops;
+    Store.put(doc); setCur(doc.id); setNaming(null); toast("Scénario enregistré"); };
+  const v = hyps.length ? simView(hyps) : null, vk = "sv" + simKey(hyps), inV = f => v ? withView(v, vk, f) : f();
   const sel = accs.some(a => a.id === accSel) ? accSel : accs[0]?.id, a = sel ? A().acc[sel] : null, fam = a ? accFam(a) : "lilac";
   const day = a ? (days[a.id] ?? simStopDay(a)) : 0, same = a && day === simStopDay(a);
-  const pv = a ? simPoints(a, months, day) : {out: [], now: null, ser: []}, pts = pv.out, ser = pv.ser.filter(p => p[0] <= (pts[pts.length - 1]?.[0] || p[0]));
-  const P = daily ? ser : pts, vals = P.map(p => p[1]), lowV = vals.length ? Math.min(...vals) : 0, lowP = P[vals.indexOf(lowV)], last = P[P.length - 1];
+  const rv = a ? simPoints(a, months, day) : {out: [], now: null, ser: []}, sv = a ? (v ? inV(() => simPoints(A().acc[a.id], months, day)) : rv) : rv;
+  const cut = arr => arr.filter(p => p[0] <= (sv.out[sv.out.length - 1]?.[0] || p[0]));
+  const pts = sv.out, ser = cut(sv.ser), P = daily ? ser : pts, C = v ? (daily ? cut(rv.ser) : rv.out) : null;
+  const vals = P.map(p => p[1]), lowV = vals.length ? Math.min(...vals) : 0, lowP = P[vals.indexOf(lowV)], last = P[P.length - 1], cl = C && C[C.length - 1];
+  /* un compte qui passe sous zéro avec tes changements (et pas dans ta compta) */
+  const negOf = id => { if (!v) return null; const ac = A().acc[id], d = days[id] ?? simStopDay(ac), r0 = simPoints(ac, months, d).out, s0 = inV(() => simPoints(A().acc[id], months, d)).out;
+    const i = s0.findIndex((p, k) => p[1] < -0.004 && !(r0[k] && r0[k][1] < -0.004)); return i < 0 ? null : s0[i]; };
+  const negs = v ? accs.map(x => ({x, p: negOf(x.id)})).filter(o => o.p) : [];
   const dayL = d => d === 0 ? "fin du mois" : "le " + (d === 1 ? "1er" : d);
+  const share = simShare(hyps, v);
+  /* ---- l'échéancier du compte, tel qu'il serait dans la simulation ---- */
+  const hOf = id => hyps.find(h => (h.k || "sch") === "sch" && h.id === id && (h.t === "chg" || h.t === "del"));
+  const VS = v ? v.sch : Store.d.sch;
+  const schRows = !a ? [] : (() => {
+    const rows = [];
+    for (const x of Object.values(VS)) {
+      if (!simActive(x, t) || !simInv(x, sel)) continue;
+      if (x.id.endsWith("_sim") && !x.id.startsWith("sch_sim_")) { const base = x.id.slice(0, -4), r = Store.d.sch[base]; rows.push({x, id: base, st: "mod", old: r ? amtFor(r, sel) : null}); continue; }
+      if (VS[x.id + "_sim"]) continue;
+      if (x.id.startsWith("sch_sim_")) { rows.push({x, id: x.id, st: "add", hid: x.id.slice(8)}); continue; }
+      const h = hOf(x.id); rows.push({x, id: x.id, st: h && h.t === "chg" ? "mod" : null, old: h && h.t === "chg" ? amtFor(Store.d.sch[x.id], sel) : null});
+    }
+    for (const h of hyps) { const r = (h.k || "sch") === "sch" && Store.d.sch[h.id];
+      if (!r || !simInv(r, sel) || !simActive(r, t)) continue;
+      if (h.t === "del") rows.push({x: r, id: r.id, st: "del"});
+      else if (h.t === "chg" && h.acc && h.acc !== r.account && !simInv({...r, account: h.acc}, sel)) rows.push({x: r, id: r.id, st: "moved", to: h.acc}); }
+    return rows.sort((p, q) => (p.x.next || "").localeCompare(q.x.next || "") || p.x.name.localeCompare(q.x.name, "fr"));
+  })();
+  /* ---- les budgets du compte ---- */
+  const VB = v ? v.bud : Store.d.bud, VG = v ? v.bdg : Store.d.bdg;
+  const budRows = !a ? [] : Object.values(VB).map(l => normLine(l)).filter(l => !l.income && VG[l.budget] && !VG[l.budget].hidden && simBudAcc(VG[l.budget], sel)).map(l => {
+    const h = hyps.find(x => x.k === "bud" && x.id === l.id && (x.t === "chg" || x.t === "del")), added = l.id.startsWith("bud_sim_");
+    const nowA = inV(() => { const p = periodAt(l, t) || [ym(t) + "-01"]; return baseAmt(l, p[0]); }), fut = h && h.t === "chg" ? h.amount : nowA;
+    return {l, b: VG[l.budget], st: added ? "add" : h ? (h.t === "del" ? "del" : "mod") : null, amt: fut, old: h && h.t === "chg" ? h.was : null, hid: added ? l.id.slice(8) : null, from: h?.from};
+  }).sort((p, q) => lineName(p.l).localeCompare(lineName(q.l), "fr"));
+  const tagOf = st => st === "mod" ? html`<span class="simtag mod">modifiée</span>` : st === "add" ? html`<span class="simtag add">ajoutée</span>` : st === "del" ? html`<span class="simtag del">enlevée</span>` : st === "moved" ? html`<span class="simtag del">déplacée</span>` : "";
+  const restore = id => setHyps(h => h.filter(x => x.id !== id));
+  const edit = (o) => SHEET.open({type: "simedit", acc: sel, ...o});
   return html`<${Top} title="Simuler" back /><main class="scr" style="display:flex;flex-direction:column;gap:18px">
-    <section class="simok p-mint" role="status"><${Ic} n="check" s=${20} /><span>Identique à ta compta : aucune hypothèse pour l'instant.</span></section>
+    ${list.length > 0 && html`<div class="simchips" role="list" aria-label="Tes scénarios">
+      <button class=${"simchip new" + (!cur ? " on" : "")} onClick=${() => cur && openSc(null)}>Ta compta</button>
+      ${list.map(sc => html`<button role="listitem" class=${"simchip p-" + (sc.color || "lilac") + (cur === sc.id ? " on" : "")} aria-pressed=${cur === sc.id ? "true" : "false"} onClick=${() => cur !== sc.id && openSc(sc.id)}>${sc.name}</button>`)}
+    </div>`}
+    ${hyps.length ? html`<section class="simok p-lilac" role="status"><span aria-hidden="true" style="font-size:16px">✎</span><span style="flex:1">${hyps.length} changement${hyps.length > 1 ? "s" : ""} · ta compta n'est pas modifiée</span><button class="link" style="flex:none;white-space:nowrap;font-weight:700" onClick=${() => confirmIt("Tout effacer ?", "Tes changements disparaissent. Ta compta ne change pas.", "Tout effacer", () => setHyps([]))}>Tout effacer</button></section>`
+      : html`<section class="simok p-mint" role="status"><${Ic} n="check" s=${20} /><span>Identique à ta compta : aucun changement pour l'instant.</span></section>`}
     ${!accs.length ? html`<div class="card"><div class="empty"><b>Aucun compte</b>Crée un compte pour voir sa courbe.</div></div>` : html`
-    <div class="simpills" role="group" aria-label="Compte">${accs.map(x => html`<button class=${"p-" + accFam(x) + (sel === x.id ? " on" : "")} aria-pressed=${sel === x.id ? "true" : "false"} onClick=${() => setAcc(x.id)}>${x.name}</button>`)}</div>
+    <div class="simpills" role="group" aria-label="Compte">${accs.map(x => html`<button class=${"p-" + accFam(x) + (sel === x.id ? " on" : "")} aria-pressed=${sel === x.id ? "true" : "false"} onClick=${() => setAcc(x.id)}>${x.name}${negs.some(o => o.x.id === x.id) && html`<i class="dot neg" aria-label="passe sous zéro"></i>`}</button>`)}</div>
     <div class="simseg" role="group" aria-label="Période, en mois">${SIM_SPANS.map(m => html`<button class=${months === m ? "on" : ""} aria-pressed=${months === m ? "true" : "false"} aria-label=${m + " mois"} onClick=${() => setMonths(m)}>${months === m ? m + " mois" : m}</button>`)}</div>
     ${a && html`<div class="simday">
       <label for="sim-day">Arrêté au</label>
@@ -3795,20 +3878,92 @@ function SimPage() {
     ${a && P.length > 1 && html`<section class="card pad" style="display:flex;flex-direction:column;gap:14px;border-radius:26px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:17px">${a.name}</b>
         <span class="simtg" role="group" aria-label="Affichage"><button class=${!daily ? "on" : ""} aria-pressed=${!daily ? "true" : "false"} onClick=${() => setDaily(false)}>${day === 0 ? "Fin de mois" : "Le " + (day === 1 ? "1er" : day)}</button><button class=${daily ? "on" : ""} aria-pressed=${daily ? "true" : "false"} onClick=${() => setDaily(true)}>Jour par jour</button></span></div>
-      <${SimAxisChart} ser=${ser} pts=${pts} fam=${fam} months=${months} daily=${daily} key=${sel + months + day + daily} />
+      <${SimAxisChart} ser=${ser} pts=${pts} cser=${v ? cut(rv.ser) : null} cpts=${v ? rv.out : null} fam=${fam} months=${months} daily=${daily} key=${sel + months + day + daily + vk} />
+      ${v && html`<div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px" class="muted"><span style="display:flex;align-items:center;gap:6px"><i style=${"width:14px;height:3px;border-radius:2px;display:inline-block;background:var(--pi-" + fam + ")"}></i>avec tes changements</span><span style="display:flex;align-items:center;gap:6px"><i style="width:14px;border-top:2px dashed var(--muted);display:inline-block"></i>ta compta</span></div>`}
       <div class="simstats">
-        <div><div class="l">Aujourd'hui</div><b>${fmt0(pv.now ?? ser[0]?.[1] ?? 0)}</b></div>
+        <div><div class="l">Aujourd'hui</div><b>${fmt0(sv.now ?? ser[0]?.[1] ?? 0)}</b></div>
         <div><div class="l">Au plus bas</div><b class=${lowV < 0 ? "neg" : ""}>${fmt0(lowV)}</b><div class="l">${dayY(lowP[0])}</div></div>
-        <div><div class="l">${"Le " + dayShort(last[0])}</div><b class=${last[1] < 0 ? "neg" : ""}>${fmt0(last[1])}</b></div>
+        <div><div class="l">${"Le " + dayShort(last[0])}</div><b class=${last[1] < 0 ? "neg" : ""}>${fmt0(last[1])}</b>${cl && Math.abs(cl[1] - last[1]) > 0.5 && html`<div class="l">au lieu de ${fmt0(cl[1])}</div>`}</div>
       </div>
       <div class="muted" style="font-size:12px;line-height:1.4">${daily ? "Le solde de chaque jour, creux du mois compris." : (day === 0 ? "Le solde à la fin de chaque mois" : "Le solde du " + (day === 1 ? "1er" : day) + " de chaque mois") + (same ? ", comme les barres de tes Prévisions." : ".")} Touche la courbe pour lire un point.</div>
-    </section>`}`}
-    <div class="help" style="margin-top:-4px">Mêmes chiffres que Prévisions : soldes validés, opérations créées et prévues, échéancier, budgets, prêts.</div>
-    <div class="simadd" aria-hidden="true" style="opacity:.45;pointer-events:none">
-      <button class="p-mint" tabindex="-1"><span>+</span>Ajouter</button><button class="p-rose" tabindex="-1"><span>−</span>Retirer</button><button class="p-peach" tabindex="-1"><span>↕</span>Changer</button>
-    </div>
-    <div class="muted" style="font-size:12px;text-align:center;margin-top:-8px">Les hypothèses arrivent à l'étape 2.</div>
+    </section>`}
+    ${negs.map(o => html`<section class="simok p-rose" role="alert" style="font-weight:600">${o.x.name} passe sous zéro le ${dayY(o.p[0])} avec tes changements (${fmt0(o.p[1])}).</section>`)}
+    ${a && html`
+    <div class="sec-h" style="margin:4px 0 -8px;flex-wrap:wrap;gap:4px 10px"><h2>${a.name} dans la simulation</h2><span class="muted" style="font-size:13px">touche pour modifier</span></div>
+    <div class="simseg" role="group" aria-label="Quoi"><button class=${tab === "sch" ? "on" : ""} aria-pressed=${tab === "sch" ? "true" : "false"} onClick=${() => setTab("sch")}>Échéancier</button><button class=${tab === "bud" ? "on" : ""} aria-pressed=${tab === "bud" ? "true" : "false"} onClick=${() => setTab("bud")}>Budgets</button></div>
+    ${tab === "sch" ? html`<div class="card">${schRows.length ? schRows.map(r => { const amt = amtFor(r.x, sel), off = r.st === "del" || r.st === "moved";
+        return html`<div class="row simrow" key=${r.id + (r.st || "")}>
+          <button class="grow simrow-b" disabled=${off || r.x.prAuto} onClick=${() => r.x.prAuto ? null : edit(r.st === "add" ? {kind: "addsch", hid: r.hid} : {kind: "sch", id: r.id})}>
+            <div class="t1" style=${"white-space:normal" + (off ? ";text-decoration:line-through;color:var(--muted)" : "")}>${r.x.name}</div>
+            <div class="t2" style="white-space:normal">${tagOf(r.st)}${r.st === "moved" ? "vers " + accName(r.to) : (r.x.next ? "le " + dayShort(r.x.next) + " · " : "") + simFreqTxt(r.x) + (r.x.prorata ? " · au prorata" : "") + (r.x.prAuto ? " · partage calculé par Pécule" : "")}</div></button>
+          <span style="text-align:right;flex:none"><div class=${"amt" + (amt > 0 ? " pos" : "")} style=${"font-size:15px" + (off ? ";text-decoration:line-through;opacity:.6" : "")}>${fmt(amt, true)}</div>${r.old != null && Math.abs(r.old - amt) > 0.004 && html`<div class="t2" style="text-decoration:line-through">${fmt(r.old, true)}</div>`}</span>
+          ${off ? html`<button class="link" style="flex:none;font-weight:700" onClick=${() => restore(r.id)}>Rétablir</button>` : !r.x.prAuto && html`<span class="muted" aria-hidden="true">›</span>`}</div>`; })
+        : html`<div class="empty"><b>Aucune échéance</b>Ajoute-en une pour la simulation.</div>`}</div>
+      <button class="btn simaddb p-mint" onClick=${() => edit({kind: "newsch"})}>+ Ajouter une échéance${" au " + a.name}</button>`
+    : html`<div class="card">${budRows.length ? budRows.map(r => { const off = r.st === "del";
+        return html`<div class="row simrow" key=${r.l.id}>
+          <button class="grow simrow-b" disabled=${off} onClick=${() => edit(r.st === "add" ? {kind: "addbud", hid: r.hid} : {kind: "bud", id: r.l.id})}>
+            <div class="t1" style=${"white-space:normal" + (off ? ";text-decoration:line-through;color:var(--muted)" : "")}>${lineName(r.l)}${r.b.name !== lineName(r.l) ? html`<span class="muted" style="font-weight:500"> · ${r.b.name}</span>` : ""}</div>
+            <div class="t2" style="white-space:normal">${tagOf(r.st)}${simPerL(r.l)}${r.from && r.st ? " · dès " + MOIS[Number(r.from.slice(5, 7)) - 1] : ""}${(r.l.prorata || r.b.prorata) ? " · au prorata" : ""}</div></button>
+          <span style="text-align:right;flex:none"><div class="amt" style=${"font-size:15px" + (off ? ";text-decoration:line-through;opacity:.6" : "")}>${fmt0(r.amt)}</div>${r.old != null && Math.abs(r.old - r.amt) > 0.004 && html`<div class="t2" style="text-decoration:line-through">${fmt0(r.old)}</div>`}</span>
+          ${off ? html`<button class="link" style="flex:none;font-weight:700" onClick=${() => restore(r.l.id)}>Rétablir</button>` : html`<span class="muted" aria-hidden="true">›</span>`}</div>`; })
+        : html`<div class="empty"><b>Aucun budget sur ce compte</b>Ajoute-en un pour la simulation.</div>`}</div>
+      <button class="btn simaddb p-butter" onClick=${() => edit({kind: "newbud"})}>+ Ajouter un budget${" au " + a.name}</button>`}
+    ${share && html`<div class="help">Partage recalculé dès ${MOIS[Number(share.k.slice(5)) - 1]} : ta part ${share.me >= 0 ? "+" : "−"}${fmt0(Math.abs(share.me))}, ${(PR()?.name || "l'autre personne").trim()} ${share.her >= 0 ? "+" : "−"}${fmt0(Math.abs(share.her))} par mois.</div>`}
+    `}`}
+    ${naming != null ? html`<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><${Field} label="Nom du scénario" id="sim-nm"><input id="sim-nm" value=${naming} onInput=${e => setNaming(e.target.value)} /></${Field}><button class="btn pri" onClick=${() => save(naming)}>Enregistrer</button></div>`
+      : html`<div style="display:flex;gap:10px;flex-wrap:wrap">${dirty && html`<button class="btn pri" style="flex:1 1 200px" onClick=${() => saved ? save() : setNaming("Scénario " + (list.length + 1))}>Enregistrer ce scénario</button>`}${saved && html`<button class="btn" style="flex:1 1 120px" onClick=${() => confirmIt("Supprimer « " + saved.name + " » ?", "Le scénario disparaît. Ta compta ne change pas.", "Supprimer", () => { Store.del(saved); setCur(null); setHyps([]); toast("Scénario supprimé"); })}>Supprimer</button>`}</div>`}
+    <div class="help" style="margin-top:-4px">Pécule part de ta compta du jour : soldes validés, opérations créées et prévues, échéancier, budgets, prêts, partage du Joint. Rien n'est enregistré dans tes comptes.</div>
   </main>`;
+}
+/* Modifier, enlever ou ajouter une échéance ou un budget dans la simulation */
+function SimEdit({kind, id, hid, acc, close}) {
+  const t = today(), nextM = ymAdd(ym(t), 1) + "-01", cash = simCash(), hy = SIMED.get ? SIMED.get() : [], setH = f => SIMED.set && SIMED.set(f);
+  const r = kind === "sch" ? Store.d.sch[id] : kind === "bud" ? Store.d.bud[id] && normLine(Store.d.bud[id]) : null;
+  const hx = kind === "sch" || kind === "bud" ? hy.find(h => h.id === id && (h.k || "sch") === kind && h.t === "chg") : hy.find(h => h.hid === hid);
+  const b0 = kind === "bud" && r ? Store.d.bdg[r.budget] : null;
+  const init = kind === "sch" ? {amt: amtStr(Math.abs(hx?.amount ?? r.amount)), sign: (hx?.amount ?? r.amount) < 0 ? -1 : 1, from: hx?.from || r.next, every: hx?.every || (r.left === 1 ? "once" : simEvery(r.freq)), acc: hx?.acc || r.account, prorata: hx?.prorata ?? !!r.prorata}
+    : kind === "bud" ? {amt: amtStr(hx?.amount ?? simNow(r)), from: hx?.from || nextM}
+    : kind === "addsch" ? {name: hx.name, amt: amtStr(Math.abs(hx.amount)), sign: hx.amount < 0 ? -1 : 1, from: hx.date, every: hx.every, acc: hx.acc, prorata: !!hx.prorata}
+    : kind === "addbud" ? {name: hx.name, amt: amtStr(hx.amount), from: hx.date, per: hx.per, acc: hx.acc, prorata: !!hx.prorata}
+    : kind === "newbud" ? {name: "", amt: "", from: nextM, per: "m", acc, prorata: null}
+    : {name: "", amt: "", sign: -1, from: nextM, every: "m", acc, prorata: null};
+  const [f, setF] = useState(init); const set = (k, v) => setF(x => ({...x, [k]: v}));
+  const num = Math.abs(parseNum(f.amt)), sch = kind === "sch" || kind === "addsch" || kind === "newsch";
+  const prA = x => prOn() && x && prAccs().has(x), prV = f.prorata == null ? prA(f.acc) : f.prorata;
+  const replace = (pred, h) => setH(list => [...list.filter(x => !pred(x)), ...(h ? [h] : [])]);
+  const apply = () => {
+    if (kind === "sch") { const amount = r2(f.sign * num), h = {hid: hx?.hid || uid("h"), t: "chg", k: "sch", id, amount, was: r.amount, from: f.from || r.next,
+        ...(f.every !== (r.left === 1 ? "once" : simEvery(r.freq)) ? {every: f.every} : {}), ...(f.acc !== r.account ? {acc: f.acc} : {}), ...(!!f.prorata !== !!r.prorata ? {prorata: !!f.prorata} : {})};
+      const noop = Math.abs(amount - r.amount) < 0.004 && !h.every && !h.acc && h.prorata == null;
+      replace(x => x.id === id && (x.k || "sch") === "sch", noop ? null : h); }
+    else if (kind === "bud") { const h = {hid: hx?.hid || uid("h"), t: "chg", k: "bud", id, amount: num, was: simNow(r), from: f.from || nextM};
+      replace(x => x.id === id && x.k === "bud", Math.abs(num - simNow(r)) < 0.004 ? null : h); }
+    else if (kind === "addsch" || kind === "newsch") { const h = {hid: hx?.hid || uid("h"), t: "add", name: (f.name || "").trim() || (f.sign < 0 ? "Dépense" : "Rentrée"), amount: r2(f.sign * num), acc: f.acc, date: f.from < t ? t : f.from, every: f.every, ...(prV && prA(f.acc) ? {prorata: true} : {})};
+      replace(x => hx && x.hid === hx.hid, h); }
+    else { const h = {hid: hx?.hid || uid("h"), t: "bud", name: (f.name || "").trim() || "Budget", amount: num, per: f.per, acc: f.acc, date: f.from < t ? t : f.from, ...(prV && prA(f.acc) ? {prorata: true} : {})};
+      replace(x => hx && x.hid === hx.hid, h); }
+    close(); };
+  const remove = () => {
+    if (kind === "sch" || kind === "bud") replace(x => x.id === id && (x.k || "sch") === kind, {hid: uid("h"), t: "del", k: kind, id, from: f.from && f.from > t ? f.from : null});
+    else if (hx) replace(x => x.hid === hx.hid, null);
+    close(); };
+  const title = kind === "sch" ? "Modifier : " + r.name : kind === "bud" ? "Modifier : " + lineName(r) : kind === "addsch" || kind === "addbud" ? "Modifier : " + (hx?.name || "") : kind === "newbud" ? "Nouveau budget" : "Nouvelle échéance";
+  const EV = [["once", "Une fois"], ["m", "Chaque mois"], ["q", "Chaque trimestre"], ["y", "Chaque année"]];
+  return html`<${Sheet} title=${title} close=${close}>
+    ${kind === "sch" && html`<div class="card pad" style="font-size:13px;line-height:1.45"><span class="muted">Dans ta compta :</span> <b>${fmt(r.amount, true)}</b> <span class="muted">le ${dayShort(r.next)}, ${simFreqTxt(r)}, sur ${accName(r.account)}${r.prorata ? ", au prorata" : ""}.</span></div>`}
+    ${kind === "bud" && html`<div class="card pad" style="font-size:13px;line-height:1.45"><span class="muted">Dans ta compta :</span> <b>${fmt0(simNow(r))}</b> <span class="muted">${simPerL(r)}${b0 ? " · " + b0.name : ""}.</span></div>`}
+    ${(kind === "newsch" || kind === "addsch" || kind === "newbud" || kind === "addbud") && html`<${Field} label="Quoi ?" id="se-n"><input id="se-n" value=${f.name} placeholder=${sch ? "Ex. : Crédit voiture, Prime" : "Ex. : Charges copro"} onInput=${e => set("name", e.target.value)} /></${Field}>`}
+    ${sch && (kind !== "sch") && html`<div class="simseg" role="group" aria-label="Sens"><button class=${f.sign < 0 ? "on" : ""} onClick=${() => set("sign", -1)}>Une dépense</button><button class=${f.sign > 0 ? "on" : ""} onClick=${() => set("sign", 1)}>Une rentrée</button></div>`}
+    <div class="grid2"><${Field} label="Montant" id="se-a"><input id="se-a" inputmode="decimal" placeholder="0,00" value=${f.amt} onInput=${e => set("amt", e.target.value)} /></${Field}>
+      <${Field} label="À partir du" id="se-f"><input id="se-f" type="date" min=${t} value=${f.from} onInput=${e => set("from", e.target.value)} /></${Field}></div>
+    ${sch && html`<div class="field"><span class="lb">Fréquence</span><div class="simgrid2" role="group" aria-label="Fréquence">${EV.map(([k, l]) => html`<button class=${f.every === k ? "on" : ""} aria-pressed=${f.every === k ? "true" : "false"} onClick=${() => set("every", k)}>${l}</button>`)}</div></div>`}
+    ${(kind === "newbud" || kind === "addbud") && html`<div class="simseg" role="group" aria-label="Période"><button class=${f.per === "m" ? "on" : ""} onClick=${() => set("per", "m")}>Par mois</button><button class=${f.per === "y" ? "on" : ""} onClick=${() => set("per", "y")}>Par an</button></div>`}
+    ${(sch || kind === "newbud" || kind === "addbud") && html`<${Field} label="Compte" id="se-c"><select id="se-c" value=${f.acc} onChange=${e => set("acc", e.target.value)}>${cash.map(x => html`<option value=${x.id}>${x.name}</option>`)}</select></${Field}>`}
+    ${(sch || kind === "newbud" || kind === "addbud") && prA(f.acc) && html`<${Toggle} on=${!!prV} set=${val => set("prorata", val)} label="Au prorata des salaires" />`}
+    <button class="btn pri" disabled=${!(num > 0) && !(kind === "bud" && f.amt !== "")} onClick=${apply}>${kind === "newsch" || kind === "newbud" ? "Ajouter à la simulation" : "Appliquer dans la simulation"}</button>
+    ${kind !== "newsch" && kind !== "newbud" && html`<button class="btn" style="color:var(--neg)" onClick=${remove}>${kind === "sch" || kind === "bud" ? (f.from && f.from > t ? "Enlever dès le " + dayShort(f.from) : "Enlever de la simulation") : "Retirer cet ajout"}</button>`}
+  </${Sheet}>`;
 }
 /* + Ajouter (dépense, rentrée, virement, crédit, budget) / − Retirer / ↕ Changer (échéance, prêt, budget, salaires du prorata) */
 function SimHyp({t, close}) {
@@ -8023,6 +8178,7 @@ function SheetHost({s, close}) {
     case "quick": return html`<${QuickSheet} ...${p} />`;
     case "interpret": return html`<${ConfirmSheet} ...${p} />`;
     case "simhyp": return html`<${SimHyp} ...${p} />`;
+    case "simedit": return html`<${SimEdit} ...${p} />`;
     case "simfind": return html`<${SimFind} ...${p} />`;
     case "jointSetup": return html`<${JointSetup} ...${p} />`;
     case "jointTransfer": return html`<${JointTransfer} ...${p} />`;

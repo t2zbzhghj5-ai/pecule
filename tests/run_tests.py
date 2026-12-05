@@ -35,7 +35,7 @@ import fixture_icompta  # noqa: E402
 
 # ---------------------------------------------------------------- serveur (avec accès de test aux calculs)
 HOOK = ('window.__dbg = {A, S, Store, Hist, NAV, SHEET, occurrences, quickParse, balance, amtFor, accList, today, budgets, lineAt, cardNext, cardPending, '
-        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest, SIM, sims, simStale, simResult, simView, withView, simHyps, SIMPG, mainAcc, loanMonthly, prRatio, simSeries, fmt0, addMonths, simPoints, simStopDay, dayShort, fmt};\n')
+        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest, SIM, sims, simStale, simResult, simView, withView, simHyps, SIMPG, mainAcc, loanMonthly, prRatio, simSeries, fmt0, addMonths, simPoints, simStopDay, dayShort, fmt, SIMED};\n')
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -307,7 +307,7 @@ def all_screens(a):
               {"type": "accPick"}, {"type": "half"}, {"type": "gloss"}, {"type": "icImport"}, {"type": "import"}, {"type": "acc"}, {"type": "accActions", "id": ids["acc"]},
               {"type": "reconcile", "id": ids["acc"]}, {"type": "bdg", "id": ids["bdg"]}, {"type": "bdgActions", "id": ids["bdg"]}, {"type": "line", "budget": ids["bdg"]},
               {"type": "line", "id": ids["line"]}, {"type": "lineDates", "budget": ids["bdg"]}, {"type": "amt", "line": ids["line"]}, {"type": "bdgLines", "budget": ids["bdg"]}, {"type": "fillAvg", "budget": ids["bdg"]}, {"type": "cash"}, {"type": "reset", "id": ids["acc"]},
-              {"type": "simhyp", "t": "add"}, {"type": "simhyp", "t": "del"}, {"type": "simhyp", "t": "chg"}, {"type": "simfind", "need": 500, "rec": True, "until": "2027-06-01", "hyps": []}, {"type": "jointSetup"}, {"type": "schedImport"}, {"type": "cat"}, {"type": "cat", "id": ids["cat"]}, {"type": "rule"}, {"type": "per"},
+              {"type": "simhyp", "t": "add"}, {"type": "simhyp", "t": "del"}, {"type": "simedit", "kind": "newsch"}, {"type": "simedit", "kind": "newbud"}, {"type": "simhyp", "t": "chg"}, {"type": "simfind", "need": 500, "rec": True, "until": "2027-06-01", "hyps": []}, {"type": "jointSetup"}, {"type": "schedImport"}, {"type": "cat"}, {"type": "cat", "id": ids["cat"]}, {"type": "rule"}, {"type": "per"},
               {"type": "schDetail", "id": ids["sch"], "aid": ids["acc"]}, {"type": "export", "ids": [ids["acc"]]}, {"type": "catpick"}, {"type": "archive", "id": ids["acc"]}]
     for s in sheets:
         a.js("""const s = {...arg}; if (s.src === 'TX') s.src = D.A().tx[%s]; if (s.src === 'SCH') s.src = D.A().sch[%s]; D.SHEET.open(s);""" % (json.dumps(ids["tx"]), json.dumps(ids["sch"])), s)
@@ -3222,6 +3222,9 @@ def real_docs(a):
     return a.pg.evaluate("""() => JSON.stringify(JSON.parse(localStorage.getItem('pecule-local') || '[]').filter(d => d.k !== 'sim' && d.k !== 'bak').sort((x, y) => (x.k + x.id).localeCompare(y.k + y.id)))""")
 
 
+CUTJS = """() => { const out = [...document.querySelectorAll('main button, main span, main b, main label, main div, .sheet button, .sheet span, .sheet b, .sheet label, .sheet div')].filter(e => e.offsetParent && e.textContent.trim() && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > e.parentElement.getBoundingClientRect().right + 1)).map(e => e.textContent.trim().slice(0, 30)); return out; }"""
+
+
 def sim_expand(a):
     """Déplie la liste des hypothèses (Les N › / Détails ›) si elle est repliée."""
     loc = a.pg.locator('main button.link:has-text("Les "), main button.link:has-text("Détails")')
@@ -3244,7 +3247,7 @@ def simulation_etape1(br, url):
     a.js("D.NAV.push({v: 'settings'});"); a.wait(400)
     pg.click('main .row:has-text("Simuler")'); a.wait(900)
     body = a.body()
-    check("Identique à ta compta" in body and "Énorme" not in body, "Simuler doit s'ouvrir sans hypothèse")
+    check("Identique à ta compta" in body and a.js("return D.SIMED.get().length;") == 0, "Simuler doit s'ouvrir sans changement (un scénario enregistré ne s'ouvre que si on le touche)")
     check(pg.locator(".simpills button").count() >= 3, "pastilles des comptes absentes")
     check(pg.locator("main svg text").count() >= 6, "courbe sans graduations")
     a.no_errors("Simuler étape 1")
@@ -3286,6 +3289,113 @@ def simulation_etape1(br, url):
         pg.click('.simtg button:has-text("Jour par jour")'); a.wait(200)
     pg.set_viewport_size({"width": 390, "height": 844}); a.wait(300)
     check(real_docs(a) == real0, "Simuler a modifié la vraie gestion")
+    all_screens(a)
+    a.close()
+
+
+@test
+def simulation_etape2(br, url):
+    """v109, Simuler étape 2 (maquette B « l'échéancier en miroir ») : sous la courbe, l'échéancier et les budgets du compte dans la simulation ;
+    modifier le loyer (montant dès une date) → « modifiée », ancien montant barré, courbe « ta compta » en pointillé, partage refait (Joint à
+    l'équilibre, Courant en baisse) ; changer fréquence (trimestre) et compte d'une échéance → « déplacée » ; enlever puis « Rétablir » ;
+    ajouter une échéance ; budgets : modifier, enlever, ajouter ; enregistrer, rouvrir ; aucun texte coupé à 320 px ; ta compta jamais modifiée."""
+    a = App(br, url)
+    a.import_ic(FICTIF)
+    pg = a.pg
+    j, cour = a.acc_id("Joint"), a.acc_id("Courant")
+    a.js("D.NAV.push({v: 'joint'});"); a.wait(400)
+    pg.click('main button:has-text("Configurer")'); a.wait(400)
+    sh = pg.locator(".sheet")
+    sh.locator("#pr-f").select_option(cour); sh.locator("#pr-n").fill("Claire"); sh.locator("#pr-m").fill("3000"); sh.locator("#pr-p").fill("2000")
+    sh.locator('button:has-text("Enregistrer")').last.click(); a.wait(500)
+    loyer = a.js("return Object.values(D.A().sch).find(s => s.name === 'Loyer');")
+    a.js("D.SHEET.open({type: 'op', kind: 'sch', src: D.A().sch[arg]});", loyer["id"]); a.wait(500)
+    pg.locator('.sheet [role=switch]:has-text("Au prorata des salaires")').click(); a.wait(200)
+    pg.locator('.sheet button:has-text("Enregistrer")').last.click(); a.wait(900)
+    real0 = real_docs(a)
+    a.js("D.NAV.push({v: 'sim'});"); a.wait(900)
+    pg.click('.simpills button:has-text("Joint")'); a.wait(300)
+    check(pg.locator('.simrow:has-text("Loyer")').count() == 1, "le loyer doit figurer dans l'échéancier du Joint")
+    # ↕ modifier le loyer : le double dès avril
+    pg.click('.simrow:has-text("Loyer") .simrow-b'); a.wait(400)
+    check("Dans ta compta" in pg.inner_text(".sheet"), "fenêtre Modifier")
+    pg.fill("#se-a", str(abs(loyer["amount"]) * 2)); pg.fill("#se-f", "2027-04-01")
+    pg.click('.sheet button:has-text("Appliquer dans la simulation")'); a.wait(1000)
+    body = a.body()
+    check("1 changement" in body and "modifiée" in body, "loyer modifié : bandeau, étiquette")
+    pg.click('.simpills button:has-text("Courant")'); a.wait(400)
+    check("au lieu de" in a.body(), "Courant : la fin devrait être comparée à ta compta (« au lieu de »)")
+    pg.click('.simpills button:has-text("Joint")'); a.wait(300)
+    check(pg.locator('main svg[role=img] path[stroke-dasharray="5 5"]').count() >= 1, "courbe « ta compta » en pointillé absente")
+    check("Partage recalculé" in body, "partage du loyer non recalculé")
+    r = a.js("""const h = D.SIMED.get(), v = D.simView(h), [J, C] = arg, A = D.A();
+      const e = (id) => { const ac = A.acc[id], d = D.simStopDay(ac); const r = D.simPoints(ac, 12, d).out, s = D.withView(v, 'x', () => D.simPoints(D.A().acc[id], 12, d)).out; return [r[r.length - 1][1], s[s.length - 1][1]]; };
+      return {j: e(J), c: e(C)};""", [j, cour])
+    check(near(r["j"][0], r["j"][1], 2) and r["c"][1] < r["c"][0] - 1000, "loyer au prorata : Joint à l'équilibre, Courant en baisse : %s" % r)
+    # fréquence et compte : une autre échéance du Joint, chaque trimestre, sur le Courant
+    other = a.js("return Object.values(D.A().sch).find(s => s.account === arg && !s.prAuto && s.name !== 'Loyer' && s.freq?.u === 'm' && (s.freq?.n || 1) === 1 && s.amount < 0 && !s.paused)?.name;", j)
+    if other:
+        pg.click('.simrow:has-text("%s") .simrow-b' % other); a.wait(400)
+        pg.click('.sheet .simgrid2 button:has-text("Chaque trimestre")'); pg.locator("#se-c").select_option(cour)
+        pg.click('.sheet button:has-text("Appliquer dans la simulation")'); a.wait(800)
+        check(pg.locator('.simrow:has-text("%s"):has-text("déplacée")' % other).count() == 1, "échéance passée sur le Courant : « déplacée » attendu sur le Joint")
+        n = a.js("""const h = D.SIMED.get(), v = D.simView(h), s = Object.values(v.sch).find(x => x.name === arg[0]); const end = D.addMonths(D.today(), 12);
+          return {acc: s.account, n: D.withView(v, 'y', () => D.occurrences(end).filter(o => o.sch === s.id || o.src === s.id || (o.name === arg[0] && o.account === arg[1])).length)};""", [other, cour])
+        check(n["acc"] == cour and 3 <= n["n"] <= 5, "fréquence trimestrielle sur le Courant : %s" % n)
+        pg.click('.simpills button:has-text("Courant")'); a.wait(300)
+        check(pg.locator('.simrow:has-text("%s"):has-text("modifiée")' % other).count() >= 1, "l'échéance déplacée doit apparaître dans le Courant")
+        pg.click('.simpills button:has-text("Joint")'); a.wait(300)
+    # − enlever puis rétablir
+    third = a.js("return Object.values(D.A().sch).find(s => s.account === arg[0] && !s.prAuto && s.name !== 'Loyer' && s.name !== arg[1] && !s.paused)?.name;", [j, other or ""])
+    if third:
+        pg.click('.simrow:has-text("%s") .simrow-b' % third); a.wait(400)
+        pg.click('.sheet button:has-text("Enlever")'); a.wait(700)
+        check(pg.locator('.simrow:has-text("%s"):has-text("enlevée")' % third).count() == 1, "« enlevée » attendu")
+        pg.click('.simrow:has-text("%s") button:has-text("Rétablir")' % third); a.wait(600)
+        check(pg.locator('.simrow:has-text("%s"):has-text("enlevée")' % third).count() == 0, "« Rétablir » sans effet")
+    # + ajouter une échéance
+    pg.click('main button:has-text("+ Ajouter une échéance")'); a.wait(400)
+    pg.fill("#se-n", "Crédit voiture"); pg.fill("#se-a", "250"); pg.fill("#se-f", "2027-03-05")
+    pg.click('.sheet button:has-text("Ajouter à la simulation")'); a.wait(800)
+    check(pg.locator('.simrow:has-text("Crédit voiture"):has-text("ajoutée")').count() == 1, "échéance ajoutée absente")
+    # budgets : modifier, enlever, ajouter
+    pg.click('.simseg button:has-text("Budgets")'); a.wait(400)
+    nb = pg.locator(".simrow").count()
+    if nb:
+        pg.locator(".simrow .simrow-b").first.click(); a.wait(400)
+        pg.fill("#se-a", "1"); pg.click('.sheet button:has-text("Appliquer dans la simulation")'); a.wait(700)
+        check(pg.locator('.simrow:has-text("modifiée")').count() >= 1, "budget modifié : étiquette absente")
+        if nb > 1:
+            pg.locator(".simrow .simrow-b").nth(1).click(); a.wait(400)
+            pg.click('.sheet button:has-text("Enlever")'); a.wait(700)
+            check(pg.locator('.simrow:has-text("enlevée")').count() >= 1, "budget enlevé : étiquette absente")
+    pg.click('main button:has-text("+ Ajouter un budget")'); a.wait(400)
+    pg.fill("#se-n", "Charges copro"); pg.fill("#se-a", "150")
+    pg.click('.sheet button:has-text("Ajouter à la simulation")'); a.wait(800)
+    check(pg.locator('.simrow:has-text("Charges copro"):has-text("ajoutée")').count() == 1, "budget ajouté absent")
+    a.no_errors("simulation étape 2")
+    check(real_docs(a) == real0, "ta compta a été modifiée par la simulation")
+    # aucun texte coupé à 320 px, page et fenêtre Modifier
+    pg.set_viewport_size({"width": 320, "height": 700}); a.wait(400)
+    for tb in ["Budgets", "Échéancier"]:
+        pg.click('.simseg button:has-text("%s")' % tb); a.wait(300)
+        cut = pg.evaluate(CUTJS)
+        check(not cut, "texte coupé à 320 px (%s) : %s" % (tb, cut))
+    pg.click('.simrow:has-text("Loyer") .simrow-b'); a.wait(400)
+    cut = pg.evaluate(CUTJS); check(not cut, "texte coupé à 320 px (Modifier) : %s" % cut)
+    a.js("D.SHEET.close();"); a.wait(300)
+    pg.set_viewport_size({"width": 390, "height": 844}); a.wait(300)
+    # enregistrer, rouvrir
+    n_h = a.js("return D.SIMED.get().length;")
+    pg.click('main button:has-text("Enregistrer ce scénario")'); a.wait(300)
+    pg.fill("#sim-nm", "Loyer qui double"); pg.click('main .card button:has-text("Enregistrer")'); a.wait(600)
+    check(a.js("return D.sims().length;") == 1, "scénario non enregistré")
+    pg.reload(); a.wait(1500)
+    a.js("D.NAV.push({v: 'sim'});"); a.wait(900)
+    check("Identique à ta compta" in a.body() and a.js("return D.SIMED.get().length;") == 0, "la page doit rouvrir sur ta compta")
+    pg.click('.simchip:has-text("Loyer qui double")'); a.wait(800)
+    check(a.js("return D.SIMED.get().length;") == n_h, "scénario rouvert incomplet")
+    check(real_docs(a) == real0, "ta compta a été modifiée")
     all_screens(a)
     a.close()
 
