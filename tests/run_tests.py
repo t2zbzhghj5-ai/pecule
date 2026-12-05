@@ -35,7 +35,7 @@ import fixture_icompta  # noqa: E402
 
 # ---------------------------------------------------------------- serveur (avec accès de test aux calculs)
 HOOK = ('window.__dbg = {A, S, Store, Hist, NAV, SHEET, occurrences, quickParse, balance, amtFor, accList, today, budgets, lineAt, cardNext, cardPending, '
-        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest, SIM, sims, simStale, simResult, simView, withView, simHyps, SIMPG, mainAcc, loanMonthly, prRatio, simSeries, fmt0, addMonths};\n')
+        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest, SIM, sims, simStale, simResult, simView, withView, simHyps, SIMPG, mainAcc, loanMonthly, prRatio, simSeries, fmt0, addMonths, simPoints, simStopDay, dayShort, fmt};\n')
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -3249,21 +3249,31 @@ def simulation_etape1(br, url):
     check(pg.locator("main svg text").count() >= 6, "courbe sans graduations")
     a.no_errors("Simuler étape 1")
     ids = a.js("return D.accList().filter(x => x.type !== 'pret' && x.type !== 'carte').map(x => [x.id, x.name]);")
+    sq = lambda x: "".join(ch for ch in x if not ch.isspace() and ch not in "\u202f\u00a0")
     for acc_id, nm in ids:
+        # les barres de Prévisions de ce compte (12 mois), lues à l'écran
+        a.js("D.Store.put({...D.S(), k: 'set', id: 'set_main', mainAcc: arg, prevSpan: 12});", acc_id); a.wait(300)
+        a.js("D.NAV.tab('prev');"); a.wait(600)
+        bars = pg.eval_on_selector_all("main .pv button[aria-label]", "els => els.map(e => e.getAttribute('aria-label'))")
+        check(len(bars) >= 10, "%s : barres de Prévisions introuvables (%s)" % (nm, len(bars)))
+        pts = a.js("const a = D.A().acc[arg]; return D.simPoints(a, 12, D.simStopDay(a)).out.map(p => D.dayShort(p[0]) + ' : ' + D.fmt(p[1]));", acc_id)
+        check([sq(x) for x in bars] == [sq(x) for x in pts], "%s : Simuler ne donne pas les mêmes points que les barres de Prévisions :\n%s\n%s" % (nm, bars[:4], pts[:4]))
+        # la page Simuler : le chiffre affiché « Le … » est la dernière barre, « Au plus bas » la plus basse
+        a.js("D.NAV.push({v: 'sim'});"); a.wait(700)
         pg.click('.simpills button:has-text("%s")' % nm); a.wait(250)
-        for m in [3, 12, 36]:
-            pg.click('.simseg button:has-text("%d mois")' % m); a.wait(250)
-            r = a.js("""const [id, m] = arg, t = D.today(), end = D.addMonths(t, m);
-              const sim = D.simSeries(id, m), prev = D.dailySeries([id], t, end).filter(p => p[0] >= t);
-              const same = sim.length === prev.length && sim.every((p, i) => p[0] === prev[i][0] && Math.abs(p[1] - prev[i][1]) < 0.005);
-              /* calcul indépendant de la fin : solde jusqu'à la fin + opérations à venir (échéancier, budgets, prêts) */
-              const ind = D.balance(id, {upTo: end}) + D.occurrences(end).reduce((s, o) => s + D.amtFor(o, id), 0);
-              return {same, end: sim[sim.length - 1][1], ind: Math.round(ind * 100) / 100};""", [acc_id, m])
-            check(r["same"], "%s sur %d mois : la courbe de Simuler diffère de celle des Prévisions" % (nm, m))
-            check(near(r["end"], r["ind"], 0.02), "%s sur %d mois : fin %s, calcul indépendant %s" % (nm, m, r["end"], r["ind"]))
-            fin = pg.inner_text(".simstats > div:last-child b")
-            sq = lambda x: "".join(ch for ch in x if not ch.isspace() and ch not in "\u202f\u00a0")
-            check(sq(fin) == sq(a.js("return D.fmt0(arg);", r["end"])), "%s : chiffre « Fin » affiché %s" % (nm, fin))
+        pg.click('.simseg button:has-text("12 mois")'); a.wait(250)
+        fin = pg.inner_text(".simstats > div:last-child b")
+        check(sq(fin) == sq(a.js("const a = D.A().acc[arg]; const o = D.simPoints(a, 12, D.simStopDay(a)).out; return D.fmt0(o[o.length - 1][1]);", acc_id)), "%s : chiffre de fin affiché %s" % (nm, fin))
+        # un autre jour d'arrêt (le 10) : les points sont les soldes du 10 de chaque mois
+        pg.locator("#sim-day").select_option("10"); a.wait(300)
+        r = a.js("""const a = D.A().acc[arg], o = D.simPoints(a, 12, 10).out, t = D.today(), ser = D.dailySeries([a.id], t, D.addMonths(t, 13)), by = {}; for (const p of ser) by[p[0]] = p[1];
+          return {ok: o.length === 12 && o.every(p => p[0].slice(8) === '10' && Math.abs(by[p[0]] - p[1]) < 0.005), n: o.length};""", acc_id)
+        check(r["ok"], "%s : arrêté au 10 : %s" % (nm, r))
+        pg.click('.simtg button:has-text("Jour par jour")'); a.wait(300)
+        a.no_errors("Simuler " + nm)
+        a.js("D.NAV.pop && D.NAV.pop();"); a.wait(200)
+    real0 = real_docs(a)   # le test a changé le compte des Prévisions (réglage d'affichage) : nouvelle référence
+    a.js("D.NAV.push({v: 'sim'});"); a.wait(700)
     pg.locator("main svg[role=img]").first.click(position={"x": 200, "y": 80}); a.wait(200)
     check(pg.locator('main [role=status]:has-text(" : ")').count() >= 1, "toucher la courbe devrait afficher le solde du jour")
     check(real_docs(a) == real0, "Simuler a modifié la vraie gestion")

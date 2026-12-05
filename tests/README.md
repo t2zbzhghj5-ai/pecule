@@ -86,7 +86,7 @@ reste sur la machine ; rien n'est écrit dans le dépôt (`tests/out/` est ignor
 | `budgets_report` | Report du reste : rien n'est reporté depuis les mois d'avant Pécule ; un dépassement du mois en cours se reporte |
 | `budgets_suivent_les_saisies` | Dépense par carte → budget de sa catégorie ; changer de catégorie change de budget ; rattachement périmé ignoré |
 | `valider_echeance` | Valider une échéance à venir : opération créée, échéancier avancé, soldes inchangés |
-| `simulation_etape1` | v107, Simuler étape 1 : s'ouvre sans hypothèse (« Identique à ta compta », un scénario enregistré n'est pas appliqué) ; pour chaque compte et 3, 12 et 36 mois, la courbe est jour par jour celle des Prévisions et sa fin colle à un calcul indépendant ; chiffre « Fin » affiché ; graduations ; toucher la courbe ; rien n'est écrit |
+| `simulation_etape1` | v107-108, Simuler étape 1 : s'ouvre sans hypothèse (« Identique à ta compta », un scénario enregistré n'est pas appliqué) ; pour chaque compte, les points de Simuler sont exactement les barres de Prévisions lues à l'écran (même jour d'arrêt) ; chiffre de fin affiché ; « Arrêté au » le 10 ; « Jour par jour » ; graduations ; toucher la courbe ; rien n'est écrit |
 | `simulation_moteur` | moteur des hypothèses (étape 2) : loyer au prorata (partage refait), achat, virement, crédit, budget, dépense au prorata, salaires du prorata, carte à débit différé, prêt changé ou arrêté, « de justesse » ; aucune écriture pendant un calcul |
 | `echeance_modifiee` | Modifier une échéance : les prévisions suivent |
 | `sauvegarde_aller_retour` | Télécharger la sauvegarde puis la restaurer sur une app vide : tout est identique |
