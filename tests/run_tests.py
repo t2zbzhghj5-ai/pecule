@@ -3025,7 +3025,7 @@ def analyses_questions(br, url):
     s1 = norm(pg.locator("main .rq").first.inner_text())
     m = a.js("const p = D.repPlanned('2026-11'); return [p.inc, p.exp, Math.round((p.inc - p.exp) * 100) / 100];")
     check(abs(num(pg.locator(".rq-big").inner_text()) - m[2]) < 0.011 and "prévu compris" in s1, "mis de côté : %s / %r" % (m, s1))
-    for lbl in ["Bilan du mois", "Et si… ?", "Mes rapports"]:
+    for lbl in ["Bilan du mois", "Mes rapports"]:  # v111 : « Et si… ? » (Simuler) retiré
         check(pg.locator("main button.row", has_text=lbl).count() == 1, "lien « %s » absent" % lbl)
     pg.locator("button", has_text="Ranger maintenant").click()
     a.wait(500)
@@ -3233,7 +3233,19 @@ def sim_expand(a):
 
 
 @test
-def simulation_etape1(br, url):
+def simulation_retiree(br, url):
+    """v111 : la page Simuler est retirée : plus d'entrée dans Réglages, ni dans Analyses, ni dans le détail du cash ; le reste ne bouge pas."""
+    a = App(br, url)
+    a.import_ic(FICTIF)
+    a.js("D.NAV.push({v: 'settings'});"); a.wait(500)
+    check("Simuler" not in a.body() and "Prévoir" not in a.body(), "Réglages : Simuler doit avoir disparu")
+    a.js("D.NAV.tab('analyses');"); a.wait(600)
+    check("Aller plus loin" in a.body() and "Simuler" not in a.body(), "Analyses : Simuler doit avoir disparu")
+    a.no_errors("Simuler retirée")
+    a.close()
+
+
+def simulation_etape1(br, url):  # v111 : page retirée de l'app, test gardé pour mémoire
     """v107, Simuler étape 1 (maquette A) : Réglages › Simuler ; « Identique à ta compta » ; pastilles des comptes ; période 3 à 36 mois
     (ouverte sur celle des Prévisions) ; courbe graduée ; pour CHAQUE compte et chaque période, la courbe de Simuler est, jour par jour et au
     centime, celle que calcule Prévisions, et colle à un calcul indépendant (solde + opérations à venir) ; un scénario enregistré
@@ -3293,8 +3305,7 @@ def simulation_etape1(br, url):
     a.close()
 
 
-@test
-def simulation_etape2(br, url):
+def simulation_etape2(br, url):  # v111 : page retirée de l'app, test gardé pour mémoire
     """v109, Simuler étape 2 (maquette B « l'échéancier en miroir ») : sous la courbe, l'échéancier et les budgets du compte dans la simulation ;
     modifier le loyer (montant dès une date) → « modifiée », ancien montant barré, courbe « ta compta » en pointillé, partage refait (Joint à
     l'équilibre, Courant en baisse) ; changer fréquence (trimestre) et compte d'une échéance → « déplacée » ; enlever puis « Rétablir » ;
