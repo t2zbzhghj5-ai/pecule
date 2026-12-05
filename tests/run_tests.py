@@ -35,7 +35,7 @@ import fixture_icompta  # noqa: E402
 
 # ---------------------------------------------------------------- serveur (avec accès de test aux calculs)
 HOOK = ('window.__dbg = {A, S, Store, Hist, NAV, SHEET, occurrences, quickParse, balance, amtFor, accList, today, budgets, lineAt, cardNext, cardPending, '
-        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest, SIM, sims, simStale, simResult, simView, withView, simHyps, SIMPG, mainAcc};\n')
+        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest, SIM, sims, simStale, simResult, simView, withView, simHyps, SIMPG, mainAcc, loanMonthly, prRatio};\n')
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -3222,6 +3222,13 @@ def real_docs(a):
     return a.pg.evaluate("""() => JSON.stringify(JSON.parse(localStorage.getItem('pecule-local') || '[]').filter(d => d.k !== 'sim' && d.k !== 'bak').sort((x, y) => (x.k + x.id).localeCompare(y.k + y.id)))""")
 
 
+def sim_expand(a):
+    """Déplie la liste des hypothèses (Les N › / Détails ›) si elle est repliée."""
+    loc = a.pg.locator('main button.link:has-text("Les "), main button.link:has-text("Détails")')
+    if loc.count():
+        loc.first.click(); a.wait(300)
+
+
 @test
 def simulation_allegee(br, url):
     """v104, Simuler (une page, maquette A) : Réglages › Simuler ; hypothèses + Ajouter (achat une fois), − Retirer (échéance), ↕ Changer
@@ -3256,6 +3263,7 @@ def simulation_allegee(br, url):
     pg.fill("#sh-a", str(abs(loyer["amount"]) * 2).replace(".", ","))
     pg.fill("#sh-f", "2027-04-01")
     pg.click('.sheet button:has-text("Changer dans la simulation")'); a.wait(1200)
+    sim_expand(a)
     body = a.body()
     check("Partage recalculé" in body and "60 %" in body, "partage du loyer non recalculé")
     hy = [{"hid": "t1", "t": "chg", "k": "sch", "id": loyer["id"], "amount": loyer["amount"] * 2, "was": loyer["amount"], "from": "2027-04-01"}]
@@ -3269,9 +3277,11 @@ def simulation_allegee(br, url):
         check("Il te manquerait environ" in body and "par mois" in body and "Trouver" in body, "réponse « Ça ne passe pas » incomplète")
     # + Ajouter : un vélo une fois, sur le Courant
     pg.click('.simadd button:has-text("Ajouter")'); a.wait(400)
+    pg.click('.sheet .row:has-text("Une dépense")'); a.wait(300)
     pg.fill("#sh-n", "Vélo"); pg.fill("#sh-a", "3200"); pg.fill("#sh-d", "2027-03-10")
-    pg.locator("#sh-c").select_option(cour)
+    pg.locator("#sh-acc").select_option(cour)
     pg.click('.sheet button:has-text("Ajouter l\'hypothèse")'); a.wait(1000)
+    sim_expand(a)
     check("Vélo" in a.body() and "une fois, le 10 mars" in a.body(), "hypothèse Vélo absente")
     hy2 = hy + [{"hid": "t2", "t": "add", "name": "Vélo", "amount": -3200, "acc": cour, "date": "2027-03-10", "every": "once"}]
     c2 = a.js("return D.simResult(arg[0], 12).per[arg[1]].end;", [hy2, cour])
@@ -3282,6 +3292,7 @@ def simulation_allegee(br, url):
     pg.click('.simadd button:has-text("Retirer")'); a.wait(400)
     pg.click('.sheet .row:has-text("%s")' % other); a.wait(300)
     pg.click('.sheet button:has-text("Retirer de la simulation")'); a.wait(1000)
+    sim_expand(a)
     check("retirée" in a.body(), "hypothèse « retirée » absente")
     # le prêt (Comptes › Prêt) : son échéance est calculée par Pécule, elle doit être proposée et compter
     loan = a.js("return Object.values(D.A().acc).find(x => x.type === 'pret' && x.loan?.payment);")
@@ -3291,6 +3302,7 @@ def simulation_allegee(br, url):
         pg.click('.sheet .row:has-text("Échéance %s")' % loan["name"]); a.wait(300)
         pg.fill("#sh-a", str(loan["loan"]["payment"] + 200)); pg.fill("#sh-f", "2027-02-01")
         pg.click('.sheet button:has-text("Changer dans la simulation")'); a.wait(1000)
+        sim_expand(a)
         check("Échéance " + loan["name"] in a.body(), "hypothèse sur le prêt absente")
         lf = loan["loan"]["from"]
         hl = [{"hid": "l1", "t": "chg", "k": "loan", "id": loan["id"], "amount": -(loan["loan"]["payment"] + 200), "was": -loan["loan"]["payment"], "from": "2027-02-01"}]
@@ -3317,15 +3329,43 @@ def simulation_allegee(br, url):
             check("Budget " in a.body(), "la baisse de budget n'est pas devenue une hypothèse")
         else:
             a.js("D.SHEET.close();"); a.wait(300)
+    # v106 : virement, crédit, budget, salaires du prorata, carte à débit différé, seuil d'alerte (moteur)
+    liv = a.js("return D.accList().find(x => x.type === 'epargne')?.id || null;")
+    base = a.js("const R = D.simResult([], 12); const o = {}; for (const id in R.per) o[id] = R.per[id].end; return o;")
+    if liv:
+        tr = a.js("const R = D.simResult([{hid: 'v1', t: 'add', name: 'Apport', amount: -1000, acc: arg[0], to: arg[1], date: '2027-01-15', every: 'once'}], 12); return [R.per[arg[0]].end, R.per[arg[1]].end];", [liv, cour])
+        check(near(tr[0], base[liv] - 1000, 1) and near(tr[1], base[cour] + 1000, 1), "virement LDDS → Courant mal compté : %s (avant %s / %s)" % (tr, base[liv], base[cour]))
+    cr = a.js("const R = D.simResult([{hid: 'c1', t: 'credit', name: 'Crédit', capital: 12000, rate: 0, years: 1, ins: 0, acc: arg, date: '2027-01-05'}], 24); return R.per[arg].end;", cour)
+    base24 = a.js("return D.simResult([], 24).per[arg].end;", cour)
+    check(near(cr, base24 - 12000, 1), "crédit 12 000 € à 0 %% sur 1 an : 12 000 € remboursés attendus : %s vs %s" % (cr, base24))
+    check(near(a.js("return D.loanMonthly(300000, 3.4, 300);"), 1485.6, 1), "mensualité d'un crédit 300 000 € à 3,4 % sur 25 ans")
+    bd = a.js("const R = D.simResult([{hid: 'b1', t: 'bud', name: 'Copro', amount: 150, per: 'm', acc: arg, date: '2027-01-01'}], 12); return R.per[arg].end;", cour)
+    check(bd < base[cour] - 1000 and bd > base[cour] - 1800, "nouveau budget 150 €/mois : effet attendu ~ −1 650 € : %s vs %s" % (bd, base[cour]))
+    prj = a.js("const R = D.simResult([{hid: 'r1', t: 'add', name: 'Charge commune', amount: -500, acc: arg[0], date: '2027-01-10', every: 'm', prorata: true}], 12); return [R.per[arg[0]].end, R.per[arg[1]].end, R.share];", [j, cour])
+    check(prj[2] and prj[2]["me"] > 0 and prj[2]["her"] > 0 and abs(prj[0] - base[j]) < abs(prj[1] - base[cour]), "dépense ajoutée au Joint « au prorata » : partage attendu : %s" % prj)
+    inc = a.js("const R = D.simResult([{hid: 'r2', t: 'add', name: 'Rentrée commune', amount: 500, acc: arg[0], date: '2027-01-10', every: 'm', prorata: true}], 12); return [R.per[arg[1]].end, R.share];", [j, cour])
+    check(inc[0] > base[cour] + 500 and inc[1] and inc[1]["me"] < 0, "rentrée au Joint « au prorata » : ta part devrait baisser : %s" % inc)
+    sal = a.js("const R = D.simResult([{hid: 'p1', t: 'pr', from: '2027-01', me: 3000, partner: 4000}], 12); return [R.per[arg].end, D.prRatio('2027-02')];", cour)
+    check(sal[0] > base[cour] + 100, "salaires du prorata (Claire 2 000 → 4 000) : ta part devrait baisser, ton Courant monter : %s vs %s" % (sal[0], base[cour]))
+    check(near(sal[1], 0.6, 0.01), "les salaires simulés ne doivent pas changer le vrai prorata")
+    card = a.js("return Object.values(D.A().acc).find(c => c.type === 'carte' && !c.imm && c.linked && !c.hidden) || null;")
+    if card:
+        cd = a.js("const R = D.simResult([{hid: 'k1', t: 'add', name: 'Meubles', amount: -400, acc: arg.linked, card: arg.id, date: '2027-02-10', every: 'once'}], 12); const x = R.per[arg.linked]; const i = x.sim.findIndex(p => p[0] === '2027-02-20'), k = x.sim.findIndex(p => p[0] === '2027-03-20'); return [x.sim[i][1] - x.real[i][1], x.sim[k][1] - x.real[k][1]];", card)
+        check(near(cd[0], 0, 0.5) and near(cd[1], -400, 0.5), "achat par carte à débit différé : débité le mois suivant attendu : %s" % cd)
+    if liv:   # un compte qui reste positif, avec une alerte très haute : « de justesse », pas « ne passe pas »
+        a.js("D.Store.put({...D.A().acc[arg], warn: 99999999});", liv); a.wait(400)
+        real0 = real_docs(a)
+        tg = a.js("const R = D.simResult([{hid: 't1', t: 'add', name: 'X', amount: -10, acc: arg, date: '2027-01-10', every: 'once'}], 12); return [R.tight.map(x => x.id), R.bad.map(x => x.id)];", liv)
+        check(liv in tg[0] and liv not in tg[1], "seuil d'alerte : « Ça passe, de justesse » attendu : %s" % tg)
     check(real_docs(a) == real0, "la vraie gestion a changé pendant la simulation")
     # aucun calcul ne peut écrire
     n0 = a.js("return Object.keys(D.A().tx).length;")
     a.js("D.withView(D.simView([]), 'x', () => D.Store.put({k: 'tx', id: 'tx_sim_no', account: arg, date: D.today(), name: 'Interdit', amount: -10, splits: [{amount: -10, cat: null}], st: 'creee'}));", cour); a.wait(300)
     check(a.js("return Object.keys(D.A().tx).length;") == n0 and real_docs(a) == real0, "une écriture est passée pendant un calcul de simulation")
     # écrans, comptes, courbe
-    for nm in ["Tous", "Joint", "Courant"]:
-        pg.click('.simseg button:has-text("%s")' % nm); a.wait(300)
-    pg.click('.chip:has-text("36")'); a.wait(800)
+    for nm in ["Joint", "Courant"]:
+        pg.click('.simpills button:has-text("%s")' % nm); a.wait(300)
+    pg.click('.simacc .hz button:has-text("3")'); a.wait(800)
     a.no_errors("courbes")
     # enregistrer, rouvrir
     pg.click('main button:has-text("Enregistrer")'); a.wait(300)
@@ -3337,11 +3377,13 @@ def simulation_allegee(br, url):
     check(real1 == real0, "enregistrer un scénario a touché la vraie gestion")
     pg.reload(); a.wait(1500)
     a.js("D.NAV.push({v: 'sim'});"); a.wait(1000)
+    sim_expand(a)
     check("Loyer qui double" in a.body() and "Partage recalculé" in a.body(), "scénario non rouvert")
     # la vraie échéance change : l'hypothèse le dit, « Garder mon chiffre »
     a.js("D.NAV.pop && D.NAV.pop();"); a.wait(200)
     a.js("const s = {...D.A().sch[arg]}; s.amount = s.amount - 50; s.splits = [{...s.splits[0], amount: s.amount}]; D.Store.put(s);", loyer["id"]); a.wait(600)
     a.js("D.NAV.push({v: 'sim'});"); a.wait(1000)
+    sim_expand(a)
     check("En vrai, le montant a changé depuis" in a.body(), "hypothèse « a changé » non signalée")
     pg.click('main button:has-text("Garder mon chiffre")'); a.wait(800)
     check("En vrai, le montant a changé depuis" not in a.body(), "« Garder mon chiffre » sans effet")
