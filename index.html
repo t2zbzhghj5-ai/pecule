@@ -390,7 +390,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .simverd .tx{font-size:15px;line-height:1.4;font-weight:500}
 .simverd .go{align-self:flex-start;margin-top:6px;border:0;font:inherit;cursor:pointer;background:var(--pi);color:var(--surface);border-radius:14px;padding:0 16px;min-height:44px;font-size:15px;font-weight:700}
 .simseg{display:flex;background:var(--surface2);border-radius:14px;padding:4px;gap:4px;overflow-x:auto}
-.simseg button{flex:1;border:0;font:inherit;cursor:pointer;background:none;color:var(--muted);min-height:36px;border-radius:10px;font-size:14px;font-weight:600;white-space:nowrap;padding:0 10px}
+.simseg button{flex:1;border:0;font:inherit;cursor:pointer;background:none;color:var(--muted);min-height:36px;border-radius:10px;font-size:14px;font-weight:600;white-space:nowrap;padding:0 4px}
 .simseg button.on{background:var(--surface);color:var(--ink)}
 .simhyp{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .simhyp:last-child{border-bottom:0}
@@ -399,6 +399,11 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .simverd{border-radius:28px;padding:20px}
 .simverd b.h{font-size:24px}
 .simpills{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.simok{display:flex;align-items:center;gap:10px;background:var(--pb);color:var(--pi);border-radius:18px;padding:12px 14px;font-size:14px;font-weight:600}
+.simstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.simstats .l{font-size:12px;font-weight:600;color:var(--muted)}
+.simstats b{font-size:16px}
+.simstats b.neg{color:var(--neg)}
 .simpills button{flex:1 0 auto;min-width:88px;border:0;font:inherit;cursor:pointer;min-height:46px;border-radius:16px;font-size:15px;font-weight:700;background:var(--pb);color:var(--pi);opacity:.78;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 12px}
 .simpills button.on{opacity:1;box-shadow:inset 0 0 0 2px var(--pi)}
 .simpills .dot{width:8px;height:8px;border-radius:50%;background:var(--warn);display:inline-block}
@@ -1735,7 +1740,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 106;
+const APP_VERSION = 107;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1790,7 +1795,8 @@ const NEWS = {
   103: ["Nouveau : Simuler, ton « Pécule bis ». Réglages › Simuler : crée un scénario (un nom, une couleur) et entre dedans. Tu y modifies librement l'échéancier et les budgets (supprimer le loyer, ajouter un crédit, une dépense une seule fois…) et les Prévisions suivent. Tes vrais comptes ne bougent jamais.", "Un scénario ne garde que tes écarts : il suit toujours ta vraie gestion. Si elle change ce qu'un écart touchait, Pécule te le signale et c'est toi qui choisis : garder, ajuster ou retirer.", "En simulation, une barre de la couleur du scénario reste au-dessus du menu : touche-la pour « Ce que j'ai changé » (le résultat face au réel, chaque écart annulable), ou « Quitter » pour revenir à la réalité. Remplace l'ancienne fenêtre « Et si… »."],
   104: ["Simuler, en plus simple : une seule page (Réglages › Simuler). Ajoute une dépense ou une rentrée, retire une échéance, change le montant d'une échéance ou d'un budget : Pécule te répond « Ça passe » ou « Ça ne passe pas », compte par compte, avec la courbe en vrai et avec tes hypothèses.", "Le partage du Joint est refait dans la simulation : si le loyer change, ta part et celle de l'autre personne aussi, comme en vrai.", "« Trouver » : quand ça ne passe pas, baisse tes budgets et un compteur te dit ce qu'il manque encore. Tes scénarios s'enregistrent ; ta vraie gestion ne bouge jamais. Remplace le mode simulation de la version 103."],
   105: ["Simuler : l'échéance de ton prêt (calculée par Pécule depuis Comptes › le prêt) est maintenant proposée dans « Changer » et « Retirer », sous « Prêts ». Change la mensualité à partir d'une date, ou arrête-la (prêt soldé, bien vendu) : capital et intérêts sont recalculés, et le partage au prorata aussi."],
-  106: ["Simuler, plus clair : un seul compte à la fois, dans sa couleur, avec la réponse en grand (« Ça passe », « Ça passe, de justesse » si un compte passe sous ton alerte, ou « Ça ne passe pas » sous ton découvert autorisé) et ce que tu pourras dépenser chaque mois.", "Nouveau dans + Ajouter : un virement entre tes comptes, un nouveau crédit (Pécule calcule la mensualité), un nouveau budget, et une dépense payée par carte à débit différé (débitée le mois suivant).", "Le prorata dans la simulation : case « Au prorata » sur ce que tu ajoutes au Joint (dépense ou rentrée), et ↕ Changer › Le prorata pour simuler d'autres salaires. Objectif d'épargne et période jusqu'à une date au choix."]
+  106: ["Simuler, plus clair : un seul compte à la fois, dans sa couleur, avec la réponse en grand (« Ça passe », « Ça passe, de justesse » si un compte passe sous ton alerte, ou « Ça ne passe pas » sous ton découvert autorisé) et ce que tu pourras dépenser chaque mois.", "Nouveau dans + Ajouter : un virement entre tes comptes, un nouveau crédit (Pécule calcule la mensualité), un nouveau budget, et une dépense payée par carte à débit différé (débitée le mois suivant).", "Le prorata dans la simulation : case « Au prorata » sur ce que tu ajoutes au Joint (dépense ou rentrée), et ↕ Changer › Le prorata pour simuler d'autres salaires. Objectif d'épargne et période jusqu'à une date au choix."],
+  107: ["Simuler, étape 1 : la page colle d'abord à ta compta. Sans hypothèse, chaque compte montre exactement la courbe de Prévisions, avec des graduations (montants, mois, ligne du 0), sur 3 à 36 mois ; touche la courbe pour lire le solde d'un jour.", "Les hypothèses reviennent à l'étape 2 ; tes scénarios enregistrés restent sur ton iPhone sans rien appliquer."]
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","grp","set","sim","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -3705,76 +3711,79 @@ function SimChart({real, sim, fam, lim}) {
   </svg>`;
 }
 let SIM_RES = {key: null, r: null};
+/* Étape 1 (v107, maquette A validée le 5 déc. 2026) : Simuler colle d'abord à ta compta. Sans hypothèse, chaque compte montre la même
+   courbe que Prévisions (même calcul : soldes validés, opérations créées et prévues, échéancier, budgets, prêts), graduée.
+   Les hypothèses (moteur simResult, déjà prêt) reviennent à l'étape 2 ; tes scénarios enregistrés restent, sans rien appliquer. */
+const SIM_SPANS = [3, 6, 12, 24, 36];
+/* graduations « rondes » d'un axe (0, 500, 1 000… ou 0, 2 k€, 4 k€…) */
+function niceTicks(mn, mx, n = 4) {
+  if (mx - mn < 1) { mn -= 50; mx += 50; }
+  const raw = (mx - mn) / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 2.5, 5, 10].map(x => x * mag).find(x => x >= raw) || 10 * mag;
+  const lo = Math.floor(mn / step) * step, hi = Math.ceil(mx / step) * step, out = [];
+  for (let v = lo; v <= hi + step / 1e6; v += step) out.push(Math.round(v * 100) / 100);
+  return out;
+}
+const tickLab = v => Math.abs(v) >= 1000 ? (Math.round(v / 100) / 10).toLocaleString("fr-FR") + " k€" : Math.round(v).toLocaleString("fr-FR") + " €";
+function SimAxisChart({ser, fam, months}) {
+  const [pick, setPick] = useState(null);
+  const n = ser.length; if (n < 2) return null;
+  const W = 340, H = 210, L = 48, R = 8, T = 10, B = 24, w = W - L - R, h = H - T - B;
+  const st = Math.max(1, Math.floor(n / 120)), idx = []; for (let i = 0; i < n; i += st) idx.push(i); if (idx[idx.length - 1] !== n - 1) idx.push(n - 1);
+  const vals = ser.map(p => p[1]), mn0 = Math.min(...vals), mx0 = Math.max(...vals);
+  const ticks = niceTicks(mn0 > 0 && mn0 < mx0 * .35 ? 0 : mn0, mx0), lo = ticks[0], hi = ticks[ticks.length - 1];
+  const X = i => L + i * w / (n - 1), Y = v => T + h * (1 - (v - lo) / (hi - lo));
+  const pi = "var(--pi-" + fam + ")";
+  const line = idx.map((i, k) => (k ? "L" : "M") + X(i).toFixed(1) + "," + Y(ser[i][1]).toFixed(1)).join(" ");
+  const base = Y(Math.max(lo, Math.min(hi, 0 > lo && 0 < hi ? 0 : lo)));
+  const area = line + ` L${X(n - 1).toFixed(1)},${base.toFixed(1)} L${X(0).toFixed(1)},${base.toFixed(1)} Z`;
+  /* repères des mois : 1er de chaque mois, espacés selon la période */
+  const every = months <= 6 ? 1 : months <= 12 ? 2 : months <= 24 ? 4 : 6, marks = [];
+  ser.forEach((p, i) => { if (p[0].slice(8) === "01") { const m = Number(p[0].slice(5, 7)), k = (Number(p[0].slice(0, 4)) * 12 + m); if (k % every === 0) marks.push(i); } });
+  const lowI = vals.indexOf(mn0), sel = pick != null ? pick : null;
+  const onPick = e => { const r = e.currentTarget.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W; setPick(Math.max(0, Math.min(n - 1, Math.round((x - L) / w * (n - 1))))); };
+  return html`<div style="position:relative">
+    <svg viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${"Solde prévu du " + monYY(ser[0][0]) + " au " + monYY(ser[n - 1][0]) + " : de " + fmt0(ser[0][1]) + " à " + fmt0(ser[n - 1][1]) + ", au plus bas " + fmt0(mn0) + " le " + dayY(ser[lowI][0])} style="width:100%;height:auto;display:block;touch-action:pan-y" onClick=${onPick}>
+      ${ticks.map(v => html`<line x1=${L} x2=${W - R} y1=${Y(v)} y2=${Y(v)} stroke=${v === 0 ? "var(--ink)" : "var(--line)"} stroke-opacity=${v === 0 ? ".55" : "1"} stroke-width=${v === 0 ? 1.5 : 1} /><text x=${L - 8} y=${Y(v) + 4} font-size="11" text-anchor="end" fill="var(--muted)">${tickLab(v)}</text>`)}
+      ${marks.map(i => html`<line x1=${X(i)} x2=${X(i)} y1=${T + h} y2=${T + h + 4} stroke="var(--muted)" /><text x=${X(i)} y=${H - 6} font-size="11" text-anchor="middle" fill="var(--muted)">${MOIS_C[Number(ser[i][0].slice(5, 7)) - 1]}${ser[i][0].slice(5, 7) === "01" ? " " + ser[i][0].slice(2, 4) : ""}</text>`)}
+      <path d=${area} fill=${pi} opacity=".13" />
+      <path d=${line} fill="none" stroke=${pi} stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
+      <circle cx=${X(lowI)} cy=${Y(mn0)} r="4.5" fill="var(--surface)" stroke=${pi} stroke-width="2.5" />
+      <circle cx=${X(n - 1)} cy=${Y(ser[n - 1][1])} r="5" fill=${pi} />
+      ${sel != null && html`<line x1=${X(sel)} x2=${X(sel)} y1=${T} y2=${T + h} stroke=${pi} stroke-dasharray="3 3" /><circle cx=${X(sel)} cy=${Y(ser[sel][1])} r="5" fill=${pi} />`}
+    </svg>
+    ${sel != null && html`<div role="status" style="position:absolute;top:0;left:56px;background:var(--surface);border-radius:10px;padding:4px 10px;font-size:13px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.12)">${dayY(ser[sel][0])} : ${fmt0(ser[sel][1])}</div>`}
+  </div>`;
+}
+/* la série d'un compte, exactement comme Prévisions (même fonction, mêmes données) */
+const simSeries = (id, months) => { const t = today(); return dailySeries([id], t, addMonths(t, months)).filter(p => p[0] >= t); };
 function SimPage() {
-  const list = sims();
-  const [cur, setCur] = useState(() => list[0]?.id || null);
-  const saved = cur ? Store.d.sim?.[cur] : null;
-  const fresh = sc => ({name: sc?.name || "", color: sc?.color || SIM_COLORS[list.length % SIM_COLORS.length][0], hyps: simHyps(sc).slice()});
-  const [draft, setDraft] = useState(() => fresh(saved));
-  const [accSel, setAcc] = useState(null), [months, setMonths] = useState(12), [until, setUntil] = useState(""), [naming, setNaming] = useState(null), [all, setAll] = useState(false);
-  SIMPG.add = h => setDraft(d => ({...d, hyps: [...d.hyps, ...[].concat(h)]}));
-  const dirty = saved ? JSON.stringify(simHyps(saved)) !== JSON.stringify(draft.hyps) : draft.hyps.length > 0;
-  const open = id => { const go = () => { setCur(id); setDraft(fresh(id ? Store.d.sim[id] : null)); setAcc(null); setNaming(null); setAll(false); };
-    if (dirty) confirmIt("Laisser ces hypothèses ?", "Elles ne sont pas enregistrées.", "Laisser", go); else go(); };
-  const key = simKey(draft.hyps) + ":" + months + ":" + until;
-  if (SIM_RES.key !== key) SIM_RES = {key, r: simResult(draft.hyps, months, until)};
-  const R = SIM_RES.r, has = draft.hyps.length > 0;
-  const accs = simCash().filter(a => R.per[a.id]);
-  const first = R.worst || R.tight[0] || R.changed[0] || null;
-  const sel = accSel && R.per[accSel] ? accSel : first ? first.id : accs[0]?.id;
-  const X = sel ? R.per[sel] : null, fam = sel ? accFam(A().acc[sel]) : "lilac";
-  const remove = hid => setDraft(d => ({...d, hyps: d.hyps.filter(h => h.hid !== hid)}));
-  const keep = hid => setDraft(d => ({...d, hyps: d.hyps.map(h => { if (h.hid !== hid) return h; const r = h.k === "loan" ? null : Store.d[h.k || "sch"]?.[h.id]; return {...h, was: h.k === "loan" ? -loanPay(Store.d.acc[h.id].loan) : h.k === "bud" ? simNow(normLine(r)) : r.amount}; })}));
-  const save = name => { const nm = (name ?? draft.name).trim() || "Scénario";
-    const doc = {...(saved || {k: "sim", id: uid("sim"), created: nowLocal(), color: draft.color}), name: nm, hyps: draft.hyps, at: nowLocal()}; delete doc.ops;
-    Store.put(doc); setCur(doc.id); setDraft(d => ({...d, name: nm})); setNaming(null); toast("Scénario enregistré"); };
-  const erase = () => saved ? confirmIt("Supprimer « " + saved.name + " » ?", "Le scénario et ses hypothèses disparaissent. Ta vraie gestion ne change pas.", "Supprimer", () => { Store.del(saved); setCur(null); setDraft(fresh(null)); toast("Scénario supprimé"); })
-    : setDraft(d => ({...d, hyps: []}));
-  const suggest = () => { const h = draft.hyps[0]; return h ? simHypInfo(h).title + (draft.hyps.length > 1 ? " et +" + (draft.hyps.length - 1) : "") : "Scénario " + (list.length + 1); };
-  const w = R.worst, tg = R.tight[0], unit = R.rec ? " par mois" : "", endL = MOIS[Number(R.end.slice(5, 7)) - 1] + " " + R.end.slice(0, 4);
-  const hy = draft.hyps.map(h => ({h, i: simHypInfo(h)})), shown = all ? hy : hy.slice(0, 3);
-  const lowTxt = x => x.low[1] < x.fail - 0.004 ? (x.fail < 0 ? "sous ton découvert autorisé" : "à découvert") + " le " + dayY((x.neg || x.low)[0]) : "au plus bas " + fmt0(x.low[1]) + " le " + dayY(x.low[0]);
+  const accs = simCash(), m0 = Number(S().prevSpan), def = SIM_SPANS.includes(m0) ? m0 : 12;
+  const [accSel, setAcc] = useState(() => mainAcc() && accs.some(a => a.id === mainAcc()) ? mainAcc() : accs[0]?.id);
+  const [months, setMonths] = useState(def);
+  const sel = accs.some(a => a.id === accSel) ? accSel : accs[0]?.id, a = sel ? A().acc[sel] : null, fam = a ? accFam(a) : "lilac";
+  const ser = sel ? simSeries(sel, months) : [];
+  const vals = ser.map(p => p[1]), lowV = vals.length ? Math.min(...vals) : 0, lowP = ser[vals.indexOf(lowV)];
+  const last = ser[ser.length - 1];
   return html`<${Top} title="Simuler" back /><main class="scr" style="display:flex;flex-direction:column;gap:18px">
-    <div class="simchips" role="list">
-      ${list.map(sc => html`<button role="listitem" class=${"simchip p-" + (sc.color || "lilac") + (cur === sc.id ? " on" : "")} aria-pressed=${cur === sc.id ? "true" : "false"} onClick=${() => cur !== sc.id && open(sc.id)}>${sc.name}</button>`)}
-      <button class=${"simchip new" + (!cur ? " on" : "")} onClick=${() => (cur || draft.hyps.length) && open(null)}>+ Nouveau</button>
+    <section class="simok p-mint" role="status"><${Ic} n="check" s=${20} /><span>Identique à ta compta : aucune hypothèse pour l'instant.</span></section>
+    ${!accs.length ? html`<div class="card"><div class="empty"><b>Aucun compte</b>Crée un compte pour voir sa courbe.</div></div>` : html`
+    <div class="simpills" role="group" aria-label="Compte">${accs.map(x => html`<button class=${"p-" + accFam(x) + (sel === x.id ? " on" : "")} aria-pressed=${sel === x.id ? "true" : "false"} onClick=${() => setAcc(x.id)}>${x.name}</button>`)}</div>
+    <div class="simseg" role="group" aria-label="Période">${SIM_SPANS.map(m => html`<button class=${months === m ? "on" : ""} aria-pressed=${months === m ? "true" : "false"} onClick=${() => setMonths(m)}>${m} mois</button>`)}</div>
+    ${a && ser.length > 1 && html`<section class="card pad" style="display:flex;flex-direction:column;gap:14px;border-radius:26px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font-size:17px">${a.name}</b><span class="muted" style="font-size:13px">solde prévu, fin de chaque jour</span></div>
+      <${SimAxisChart} ser=${ser} fam=${fam} months=${months} key=${sel + months} />
+      <div class="simstats">
+        <div><div class="l">Aujourd'hui</div><b>${fmt0(ser[0][1])}</b></div>
+        <div><div class="l">Au plus bas</div><b class=${lowV < 0 ? "neg" : ""}>${fmt0(lowV)}</b><div class="l">${dayY(lowP[0])}</div></div>
+        <div><div class="l">${"Fin " + monYY(last[0])}</div><b class=${last[1] < 0 ? "neg" : ""}>${fmt0(last[1])}</b></div>
+      </div>
+      <div class="muted" style="font-size:12px">Touche la courbe pour lire le solde d'un jour.</div>
+    </section>`}`}
+    <div class="help" style="margin-top:-4px">Mêmes chiffres que Prévisions : soldes validés, opérations créées et prévues, échéancier, budgets, prêts.</div>
+    <div class="simadd" aria-hidden="true" style="opacity:.45;pointer-events:none">
+      <button class="p-mint" tabindex="-1"><span>+</span>Ajouter</button><button class="p-rose" tabindex="-1"><span>−</span>Retirer</button><button class="p-peach" tabindex="-1"><span>↕</span>Changer</button>
     </div>
-    ${!has ? html`<section class="simverd p-lilac"><b class="h">Et si… ?</b><div class="tx">Ajoute une dépense, un crédit, un virement, retire une échéance ou change un montant : Pécule te dit si ça passe, compte par compte. Ta vraie gestion ne bouge jamais.</div></section>`
-      : w ? html`<section class="simverd p-rose" role="status"><b class="h">Ça ne passe pas</b>
-          <div class="tx">${w.neg ? html`Ton ${accName(w.id)} passe ${w.fail < 0 ? "sous ton découvert autorisé" : "à découvert"} le ${dayY(w.neg[0])}.` : html`Ton ${accName(w.id)} est déjà prévu ${w.fail < 0 ? "sous ton découvert autorisé" : "à découvert"} ; avec tes hypothèses, il descend jusqu'à ${fmt0(w.low[1])}.`} Il te manquerait environ <b>${fmt0(R.need)}${R.rec ? " par mois" : " d'ici le " + dayY(R.until)}</b>.</div>
-          ${R.rest && html`<div class="tx">Chaque mois, tu pourrais dépenser environ <b>${fmt0(R.rest.sim)}</b> <span style="opacity:.75">au lieu de ${fmt0(R.rest.real)}</span></div>`}
-          <button class="go" onClick=${() => SHEET.open({type: "simfind", need: R.need, rec: R.rec, until: R.until, hyps: draft.hyps})}>Trouver ${fmt0(R.need)}${unit} ›</button></section>`
-      : html`<section class="simverd p-mint" role="status"><b class="h">${tg ? "Ça passe, de justesse" : "Ça passe"}</b>
-          <div class="tx">${tg ? html`Pas de découvert. Ton ${accName(tg.id)} passe sous ton alerte de ${fmt0(tg.warn)} le ${dayY(tg.tightAt[0])}.` : R.changed.length ? html`Pas de découvert jusqu'en ${endL}. Au plus bas, ton ${accName(R.changed[0].id)} descend à ${fmt0(R.changed[0].low[1])}.` : html`Tes hypothèses ne changent rien à tes comptes d'ici ${endL}.`}</div>
-          ${R.rest && html`<div class="tx" style="margin-top:2px">Chaque mois, tu pourras dépenser environ <b style="font-size:19px">${fmt0(R.rest.sim)}</b> <span style="opacity:.75">au lieu de ${fmt0(R.rest.real)}</span></div>`}</section>`}
-    <div class="simpills" role="group" aria-label="Compte">${accs.map(a => { const x = R.per[a.id], alert = !!x.badAt || x.tight;
-      return html`<button class=${"p-" + accFam(a) + (sel === a.id ? " on" : "")} aria-pressed=${sel === a.id ? "true" : "false"} onClick=${() => setAcc(a.id)}>${a.name}${alert && html`<i class="dot" aria-label="à surveiller"></i>`}</button>`; })}</div>
-    ${X && html`<section class=${"simacc p-" + fam}>
-      <div class="hd"><span><span class="l">Fin ${endL}</span><b class="v">${fmt0(X.end)}</b><span class="s">${Math.abs(X.end - X.rend) < 0.5 ? "inchangé" : "au lieu de " + fmt0(X.rend)}</span></span>
-        <span class="hz" role="group" aria-label="Période">${[[12, "1 an"], [24, "2"], [36, "3"]].map(([m, l]) => html`<button class=${!until && months === m ? "on" : ""} aria-pressed=${!until && months === m ? "true" : "false"} onClick=${() => { setUntil(""); setMonths(m); }}>${l}</button>`)}
-          <label class=${"dt" + (until ? " on" : "")}><span class="sr">Jusqu'au</span><input type="date" aria-label="Jusqu'à une date" min=${addDays(today(), 31)} value=${until} onInput=${e => setUntil(e.target.value)} />${until ? dayShort(until) : "…"}</label></span></div>
-      <${SimChart} real=${X.real} sim=${X.sim} fam=${fam} lim=${X.warn} />
-      <div class="ft"><span>${monYY(X.sim[0][0])}</span><span>${lowTxt(X)}</span><span>${monYY(X.sim[X.sim.length - 1][0])}</span></div>
-      ${X.goal && html`<div class="s">Objectif ${fmt0(X.goal.v)} : ${X.goal.sim ? "atteint le " + dayY(X.goal.sim) : "pas atteint d'ici " + endL}${X.goal.sim !== X.goal.real ? " (en vrai : " + (X.goal.real ? dayY(X.goal.real) : "pas d'ici " + endL) + ")" : ""}</div>`}
-    </section>`}
-    <div class="sec-h" style="margin:4px 0 -8px"><h2>Tes hypothèses</h2>${hy.length > 3 && html`<button class="link" onClick=${() => setAll(!all)}>${all ? "Moins" : "Les " + hy.length + " ›"}</button>`}</div>
-    ${has ? html`<div class="card pad" style="padding-top:2px;padding-bottom:2px">
-      ${shown.map(({h, i}) => html`<div class="simhyp" key=${h.hid}><span class=${"sy p-" + i.fam} aria-hidden="true">${i.sy}</span>
-        <span class="grow" style="min-width:0"><div class="t1" style="white-space:normal">${i.title}</div>${all && html`<div class="t2" style="white-space:normal">${i.sub}</div>`}
-          ${i.st && html`<div class="t2" style="white-space:normal;color:var(--warn);font-weight:600">${i.st === "gone" ? "N'existe plus dans ta gestion : cette hypothèse ne compte plus." : "En vrai, le montant a changé depuis."}${i.st === "changed" && html` <button class="link" onClick=${() => keep(h.hid)}>Garder mon chiffre</button>`}</div>`}</span>
-        ${i.v != null && html`<span class=${"amt" + (i.vs && i.v > 0 ? " pos" : "")} style="font-size:15px;white-space:nowrap">${i.vs ? fmt(i.v, true) : fmt0(i.v)}</span>`}
-        ${all && html`<button class="ibtn plain" aria-label=${"Retirer l'hypothèse " + i.title} onClick=${() => remove(h.hid)}><${Ic} n="x" s=${16} /></button>`}</div>`)}
-      ${all && R.share && html`<div class="simhyp"><span class="sy" aria-hidden="true"><${Ic} n="users" s=${15} /></span><span class="grow"><div class="t1">Partage recalculé</div><div class="t2" style="white-space:normal">dès ${MOIS[Number(R.share.k.slice(5)) - 1]} : ta part ${R.share.me >= 0 ? "+" : "−"}${fmt0(Math.abs(R.share.me))}, ${(PR()?.name || "l'autre personne").trim()} ${R.share.her >= 0 ? "+" : "−"}${fmt0(Math.abs(R.share.her))} par mois (${Math.round(R.share.r * 100)} % pour toi) · calculé par Pécule</div></span></div>`}
-      ${!all && hy.length <= 3 && (R.share || hy.length) && html`<button class="link" style="padding:10px 0" onClick=${() => setAll(true)}>Détails${R.share ? " et partage" : ""} ›</button>`}
-    </div>` : html`<div class="muted" style="font-size:14px;padding:0 4px">Aucune pour l'instant.</div>`}
-    <div class="simadd">
-      <button class="p-mint" onClick=${() => SHEET.open({type: "simhyp", t: "add"})}><span>+</span>Ajouter</button>
-      <button class="p-rose" onClick=${() => SHEET.open({type: "simhyp", t: "del"})}><span>−</span>Retirer</button>
-      <button class="p-peach" onClick=${() => SHEET.open({type: "simhyp", t: "chg"})}><span>↕</span>Changer</button>
-    </div>
-    ${naming != null ? html`<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><${Field} label="Nom du scénario" id="sim-nm"><input id="sim-nm" value=${naming} onInput=${e => setNaming(e.target.value)} /></${Field}><button class="btn pri" onClick=${() => save(naming)}>Enregistrer</button></div>`
-      : (has || saved) && html`<div style="display:flex;gap:10px">${dirty && html`<button class="btn pri" style="flex:1" onClick=${() => saved ? save() : setNaming(suggest())}>Enregistrer</button>`}<button class="btn" style=${dirty ? "" : "flex:1"} onClick=${erase}>${saved ? "Supprimer" : "Effacer"}</button></div>`}
-    <div class="help" style="margin-top:-6px">Pécule part de ta vraie gestion du jour (soldes, opérations prévues, échéancier, budgets, prêts, partage du Joint). Rien n'est enregistré dans tes comptes.</div>
+    <div class="muted" style="font-size:12px;text-align:center;margin-top:-8px">Les hypothèses arrivent à l'étape 2.</div>
   </main>`;
 }
 /* + Ajouter (dépense, rentrée, virement, crédit, budget) / − Retirer / ↕ Changer (échéance, prêt, budget, salaires du prorata) */
