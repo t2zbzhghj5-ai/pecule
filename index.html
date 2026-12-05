@@ -1760,7 +1760,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 109;
+const APP_VERSION = 110;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1818,7 +1818,8 @@ const NEWS = {
   106: ["Simuler, plus clair : un seul compte à la fois, dans sa couleur, avec la réponse en grand (« Ça passe », « Ça passe, de justesse » si un compte passe sous ton alerte, ou « Ça ne passe pas » sous ton découvert autorisé) et ce que tu pourras dépenser chaque mois.", "Nouveau dans + Ajouter : un virement entre tes comptes, un nouveau crédit (Pécule calcule la mensualité), un nouveau budget, et une dépense payée par carte à débit différé (débitée le mois suivant).", "Le prorata dans la simulation : case « Au prorata » sur ce que tu ajoutes au Joint (dépense ou rentrée), et ↕ Changer › Le prorata pour simuler d'autres salaires. Objectif d'épargne et période jusqu'à une date au choix."],
   107: ["Simuler, étape 1 : la page colle d'abord à ta compta. Sans hypothèse, chaque compte montre exactement la courbe de Prévisions, avec des graduations (montants, mois, ligne du 0), sur 3 à 36 mois ; touche la courbe pour lire le solde d'un jour.", "Les hypothèses reviennent à l'étape 2 ; tes scénarios enregistrés restent sur ton iPhone sans rien appliquer."],
   108: ["Simuler colle à tes Prévisions : par défaut, la courbe passe par les mêmes points que tes barres (le solde le jour où s'arrête la période du compte, par exemple le 24, veille de ta paie). Mêmes chiffres, au centime.", "« Arrêté au » : choisis un autre jour du mois pour la simulation (le 5, le 15, la fin du mois…), sans changer tes Prévisions. « Jour par jour » montre aussi les creux entre deux dates."],
-  109: ["Simuler, étape 2 : sous la courbe, l'échéancier et les budgets du compte tels qu'ils seraient dans la simulation. Touche une ligne pour changer son montant, sa date de départ, sa fréquence, son compte ou le prorata, ou pour l'enlever (« Rétablir » pour revenir). « + Ajouter » une échéance ou un budget.", "La courbe montre ta compta en pointillé et tes changements en couleur ; le partage au prorata est recalculé. Enregistre tes scénarios : la page s'ouvre toujours sur ta compta, touche une pastille pour en rouvrir un. Ta compta ne bouge jamais."]
+  109: ["Simuler, étape 2 : sous la courbe, l'échéancier et les budgets du compte tels qu'ils seraient dans la simulation. Touche une ligne pour changer son montant, sa date de départ, sa fréquence, son compte ou le prorata, ou pour l'enlever (« Rétablir » pour revenir). « + Ajouter » une échéance ou un budget.", "La courbe montre ta compta en pointillé et tes changements en couleur ; le partage au prorata est recalculé. Enregistre tes scénarios : la page s'ouvre toujours sur ta compta, touche une pastille pour en rouvrir un. Ta compta ne bouge jamais."],
+  110: ["Simuler : enlever une enveloppe datée (vacances, cadeaux…) libère bien son argent : la courbe du compte remonte, au lieu de mettre le reste de côté tout de suite."],
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","grp","set","sim","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -1944,7 +1945,7 @@ function simBuild(hyps) {
       v.acc[h.id] = {...l, loan: h.t === "del" ? {...L, stop: from} : {...L, pays: [...(L.pays || []).filter(x => x.from < from), {from, rate: Math.abs(h.amount)}]}};
       continue; }
     const r = B[h.k || "sch"]?.[h.id]; if (!r) continue;
-    if (h.t === "del" && h.k === "bud") { const fp = (h.from ? ym(h.from) : ym(t)) + "-01"; v.bud[h.id] = {...r, end: addDays(fp, -1)}; continue; }
+    if (h.t === "del" && h.k === "bud") { const fp = (h.from ? ym(h.from) : ym(t)) + "-01"; v.bud[h.id] = {...r, end: addDays(fp, -1), simEnd: true}; continue; }
     if (h.t === "del") { if (h.from && r.next && h.from > r.next) v.sch[h.id] = {...r, end: addDays(h.from, -1)}; else delete v.sch[h.id]; continue; }
     if (h.t === "chg" && (h.k || "sch") === "sch") {
       /* v109 : on peut aussi changer la fréquence (once = une seule fois), le compte et le prorata */
@@ -2458,8 +2459,9 @@ function baseAmt(l, ps) {
 /* Enveloppe datée dont la dernière période est finie et dont il reste de l'argent : Pécule demande quoi en faire (v66).
    Seulement pour les périodes finies après la pose de la date (l.dueSince). */
 function dueAsk(l) {
+  /* v110 : une enveloppe enlevée dans Simuler (simEnd) n'est pas « arrivée à échéance » : son reste n'est pas mis de côté */
   if (!l.first || l.income || !l.dueSince) return null;
-  const t = today(), ps = periodsOf(l, l.dueSince, addDays(t, -1)).filter(p => p[1] < t && p[1] >= l.dueSince).pop();
+  const t = today(), ps = periodsOf(l, l.dueSince, addDays(t, -1)).filter(p => p[1] < t && p[1] >= l.dueSince && !(l.simEnd && p[1] === l.end)).pop();
   if (!ps || (l.done && l.done[ps[0]])) return null;
   const bud = lineBudget(l, ps[0]), spent = lineActual(l, ps[0], ps[1]), rem = r2(bud - spent);
   return rem > 0.004 ? {l, ps: ps[0], pe: ps[1], bud, spent, rem} : null;

@@ -3401,6 +3401,35 @@ def simulation_etape2(br, url):
 
 
 @test
+def simulation_budget_enleve(br, url):
+    """v110 : enlever un budget dans Simuler fait toujours remonter la courbe de son compte (jamais l'inverse), y compris une enveloppe datée
+    sur un livret (avant : son reste était mis de côté « à décider » dès aujourd'hui) ; ta compta ne change pas."""
+    a = App(br, url)
+    a.import_ic(FICTIF)
+    lv = a.acc_id("Livret")
+    t = a.js("return D.today();")
+    y = t[:4]
+    variants = {"mensuel": "{dur:{n:1,u:'m'}}", "annuel": "{dur:{n:1,u:'y'}, start:'%s-01-01'}" % y,
+                "datee": "{dur:{n:1,u:'y'}, start:'%s-01-01', first:'%s-12-31', dueSince:'%s-01-01'}" % (y, y, y)}
+    for name, extra in variants.items():
+        lid = a.js("""const A = D.A(), l0 = Object.values(A.bud).find(x => A.bdg[x.budget].name === 'Courses'), bid = 'bdg_t_%s', lid = 'bud_t_%s';
+          D.Store.put({...A.bdg[l0.budget], id: bid, name: 'Test %s', accounts: [arg], payWith: null});
+          D.Store.put({...l0, id: lid, budget: bid, amount: 1200, hist: [], ov: {}, ...%s}); return lid;""" % (name, name, name, extra), lv)
+        a.wait(800)
+        real0 = real_docs(a)
+        r = a.js("""const hy = [{hid: 'h', t: 'del', k: 'bud', id: arg[1], from: null}];
+          const s0 = D.withView(D.simView([]), 'e0' + arg[1], () => D.simSeries(arg[0], 14)), s1 = D.withView(D.simView(hy), 'e1' + arg[1], () => D.simSeries(arg[0], 14));
+          const m = new Map(s0.map(p => [p[0], p[1]])); return s1.filter(p => m.has(p[0])).map(p => [p[0], m.get(p[0]), p[1]]);""", [lv, lid])
+        check(len(r) > 100, "%s : courbe trop courte" % name)
+        low = [x for x in r if x[2] < x[1] - 0.5]
+        check(not low, "%s : budget enlevé, le livret ne doit jamais être plus bas que ta compta (%s)" % (name, low[:2]))
+        check(r[-1][2] > r[-1][1] + 100, "%s : budget enlevé, le livret doit finir plus haut (%s au lieu de %s)" % (name, r[-1][2], r[-1][1]))
+        check(real_docs(a) == real0, "%s : ta compta a changé pendant le calcul" % name)
+        a.js("const A = D.A(); D.Store.del(A.bud[arg]); D.Store.del(A.bdg['bdg_t_%s']);" % name, lid); a.wait(600)
+    a.close()
+
+
+@test
 def simulation_moteur(br, url):
     """Moteur des hypothèses (prêt pour l'étape 2) : vue « réel + hypothèses » jamais enregistrée ; loyer du Joint au prorata (partage refait,
     Joint à l'équilibre) ; achat une fois ; virement ; crédit (mensualité) ; budget ; dépense / rentrée « au prorata » ; salaires du prorata ;
