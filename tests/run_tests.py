@@ -35,7 +35,7 @@ import fixture_icompta  # noqa: E402
 
 # ---------------------------------------------------------------- serveur (avec accès de test aux calculs)
 HOOK = ('window.__dbg = {A, S, Store, Hist, NAV, SHEET, occurrences, quickParse, balance, amtFor, accList, today, budgets, lineAt, cardNext, cardPending, '
-        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest, SIM, sims, simStale, simResult, simView, withView, simHyps, SIMPG, mainAcc, loanMonthly, prRatio, simSeries, fmt0, addMonths, simPoints, simStopDay, dayShort, fmt, SIMED, ETSI, etsiSet, etsiRow, simKey, prevPoints};\n')
+        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest, SIM, sims, simStale, simResult, simView, withView, simHyps, SIMPG, mainAcc, loanMonthly, prRatio, simSeries, fmt0, addMonths, simPoints, simStopDay, dayShort, fmt, SIMED, ETSI, etsiSet, etsiRow, simKey, prevPoints, lineName, normLine, periodsOf, dueDay, vacSeq, vacNext, datedLine};\n')
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -3233,6 +3233,52 @@ def sim_expand(a):
     loc = a.pg.locator('main button.link:has-text("Les "), main button.link:has-text("Détails")')
     if loc.count():
         loc.first.click(); a.wait(300)
+
+
+@test
+def vacances_scolaires(br, url):
+    """v114 : une enveloppe datée suit les vacances scolaires (zone C) : la fiche « Date de dépense » propose les vacances et le jour,
+    la date de chaque année vient du calendrier (dernier jour = veille de la reprise), « Une date » rend une date fixe."""
+    a = App(br, url, now=dt.datetime(2026, 12, 6, 12, 0))
+    a.import_ic(FICTIF)
+    pg = a.pg
+    pg.set_viewport_size({"width": 320, "height": 760})
+    lid = a.js("""const A = D.A(), l0 = Object.values(A.bud).find(x => A.bdg[x.budget].name === 'Courses');
+      D.Store.put({...A.bdg[l0.budget], id: 'bdg_vac', name: 'Vacances'}); D.Store.put({...l0, id: 'bud_vac', budget: 'bdg_vac', amount: 600, hist: [], ov: {}, dur: {n: 1, u: 'y'}, start: '2026-03-01', first: '2027-02-21', once: false, dueSince: '2026-11-01'});
+      return 'bud_vac';""")
+    a.wait(500)
+    a.js("D.SHEET.open({type: 'due', line: arg});", lid); a.wait(500)
+    pg.click('.sheet button:has-text("Les vacances scolaires")'); a.wait(300)
+    check(pg.locator('.vacgrid button.on').inner_text() == "Hiver", "février doit proposer les vacances d'hiver")
+    info = pg.locator(".vacinfo").inner_text()
+    check("dimanche 21 févr. 2027" in info and "dernier jour des vacances d'hiver" in info, "date de cette fois : %r" % info)
+    cut = pg.evaluate(CUTJS)
+    check(not [c for c in cut if c in ("Les vacances scolaires", "Premier jour", "Dernier jour", "Toussaint", "Printemps")], "texte coupé : %s" % cut)
+    pg.click('.vacgrid button:has-text("Été")'); a.wait(200)
+    check("mercredi 1 sept. 2027" in pg.locator(".vacinfo").inner_text(), "été, dernier jour : veille de la rentrée du 2 sept. 2027")
+    pg.click('.sheet button:has-text("Premier jour")'); a.wait(200)
+    check("samedi 3 juil. 2027" in pg.locator(".vacinfo").inner_text(), "été, premier jour : 3 juillet 2027")
+    pg.click('.sheet button:has-text("Dernier jour")'); pg.click('.vacgrid button:has-text("Hiver")'); a.wait(200)
+    pg.locator('.sheet button.btn.pri:has-text("Enregistrer")').click(); a.wait(600)
+    l = a.js("return D.A().bud[arg];", lid)
+    check(l.get("school") == {"v": "hiver", "edge": "fin"} and l["first"] == "2027-02-21" and l["start"] == "2026-03-01", "ligne enregistrée : %s" % {k: l.get(k) for k in ("school", "first", "start")})
+    due = a.js("const l = D.normLine(D.A().bud[arg]); return D.periodsOf(l, '2026-12-06', '2029-12-31').map(p => [p[0], p[1], D.dueDay(l, p[1])]);", lid)
+    check(due[:3] == [["2026-03-01", "2027-02-28", "2027-02-21"], ["2027-03-01", "2028-02-29", "2028-02-27"], ["2028-03-01", "2029-02-28", "2029-02-27"]], "dates d'hiver suivant le calendrier : %s" % due[:3])
+    # Prévisions : le reste est retiré le jour des vacances
+    occ = a.js("return D.occurrences('2028-03-31').filter(o => o.kind === 'bud' && o.name.includes('Vacances')).map(o => o.date);")
+    check("2028-02-27" in occ, "le reste 2028 doit être retiré le 27 févr. 2028 : %s" % occ)
+    # vignette : repère 🎒
+    a.js("D.NAV.push({v: 'line', id: arg});", lid); a.wait(600)
+    check("🎒 Dernier jour des vacances d'hiver (zone C)" in a.body(), "la fiche de l'enveloppe doit dire qu'elle suit les vacances")
+    # retour à une date fixe
+    a.js("D.SHEET.open({type: 'due', line: arg});", lid); a.wait(500)
+    pg.click('.sheet button:has-text("Une date")'); a.wait(200)
+    pg.fill("#du-d", "2027-02-14"); a.wait(100)
+    pg.locator('.sheet button.btn.pri:has-text("Enregistrer")').click(); a.wait(600)
+    l = a.js("return D.A().bud[arg];", lid)
+    check(not l.get("school") and l["first"] == "2027-02-14", "« Une date » doit enlever le calendrier : %s" % {k: l.get(k) for k in ("school", "first")})
+    a.no_errors("vacances scolaires")
+    a.close()
 
 
 @test

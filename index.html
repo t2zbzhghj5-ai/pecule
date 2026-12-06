@@ -538,6 +538,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .pbl{position:absolute;left:50%;transform:translateX(-50%);font-size:10px;font-weight:700;color:var(--pi-butter);white-space:nowrap;pointer-events:none}.pbl.on{color:var(--pn-butter)}
 .plinks{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .plink.wide{grid-column:1/-1;flex-direction:row;align-items:center;gap:12px}.plink.wide .pw{flex:1;display:flex;flex-direction:column;gap:2px}
+.vacgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.vacgrid button{border:1.5px solid transparent;background:var(--card);border-radius:12px;padding:11px 4px;font:inherit;font-weight:600;font-size:14.5px;color:var(--ink2,inherit)}.vacgrid button.on{border-color:color-mix(in srgb,var(--pi-mint) 70%,transparent);background:var(--p-mint);color:var(--pi-mint)}
+.vaczone{background:var(--card);border-radius:14px;padding:12px 14px;font-size:15px}
+.vacinfo{background:var(--p-mint);color:var(--pi-mint);border-radius:16px;padding:12px 14px;font-size:14px;line-height:1.45}
 .etsiband{display:flex;align-items:center;gap:10px;border-radius:18px;padding:12px 14px;background:var(--pb);color:var(--pi)}.etsiband .grow{display:flex;flex-direction:column;gap:1px}.etsiband b{font-size:15px}.etsiband .grow span{font-size:13px;opacity:.85}
 .etsiband button{border:0;border-radius:999px;padding:9px 13px;font:inherit;font-size:13px;font-weight:700;background:var(--pi);color:var(--pb);white-space:nowrap;min-height:36px}
 .pghost{position:absolute;left:1px;right:1px;border:1.5px dashed color-mix(in srgb,var(--pi-butter) 75%,transparent);border-radius:7px;pointer-events:none}
@@ -1766,7 +1769,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 113;
+const APP_VERSION = 114;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1829,6 +1832,7 @@ const NEWS = {
   111: ["La page Simuler est retirée de Pécule (Réglages et Analyses). Ta compta, tes Prévisions et le prorata ne changent pas."],
   112: ["Mes comptes : chaque carte à débit différé affiche son encours validé, comme l'app de ta banque. Le prochain débit est écrit juste en dessous (« Débit le 4 janv. : … »)."],
   113: ["Prévisions : nouvelle vignette « Et si… ? ». Change le montant d'une échéance ou d'un budget, enlève-les ou ajoutes-en, et tes Prévisions montrent le résultat, avec ta compta en pointillés. « Ma compta » efface tout : ta compta n'est jamais modifiée."],
+  114: ["Budgets : une enveloppe datée peut suivre les vacances scolaires (zone C). Choisis Toussaint, Noël, Hiver, Printemps ou Été, et le premier ou le dernier jour : la date suit le calendrier officiel chaque année."],
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","grp","set","sim","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -2418,15 +2422,48 @@ const bAccLabel = b => { const own = (b.accounts || []).filter(id => A().acc[id]
 const durLabel = d => { const n = d?.n || 1, u = d?.u || "m"; if (n === 1) return {d: "par jour", w: "par semaine", m: "par mois", y: "par an"}[u]; return `tous les ${n} ${{d: "jours", w: "semaines", m: "mois", y: "ans"}[u]}`; };
 /* Enveloppe datée (option A, v66) : l.first = 1re date de dépense (AAAA-MM-JJ), l.once = une seule fois. Chaque période va du lendemain
    de la précédente (ou de l.start) à la fin du mois de la date de dépense ; ce qui reste est retiré à cette date. */
-const dueDay = (l, pe) => l.once ? l.first : pe.slice(0, 7) + "-" + pad(Math.min(Number(l.first.slice(8)), dim(Number(pe.slice(0, 4)), Number(pe.slice(5, 7)))));
+/* v114 : vacances scolaires de la zone C (arrêtés publiés) : [premier jour, reprise des cours] ; le dernier jour est la veille de la reprise.
+   À compléter à chaque calendrier publié (environ deux ans d'avance). Au-delà : même jour un an plus tard, marqué « estimé ». */
+const VAC_C = {
+  toussaint: [["2025-10-18", "2025-11-03"], ["2026-10-17", "2026-11-02"], ["2027-10-23", "2027-11-08"]],
+  noel: [["2025-12-20", "2026-01-05"], ["2026-12-19", "2027-01-04"], ["2027-12-18", "2028-01-03"]],
+  hiver: [["2026-02-21", "2026-03-09"], ["2027-02-06", "2027-02-22"], ["2028-02-12", "2028-02-28"]],
+  printemps: [["2026-04-18", "2026-05-04"], ["2027-04-03", "2027-04-19"], ["2028-04-15", "2028-05-02"]],
+  ete: [["2025-07-05", "2025-09-01"], ["2026-07-04", "2026-09-01"], ["2027-07-03", "2027-09-02"], ["2028-07-04", null]],
+};
+const VAC_N = {toussaint: ["Toussaint", "de la Toussaint"], noel: ["Noël", "de Noël"], hiver: ["Hiver", "d'hiver"], printemps: ["Printemps", "de printemps"], ete: ["Été", "d'été"]};
+const yPlus1 = d => { const y = Number(d.slice(0, 4)) + 1, m = Number(d.slice(5, 7)); return y + "-" + d.slice(5, 8) + pad(Math.min(Number(d.slice(8)), dim(y, m))); };
+/* dates d'une enveloppe qui suit les vacances (l.school = {v, edge: "fin" | "debut"}), dans l'ordre ; est = date estimée */
+const vacSeq = sc => memo("vac" + sc.v + sc.edge, () => {
+  const out = (VAC_C[sc.v] || []).map(([a, b]) => sc.edge === "debut" ? a : b ? addDays(b, -1) : null).filter(Boolean).map(d => ({d, est: false}));
+  let last = out.length ? out[out.length - 1].d : null; for (let i = 0; last && i < 40; i++) { last = yPlus1(last); out.push({d: last, est: true}); }
+  return out;
+});
+/* la prochaine date (celle de la période en cours : fin de son mois pas encore passée) */
+const vacNext = (sc, t) => vacSeq(sc).find(x => eom(ym(x.d)) >= t) || null;
+const vacGuess = d => { const m = d ? Number(d.slice(5, 7)) : 7; return m === 10 || m === 11 ? "toussaint" : m === 12 || m === 1 ? "noel" : m === 2 || m === 3 ? "hiver" : m === 4 || m === 5 ? "printemps" : "ete"; };
+const dueDay = (l, pe) => { if (l.school && !l.once) { const x = vacSeq(l.school).find(x => ym(x.d) === ym(pe)); if (x) return x.d; }
+  return l.once ? l.first : pe.slice(0, 7) + "-" + pad(Math.min(Number(l.first.slice(8)), dim(Number(pe.slice(0, 4)), Number(pe.slice(5, 7))))); };
 /* Début d'une enveloppe datée : la période qui finit le mois de la 1re date commence 12 mois plus tôt, jamais après le mois en cours */
 const dueStart = (first, once) => { const cur = ym(today()) + "-01"; if (once) return cur < first ? cur : ym(first) + "-01"; const s0 = ymAdd(ym(first), -11) + "-01"; return s0 < cur ? s0 : cur; };
 /* Champs d'une ligne qui passe en enveloppe datée (fiche de la ligne et « Ajouter une date », v67) */
-const datedLine = (o, l0, first, once) => ({...o, first, once: !!once, start: l0 && l0.first === first && !!l0.once === !!once ? l0.start : dueStart(first, !!once), end: once ? eom(ym(first)) : null, dur: {n: 1, u: "y"}, carry: false, dueSince: l0?.first && l0.dueSince ? l0.dueSince : today()});
+const datedLine = (o, l0, first, once, school) => ({...o, first, once: !!once, school: !once && school ? {v: school.v, edge: school.edge} : null,
+  start: l0 && ((l0.first === first && !!l0.once === !!once) || (school && !once && l0.first && !l0.once)) ? l0.start : dueStart(first, !!once), end: once ? eom(ym(first)) : null, dur: {n: 1, u: "y"}, carry: false, dueSince: l0?.first && l0.dueSince ? l0.dueSince : today()});
 const dueHelp = first => first ? "Les Prévisions retirent ce qui reste le " + dayShort(first).replace(/\.$/, "") + ". Après la fin " + deN(MOIS[Number(first.slice(5, 7)) - 1]) + ", Pécule te demande quoi faire de ce qui n'a pas été dépensé." : "Les Prévisions retirent ce qui reste à cette date ; ensuite, Pécule te demande quoi faire de ce qui n'a pas été dépensé.";
 /* Budget annuel sans date (une enveloppe par an) : la vignette propose « Ajouter une date » (v67) */
 const yearlyUndated = l => !!l && !l.first && !l.income && ((Number(l.dur?.n || 1) === 1 && l.dur?.u === "y") || (Number(l.dur?.n) === 12 && (l.dur?.u || "m") === "m"));
 function periodsOf(l, from, to) {
+  /* v114 : enveloppe qui suit les vacances : chaque période finit le mois des vacances de l'année suivante */
+  if (l.first && l.school && !l.once) return memo("pers" + l.id + "|" + from + to + l.start + l.first + l.school.v + l.school.edge + (l.end || ""), () => {
+    const out = [], f0 = ym(l.first) + "-01"; let ps = l.start;
+    for (const x of vacSeq(l.school)) {
+      if (x.d < f0) continue; if (ps > to) break;
+      let pe = eom(ym(x.d)); if (pe < ps) continue; if (l.end && pe > l.end) pe = l.end;
+      if (pe >= from) out.push([ps, pe]);
+      if (l.end && pe >= l.end) break; ps = addDays(pe, 1);
+    }
+    return out;
+  });
   if (l.first) return memo("perd" + l.id + "|" + from + to + l.start + l.first + (l.once ? 1 : 0) + (l.end || ""), () => {
     const out = []; let ps = l.start, k = ym(l.first), g = 0;
     while (ps <= to && g++ < 300) {
@@ -3351,25 +3388,39 @@ function RestSheet({line, close}) {
     <div class="help" style="text-align:center">« Plus tard » : les ${fmt0(q.rem)} restent réservés et la question revient sur l'accueil et dans Budgets.</div>
   </${Sheet}>`;
 }
+/* v114 : « Quand part l'argent ? » : une date, ou les vacances scolaires (zone C), dont la date suit le calendrier chaque année */
+const vacLong = d => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "short", year: "numeric"});
+function DueField({first, setFirst, once, setOnce, school, setSchool, pre}) {
+  const t = today(), nx = school && vacNext(school, t), N = school && VAC_N[school.v];
+  return html`<${Field} label="Quand part l'argent ?"><${Seg} v=${school ? "vac" : "date"} set=${v => setSchool(v === "vac" ? (school || {v: vacGuess(first), edge: "fin"}) : null)} opts=${[["date", "Une date"], ["vac", "Les vacances scolaires"]]} /></${Field}>
+    ${school ? html`<${Field} label="Quelles vacances ?"><div class="vacgrid" role="radiogroup" aria-label="Quelles vacances">${Object.entries(VAC_N).map(([k, n]) => html`<button type="button" role="radio" aria-checked=${school.v === k} class=${school.v === k ? "on" : ""} onClick=${() => setSchool({...school, v: k})}>${n[0]}</button>`)}</div></${Field}>
+      <${Field} label="Quel jour ?"><${Seg} v=${school.edge} set=${v => setSchool({...school, edge: v})} opts=${[["debut", "Premier jour"], ["fin", "Dernier jour"]]} /></${Field}>
+      <div class="vaczone">Zone C · Paris, Créteil, Versailles…</div>
+      ${nx && html`<div class="vacinfo" id=${pre + "-vi"}>Cette fois : <b>${vacLong(nx.d)}</b>${nx.est ? " (estimée : le calendrier de cette année n'est pas encore publié)" : ""}<br />Ensuite, chaque année, le ${school.edge === "fin" ? "dernier" : "premier"} jour des vacances ${N[1]} du calendrier officiel.</div>`}
+      <div class="help">Les Prévisions retirent ce qui reste ce jour-là. Le calendrier scolaire est intégré à Pécule et mis à jour avec l'app, sans réseau.</div>`
+    : html`<${Field} label="Date de la dépense" id=${pre + "-d"}><input id=${pre + "-d"} type="date" value=${first} onInput=${e => setFirst(e.target.value)} onChange=${e => setFirst(e.target.value)} /></${Field}>
+      <${Seg} v=${once ? "1" : "y"} set=${v => setOnce(v === "1")} opts=${[["y", "Chaque année"], ["1", "Une seule fois"]]} />
+      <div class="help">${dueHelp(first)}</div>`}`;
+}
 /* « Ajouter une date » sur un budget annuel : la date de dépense, chaque année ou une seule fois (v67, maquette « budgets annuels datés ») */
 function DueSheet({line, close}) {
   const l = lineById(line), t = today(), p = l && (periodAt(l, t) || periodsOf(l, t, addDays(t, 800))[0]);
-  const [first, setFirst] = useState(() => l?.first || p?.[1] || ""), [once, setOnce] = useState(!!l?.once), [err, setErr] = useState("");
+  const [first, setFirst] = useState(() => l?.first || p?.[1] || ""), [once, setOnce] = useState(!!l?.once), [err, setErr] = useState(""), [school, setSchool] = useState(() => l?.school && !l.once ? l.school : null);
   if (!l) return html`<${Sheet} title="Date de dépense" close=${close}><div class="empty">Ce budget n'existe plus.</div></${Sheet}>`;
   const b = budgetOf(l);
   const save = () => {
     setErr("");
-    if (!first) return setErr("Indique la date de la dépense.");
-    if (once && first < ym(t) + "-01") return setErr("Choisis une date à venir.");
-    const nl = datedLine({...A().bud[l.id]}, l, first, once);
+    const nx = school && vacNext(school, t);
+    if (school && !nx) return setErr("Ces vacances ne sont pas dans le calendrier de Pécule.");
+    if (!school && !first) return setErr("Indique la date de la dépense.");
+    if (!school && once && first < ym(t) + "-01") return setErr("Choisis une date à venir.");
+    const nl = school ? datedLine({...A().bud[l.id]}, l, nx.d, false, school) : datedLine({...A().bud[l.id]}, l, first, once);
     const np = periodAt(nl, t) || periodsOf(nl, t, addDays(t, 800))[0];
     Store.put(nl); close(); toast("Date enregistrée : le " + dayShort(np ? dueDay(nl, np[1]) : first));
   };
   return html`<${Sheet} title="Date de dépense" close=${close} right=${html`<button class="link" onClick=${save}>Enregistrer</button>`}>
-    <div class=${"card pc p-" + pfam(budColor(b))} style="background:var(--pb);padding:14px 16px;display:flex;align-items:center;gap:12px;flex:none">${lineGlyph(l, null, 40, 20)}<span class="grow" style="min-width:0"><div class="t1" style="font-size:17px;font-weight:700;white-space:normal">${b.name}</div><div class="t2" style="color:var(--pi);white-space:normal">${fmt0(baseAmt(l, p?.[0] || l.start))} par an · ${bAccLabel(b)}</div></span></div>
-    <${Field} label="Quand part l'argent ?" id="du-d"><input id="du-d" type="date" value=${first} onInput=${e => setFirst(e.target.value)} onChange=${e => setFirst(e.target.value)} /></${Field}>
-    <${Field} label="Répéter"><${Seg} v=${once ? "1" : "y"} set=${v => setOnce(v === "1")} opts=${[["y", "Chaque année"], ["1", "Une seule fois"]]} /></${Field}>
-    <div class="help">${dueHelp(first)}</div>
+    <div class=${"card pc p-" + pfam(budColor(b))} style="background:var(--pb);padding:14px 16px;display:flex;align-items:center;gap:12px;flex:none">${lineGlyph(l, null, 40, 20)}<span class="grow" style="min-width:0"><div class="t1" style="font-size:17px;font-weight:700;white-space:normal">${b.name}${lineName(l) !== b.name ? " › " + lineName(l) : ""}</div><div class="t2" style="color:var(--pi);white-space:normal">${fmt0(baseAmt(l, p?.[0] || l.start))} par an · ${bAccLabel(b)}</div></span></div>
+    <${DueField} pre="du" first=${first} setFirst=${setFirst} once=${once} setOnce=${setOnce} school=${school} setSchool=${setSchool} />
     ${err && html`<div class="banner" role="alert">${err}</div>`}
     <button class="btn pri" onClick=${save}>Enregistrer</button>
   </${Sheet}>`;
@@ -6633,7 +6684,7 @@ function Budgets() {
     const wRow = (x, nm, go, one) => { const du = x.l.first ? dueDay(x.l, x.pe) : null, add = (x.l.mv && x.l.mv[x.ps]) || 0, mvd = lineMoved(x.l, x.ps, x.pe), fs = one ? "16px" : "15.5px";
       const sub = [x.spent > .004 ? fmt0(x.spent) + " dépensés" : "", x.plan > .004 ? fmt0(x.plan) + " prévus" : "", add > .004 ? "dont " + fmt0(add) + " ajoutés" : "", mvd > .004 ? "dont " + fmt0(mvd) + " reçus" : mvd < -.004 ? fmt0(-mvd) + " versés" : "", du ? "" : "jusqu'au " + dayShort(x.pe)].filter(Boolean).join(" · ") || "rien de dépensé";
       return html`<button class=${"bwide-r" + (one ? " bw-one" : "")} onClick=${go}>${lineGlyph(x.l, null, 40, 19)}
-        <span class="grow" style="min-width:0;display:flex;flex-direction:column;gap:5px"><span class="bw-t"><span style="display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0"><span style=${"font-size:" + fs + ";font-weight:" + (one ? 700 : 600)}>${nm}${one && b.hidden ? html`<span class="tag">masqué</span>` : ""}</span>${du && html`<span class=${"bw-chip pc p-" + pfam(catColor(x.l.cat))}>le ${dayShort(du)}</span>`}</span><span class="amt" style=${"flex:none;font-size:" + fs + ";font-weight:700;color:" + (x.rest < 0 ? "var(--neg)" : "var(--ink)")}>${x.rest < 0 ? "−" : ""}${fmt0(Math.abs(x.rest))}</span></span>
+        <span class="grow" style="min-width:0;display:flex;flex-direction:column;gap:5px"><span class="bw-t"><span style="display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0"><span style=${"font-size:" + fs + ";font-weight:" + (one ? 700 : 600)}>${nm}${one && b.hidden ? html`<span class="tag">masqué</span>` : ""}</span>${du && html`<span class=${"bw-chip pc p-" + pfam(catColor(x.l.cat))}>${x.l.school ? "🎒 " : ""}le ${dayShort(du)}</span>`}</span><span class="amt" style=${"flex:none;font-size:" + fs + ";font-weight:700;color:" + (x.rest < 0 ? "var(--neg)" : "var(--ink)")}>${x.rest < 0 ? "−" : ""}${fmt0(Math.abs(x.rest))}</span></span>
         <${BudBar} col=${catColor(x.l.cat)} pct=${x.bud > 0 ? x.spent / x.bud : x.spent > 0 ? 1 : 0} ppct=${x.bud > 0 ? x.plan / x.bud : 0} over=${x.act > x.bud + .004} h=${6} />
         <span class="bw-s"><span>${sub}</span><span style="flex:none">sur ${fmt0(x.bud)}</span></span></span></button>`; };
     /* Plusieurs enveloppes aux dates différentes (séjours de « Vacances ») : une carte en largeur, une ligne par enveloppe (maquette 1a, v64) */
@@ -6693,7 +6744,7 @@ function Budgets() {
     const envRow = x => { const du = x.l.first ? dueDay(x.l, x.pe) : null, ng = x.rest < 0, mv = lineMoved(x.l, x.ps, x.pe), nm = capF(lineName(x.l));
       const s = (x.spent > .004 ? fmt0(x.spent) + " dépensés" : "rien de dépensé") + (x.plan > .004 ? " et " + fmt0(x.plan) + " à venir" : "") + " sur " + fmt0(x.bud) + (du ? "" : " jusqu'au " + dayShort(x.pe)) + mvTxt(mv);
       return html`<button class="bp-env" aria-label=${nm + " : " + (ng ? "dépassé de " : "il reste ") + fmt0(Math.abs(x.rest)) + ", " + s} onClick=${() => NAV.push({v: "line", id: x.l.id, d: x.ps})}>${lineGlyph(x.l, null, 28, 14)}
-        <span class="grow"><span class="bp-h"><span class="bp-n">${nm}${du && html`<span class=${"bw-chip pc p-" + pfam(catColor(x.l.cat))}>le ${dayShort(du)}</span>`}</span><span class="bp-r"><b class=${"amt" + (ng ? " neg" : "")}>${fmt0(Math.abs(x.rest))}</b><small>${ng ? "dépassé" : "il reste"}</small></span></span>
+        <span class="grow"><span class="bp-h"><span class="bp-n">${nm}${du && html`<span class=${"bw-chip pc p-" + pfam(catColor(x.l.cat))}>${x.l.school ? "🎒 " : ""}le ${dayShort(du)}</span>`}</span><span class="bp-r"><b class=${"amt" + (ng ? " neg" : "")}>${fmt0(Math.abs(x.rest))}</b><small>${ng ? "dépassé" : "il reste"}</small></span></span>
           <${BudBar} col=${catColor(x.l.cat)} tr="color-mix(in srgb, var(--pi) 14%, transparent)" pct=${x.bud > 0 ? x.spent / x.bud : x.spent > 0 ? 1 : 0} ppct=${x.bud > 0 ? x.plan / x.bud : 0} over=${x.act > x.bud + .004} h=${5} />
           <span class="bp-s">${s}</span></span></button>`; };
     const envs = multi ? e.main.slice().sort((p, q) => (p.l.first ? dueDay(p.l, p.pe) : p.pe).localeCompare(q.l.first ? dueDay(q.l, q.pe) : q.pe)) : [];
@@ -6816,7 +6867,7 @@ function EnvDetail({b, lines, line, d0}) {
         <span class="t2" style="margin:0;white-space:normal">${heroTxt}${carry ? ` · dont report ${fmt(carry, true)}` : ""}${mvTxt}</span>
         ${single && html`<button class="benv-mrow" onClick=${() => SHEET.open({type: "amt", line: x1.l.id, d})}><span class="grow">Montant : <b>${fmt0(baseAmt(x1.l, x1.ps))} ${durLabel(x1.l.dur)}</b>${x1.l.ov && x1.l.ov[x1.ps] != null ? html`<span class="t2" style="display:block">ajusté pour ${budPer(ref, x1.ps, x1.pe)}, d'habitude ${fmt0(baseAmt({...x1.l, ov: {}}, x1.ps))}</span>` : ""}</span><span class="benv-go"><${Ic} n="edit" s=${15} />Modifier</span></button>`}
       </section>`}
-      ${single && x1.l.first && !x1.l.income && (du => html`<div class="card duecard"><${Ic} n="cal" /><span class="grow"><div class="t1">Dépense prévue le ${dayShort(du)}${du.slice(0, 4) !== t.slice(0, 4) ? " " + du.slice(0, 4) : ""}</div><div class="t2" style="white-space:normal">${du >= t ? (x1.rest > .004 ? "Les Prévisions y retirent les " + fmt0(x1.rest) + " qui restent" : "Tout est déjà dépensé ou prévu") : "Date passée : ce qui reste est réservé jusqu'à la fin du mois"}${x1.l.once ? "" : " · chaque année"}${x1.l.mv && x1.l.mv[x1.ps] ? " · dont " + fmt0(x1.l.mv[x1.ps]) + " ajoutés" : ""}</div></span></div>`)(dueDay(x1.l, x1.pe))}
+      ${single && x1.l.first && !x1.l.income && (du => html`<div class="card duecard"><${Ic} n="cal" /><span class="grow"><div class="t1">Dépense prévue le ${dayShort(du)}${du.slice(0, 4) !== t.slice(0, 4) ? " " + du.slice(0, 4) : ""}</div>${x1.l.school && html`<div class="t2">🎒 ${x1.l.school.edge === "fin" ? "Dernier" : "Premier"} jour des vacances ${VAC_N[x1.l.school.v][1]} (zone C)</div>`}<div class="t2" style="white-space:normal">${du >= t ? (x1.rest > .004 ? "Les Prévisions y retirent les " + fmt0(x1.rest) + " qui restent" : "Tout est déjà dépensé ou prévu") : "Date passée : ce qui reste est réservé jusqu'à la fin du mois"}${x1.l.once ? "" : " · chaque année"}${x1.l.mv && x1.l.mv[x1.ps] ? " · dont " + fmt0(x1.l.mv[x1.ps]) + " ajoutés" : ""}</div></span></div>`)(dueDay(x1.l, x1.pe))}
       ${e.ps && !cur && html`<button class="link" style="align-self:center;margin-top:-8px" onClick=${() => setD(t)}>Revenir ${w.cur === "ce mois-ci" ? "à ce mois-ci" : "à aujourd'hui"}</button>`}
       ${!single && e.main.length > 0 && html`<section><div class="sec-h"><h2>${e.income ? "Revenus attendus" : mixed ? "Enveloppes" : "Catégories"}</h2><span class="t2">touche le montant pour le changer</span></div>${lineRows(mixed ? e.main.slice().sort((p, q) => p.pe.localeCompare(q.pe)) : e.main)}</section>`}
       ${!e.income && e.inc.length > 0 && html`<section><div class="sec-h"><h2>Revenus attendus</h2></div>${lineRows(e.inc)}</section>`}
@@ -7083,7 +7134,7 @@ async function addMissing(b) {
 function LineSheet({id, budget, close}) {
   const l0 = id ? lineById(id) : null;
   const bid = l0?.budget || budget;
-  const [f, setF] = useState(() => l0 ? {...clone(l0), amt: amtStr(l0.amount), endOn: !!l0.end, label: l0.label || "", dated: !!l0.first, first: l0.first || "", once: !!l0.once} : {cat: null, amt: "", income: false, carry: false, start: A().bdg[bid]?.start || ym(today()) + "-01", end: A().bdg[bid]?.end || "", endOn: !!A().bdg[bid]?.end, dur: {n: 1, u: "m"}, label: "", dated: false, first: "", once: false});
+  const [f, setF] = useState(() => l0 ? {...clone(l0), amt: amtStr(l0.amount), endOn: !!l0.end, label: l0.label || "", dated: !!l0.first, first: l0.first || "", once: !!l0.once, school: l0.school && !l0.once ? l0.school : null} : {cat: null, amt: "", income: false, carry: false, start: A().bdg[bid]?.start || ym(today()) + "-01", end: A().bdg[bid]?.end || "", endOn: !!A().bdg[bid]?.end, dur: {n: 1, u: "m"}, label: "", dated: false, first: "", once: false, school: null});
   /* Enveloppe datée (option A, v66) : une date de dépense, chaque année ou une seule fois ; la période en découle */
   const dated = f.dated && !f.income;
   const set = (k, v) => setF(o => ({...o, [k]: v}));
@@ -7091,13 +7142,15 @@ function LineSheet({id, budget, close}) {
   const t = today();
   const avg = f.cat ? avgLine(normLine({...f, id: l0?.id || "tmp", budget: bid, end: f.endOn ? f.end : null}), t) : 0;
   const build = () => { const o = {...(l0 ? A().bud[l0.id] : {}), k: "bud", id: l0?.id || uid("bud"), budget: bid, cat: f.cat, income: !!f.income, carry: !!f.carry, prorata: prLineOk(bid) && !!f.prorata, start: f.start, end: f.endOn && f.end ? f.end : null, dur: {n: Math.max(1, Number(f.dur.n) || 1), u: f.dur.u}, label: f.label.trim() || null, first: null, once: null};
-    return dated && f.first ? datedLine(o, l0, f.first, f.once) : o; };
+    const nx = dated && f.school && vacNext(f.school, today());
+    return dated && nx ? datedLine(o, l0, nx.d, false, f.school) : dated && f.first ? datedLine(o, l0, f.first, f.once) : {...o, school: null}; };
   const save = () => {
     setErr("");
     if (!f.cat) return setErr("Choisis une catégorie ou « autres catégories ».");
     const v = calc(f.amt || "0"); if (isNaN(v) || v < 0) return setErr("Le montant doit être un nombre positif ou 0.");
-    if (dated && !f.first) return setErr("Indique la date de la dépense.");
-    if (dated && f.once && f.first < ym(t) + "-01") return setErr("Choisis une date à venir.");
+    if (dated && f.school && !vacNext(f.school, t)) return setErr("Ces vacances ne sont pas dans le calendrier de Pécule.");
+    if (dated && !f.school && !f.first) return setErr("Indique la date de la dépense.");
+    if (dated && !f.school && f.once && f.first < ym(t) + "-01") return setErr("Choisis une date à venir.");
     if (!dated && !f.start) return setErr("Indique la date de début.");
     if (!dated && f.endOn && f.end && f.end < f.start) return setErr("La date de fin est avant le début.");
     const nl = build();
@@ -7120,9 +7173,7 @@ function LineSheet({id, budget, close}) {
     ${!f.income && html`<${Seg} v=${f.dated ? "date" : "per"} set=${v => set("dated", v === "date")} opts=${[["per", "Période régulière"], ["date", "Date de dépense"]]} />`}
     <${Field} label=${dated ? (f.once ? "Montant" : "Montant par an") : "Montant par période"} id="ln-a" help=${avg > 0 ? html`Moyenne des 3 périodes précédentes : <button class="link" onClick=${() => set("amt", amtStr(Math.round(avg)))}>${fmt(avg)}, l'utiliser</button>` : "0 € est accepté, pour suivre une catégorie sans plafond."}>
       <input id="ln-a" class="amount-in" style="text-align:left;font-size:30px" inputmode="decimal" value=${f.amt} onInput=${e => set("amt", e.target.value)} placeholder="0,00" /></${Field}>
-    ${dated && html`<${Field} label="Date de la dépense" id="ln-d"><input id="ln-d" type="date" value=${f.first} onInput=${e => set("first", e.target.value)} onChange=${e => set("first", e.target.value)} /></${Field}>
-      <${Seg} v=${f.once ? "1" : "y"} set=${v => set("once", v === "1")} opts=${[["y", "Chaque année"], ["1", "Une seule fois"]]} />
-      <div class="help">${dueHelp(f.first)}</div>`}
+    ${dated && html`<${DueField} pre="ln" first=${f.first} setFirst=${v => set("first", v)} once=${f.once} setOnce=${v => set("once", v)} school=${f.school} setSchool=${v => set("school", v)} />`}
     ${!dated && html`<div class="grid2">
       <${Field} label="Durée d'une période" id="ln-n"><div style="display:flex;gap:6px"><input id="ln-n" type="number" min="1" style="width:70px" value=${f.dur.n} onInput=${e => set("dur", {...f.dur, n: e.target.value})} /><select aria-label="Unité" value=${f.dur.u} onChange=${e => set("dur", {...f.dur, u: e.target.value})}><option value="d">jours</option><option value="w">semaines</option><option value="m">mois</option><option value="y">ans</option></select></div></${Field}>
       <${Field} label="Début" id="ln-s"><input id="ln-s" type="date" value=${f.start} onInput=${e => set("start", e.target.value)} /></${Field}>
