@@ -536,7 +536,13 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .ptag{align-self:flex-start;margin-top:6px;font-size:12px;font-weight:700;background:var(--track);color:var(--pi-butter);border-radius:8px;padding:3px 8px}.ptrend{font-size:14px;line-height:1.4;margin-top:10px}.ptrend b{color:var(--pn-butter)}
 .pgl{position:absolute;right:0;border-top:1px dashed color-mix(in srgb,var(--pi-butter) 30%,transparent)}.pgl-l{position:absolute;left:0;font-size:10px;line-height:14px;color:var(--pi-butter);text-align:right;white-space:nowrap;pointer-events:none}
 .pbl{position:absolute;left:50%;transform:translateX(-50%);font-size:10px;font-weight:700;color:var(--pi-butter);white-space:nowrap;pointer-events:none}.pbl.on{color:var(--pn-butter)}
-.plinks{display:grid;grid-template-columns:1fr 1fr;gap:10px}.plink{border:0;border-radius:20px;padding:14px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:var(--pb);color:var(--pi);font:inherit;text-align:left;min-height:44px}.plink b{font-size:16px}.plink span{font-size:13px;line-height:1.3}
+.plinks{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.plink.wide{grid-column:1/-1;flex-direction:row;align-items:center;gap:12px}.plink.wide .pw{flex:1;display:flex;flex-direction:column;gap:2px}
+.etsiband{display:flex;align-items:center;gap:10px;border-radius:18px;padding:12px 14px;background:var(--pb);color:var(--pi)}.etsiband .grow{display:flex;flex-direction:column;gap:1px}.etsiband b{font-size:15px}.etsiband .grow span{font-size:13px;opacity:.85}
+.etsiband button{border:0;border-radius:999px;padding:9px 13px;font:inherit;font-size:13px;font-weight:700;background:var(--pi);color:var(--pb);white-space:nowrap;min-height:36px}
+.pghost{position:absolute;left:1px;right:1px;border:1.5px dashed color-mix(in srgb,var(--pi-butter) 75%,transparent);border-radius:7px;pointer-events:none}
+.plg{display:flex;gap:14px;font-size:12px;color:var(--pi-butter);margin-top:8px}.plg span{display:flex;align-items:center;gap:5px}.plg i{width:12px;height:12px;border-radius:3px;display:inline-block}.plg i.g{border:1.5px dashed color-mix(in srgb,var(--pi-butter) 75%,transparent)}
+.etsil .row{align-items:flex-start}.etsil .t1,.etsil .t2{white-space:normal;overflow:visible;text-overflow:clip}.etsil .t2 .simtag{margin:0 6px 0 0;display:inline-block}.plink{border:0;border-radius:20px;padding:14px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:var(--pb);color:var(--pi);font:inherit;text-align:left;min-height:44px}.plink b{font-size:16px}.plink span{font-size:13px;line-height:1.3}
 .pvar-v{display:inline-flex;align-items:center;gap:4px;font-weight:700;font-variant-numeric:tabular-nums}
 .pring{position:absolute;left:-3px;right:-3px;border:1.5px solid;border-radius:8px;pointer-events:none}
 .st-card{display:flex;align-items:center;gap:12px;padding:14px;width:100%;text-align:left;color:inherit;font:inherit;min-height:68px;border:0;background:var(--surface)}
@@ -1760,7 +1766,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 112;
+const APP_VERSION = 113;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1822,6 +1828,7 @@ const NEWS = {
   110: ["Simuler : enlever une enveloppe datée (vacances, cadeaux…) libère bien son argent : la courbe du compte remonte, au lieu de mettre le reste de côté tout de suite."],
   111: ["La page Simuler est retirée de Pécule (Réglages et Analyses). Ta compta, tes Prévisions et le prorata ne changent pas."],
   112: ["Mes comptes : chaque carte à débit différé affiche son encours validé, comme l'app de ta banque. Le prochain débit est écrit juste en dessous (« Débit le 4 janv. : … »)."],
+  113: ["Prévisions : nouvelle vignette « Et si… ? ». Change le montant d'une échéance ou d'un budget, enlève-les ou ajoutes-en, et tes Prévisions montrent le résultat, avec ta compta en pointillés. « Ma compta » efface tout : ta compta n'est jamais modifiée."],
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","grp","set","sim","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -3800,6 +3807,42 @@ const simSeries = (id, months) => { const t = today(); return dailySeries([id], 
    tels qu'ils seraient dans la simulation ; touche une ligne pour la modifier (montant, date, fréquence, compte, prorata) ou l'enlever ;
    + Ajouter. Tes changements restent des hypothèses (moteur simBuild) : ta compta ne bouge jamais. */
 const SIMED = {get: null, set: null};
+/* v113 : « Et si… » dans Prévisions. Les changements essayés restent en mémoire sur l'appareil, jamais dans ta compta ;
+   Prévisions les calcule dans une vue (simView), avec le même calcul que d'habitude (prevPoints). */
+const ETSI = {h: (() => { try { const x = JSON.parse(localStorage.getItem("pecule-etsi") || "[]"); return Array.isArray(x) ? x : []; } catch (e) { return []; } })(), ls: new Set()};
+const etsiSet = f => { ETSI.h = f(ETSI.h); try { localStorage.setItem("pecule-etsi", JSON.stringify(ETSI.h)); } catch (e) {} ETSI.ls.forEach(g => g(x => x + 1)); };
+function useEtsi() { const [, f] = useState(0); useEffect(() => { ETSI.ls.add(f); return () => ETSI.ls.delete(f); }, []); return ETSI.h.filter(h => simStale(h) !== "gone"); }
+/* une ligne de « Tes changements » : nom, étiquette, détail, et la feuille qui le modifie */
+function etsiRow(h) {
+  const t = today();
+  if ((h.k || "sch") === "sch" && (h.t === "chg" || h.t === "del")) { const r = Store.d.sch[h.id]; if (!r) return null;
+    return {name: r.name, tag: h.t === "del" ? ["enlevée", "del"] : ["modifiée", ""], edit: {kind: "sch", id: h.id},
+      d: h.t === "del" ? fmt(Math.abs(r.amount)) + " · " + simFreqTxt(r) + (h.from ? " · dès le " + dayShort(h.from) : "") + " · " + accName(r.account)
+        : fmt(Math.abs(h.amount)) + " au lieu de " + fmt(Math.abs(r.amount)) + ", dès le " + dayShort(h.from || r.next) + " · " + accName(h.acc || r.account)}; }
+  if (h.k === "bud" && (h.t === "chg" || h.t === "del")) { const r0 = Store.d.bud[h.id]; if (!r0) return null; const r = normLine(r0), b = Store.d.bdg[r.budget];
+    return {name: "Budget " + (b && b.name !== lineName(r) ? b.name + " › " : "") + lineName(r), tag: h.t === "del" ? ["enlevé", "del"] : ["modifié", ""], edit: {kind: "bud", id: h.id},
+      d: h.t === "del" ? fmt0(simNow(r)) + " " + simPerL(r) + (h.from ? " · dès le " + dayShort(h.from) : "") : fmt0(h.amount) + " au lieu de " + fmt0(simNow(r)) + " " + simPerL(r) + ", dès le " + dayShort(h.from || t)}; }
+  if (h.t === "add") return {name: h.name, tag: ["ajoutée", "add"], edit: {kind: "addsch", hid: h.hid},
+    d: fmt(h.amount, true) + " · " + ({once: "une fois", m: "chaque mois", q: "chaque trimestre", y: "chaque année"}[h.every] || "") + " · dès le " + dayShort(h.date) + " · " + accName(h.acc)};
+  if (h.t === "bud") return {name: "Budget " + h.name, tag: ["ajouté", "add"], edit: {kind: "addbud", hid: h.hid}, d: fmt0(h.amount) + (h.per === "y" ? " par an" : " par mois") + " · dès le " + dayShort(h.date) + " · " + accName(h.acc)};
+  return null;
+}
+/* « Et si… » : choisir une échéance ou un budget à changer (ceux du compte affiché d'abord) */
+function EtsiPick({acc, close}) {
+  const t = today(), [k, setK] = useState("sch"), [q, setQ] = useState(""), m = x => !q || norm(x).includes(norm(q));
+  const go = o => { close(); SHEET.open({type: "simedit", acc, ...o}); };
+  const schs = Object.values(Store.d.sch).filter(x => simActive(x, t) && !x.prAuto && m(x.name)).sort((x, y) => (simInv(y, acc) - simInv(x, acc)) || x.name.localeCompare(y.name));
+  const buds = budgets().flatMap(b => linesOf(b.id).filter(l => !l.income && (!l.end || l.end >= t)).map(l => ({l, b}))).filter(x => m(x.b.name + " " + lineName(x.l)))
+    .sort((x, y) => (simBudAcc(y.b, acc) - simBudAcc(x.b, acc)) || x.b.name.localeCompare(y.b.name));
+  return html`<${Sheet} title="Et si…" close=${close}>
+    <div class="simseg" role="group" aria-label="Quoi changer"><button class=${k === "sch" ? "on" : ""} onClick=${() => setK("sch")}>Une échéance</button><button class=${k === "bud" ? "on" : ""} onClick=${() => setK("bud")}>Un budget</button></div>
+    <${Field} label="Chercher" id="ep-q"><input id="ep-q" value=${q} placeholder=${k === "sch" ? "Ex. : loyer, Fondation…" : "Ex. : vacances, courses…"} onInput=${e => setQ(e.target.value)} /></${Field}>
+    <div class="card">${k === "sch" ? schs.map(x => html`<button class="row" key=${x.id} onClick=${() => go({kind: "sch", id: x.id})}><span class="grow" style="min-width:0"><div class="t1">${x.name}</div><div class="t2">${fmt(x.amount, true)} · ${simFreqTxt(x)} · ${accName(x.account)}${x.prorata ? " · au prorata" : ""}</div></span><span class="muted">›</span></button>`)
+      : buds.map(({l, b}) => html`<button class="row" key=${l.id} onClick=${() => go({kind: "bud", id: l.id})}><span class="grow" style="min-width:0"><div class="t1">${b.name !== lineName(l) ? b.name + " › " : ""}${lineName(l)}</div><div class="t2">${fmt0(simNow(l))} ${simPerL(l)} · ${bAccLabel(b)}</div></span><span class="muted">›</span></button>`)}
+      ${(k === "sch" ? schs : buds).length === 0 && html`<div class="empty">Rien ne correspond.</div>`}</div>
+    <button class="link" style="align-self:center" onClick=${() => go({kind: k === "sch" ? "newsch" : "newbud"})}>${k === "sch" ? "+ Nouvelle échéance" : "+ Nouveau budget"}</button>
+  </${Sheet}>`;
+}
 const simActive = (x, t) => !x.paused && x.next && (!x.end || x.end >= t) && !(x.left != null && x.left <= 0);
 const simInv = (x, id) => x.account === id || (x.splits || []).some(sp => sp.to === id);
 const simFreqTxt = x => x.left === 1 ? "une fois" : freqLabel(x.freq).toLowerCase();
@@ -3965,8 +4008,9 @@ function SimEdit({kind, id, hid, acc, close}) {
     ${(kind === "newbud" || kind === "addbud") && html`<div class="simseg" role="group" aria-label="Période"><button class=${f.per === "m" ? "on" : ""} onClick=${() => set("per", "m")}>Par mois</button><button class=${f.per === "y" ? "on" : ""} onClick=${() => set("per", "y")}>Par an</button></div>`}
     ${(sch || kind === "newbud" || kind === "addbud") && html`<${Field} label="Compte" id="se-c"><select id="se-c" value=${f.acc} onChange=${e => set("acc", e.target.value)}>${cash.map(x => html`<option value=${x.id}>${x.name}</option>`)}</select></${Field}>`}
     ${(sch || kind === "newbud" || kind === "addbud") && prA(f.acc) && html`<${Toggle} on=${!!prV} set=${val => set("prorata", val)} label="Au prorata des salaires" />`}
-    <button class="btn pri" disabled=${!(num > 0) && !(kind === "bud" && f.amt !== "")} onClick=${apply}>${kind === "newsch" || kind === "newbud" ? "Ajouter à la simulation" : "Appliquer dans la simulation"}</button>
-    ${kind !== "newsch" && kind !== "newbud" && html`<button class="btn" style="color:var(--neg)" onClick=${remove}>${kind === "sch" || kind === "bud" ? (f.from && f.from > t ? "Enlever dès le " + dayShort(f.from) : "Enlever de la simulation") : "Retirer cet ajout"}</button>`}
+    ${kind === "sch" && prA(f.acc) && prV && num > 0 && Math.abs(num - Math.abs(r.amount)) > 0.004 && (d => html`<div class="help">Au prorata : ta part ${d > 0 ? "monte" : "baisse"} d'environ ${fmt0(Math.abs(d) * prRatio(ym(f.from || t)))} ${simFreqTxt(r) === "chaque mois" ? "par mois" : ""}, celle de ${S().prorata?.name || "l'autre personne"} d'environ ${fmt0(Math.abs(d) * (1 - prRatio(ym(f.from || t))))}.</div>`)((num - Math.abs(r.amount)) * (r.amount < 0 ? 1 : -1))}
+    <button class="btn pri" disabled=${!(num > 0) && !(kind === "bud" && f.amt !== "")} onClick=${apply}>Voir dans mes Prévisions</button>
+    ${kind !== "newsch" && kind !== "newbud" && html`<button class="btn" style="color:var(--neg)" onClick=${remove}>${kind === "sch" || kind === "bud" ? (f.from && f.from > t ? "Enlever dès le " + dayShort(f.from) : "Enlever") : "Retirer cet ajout"}</button>`}
   </${Sheet}>`;
 }
 /* + Ajouter (dépense, rentrée, virement, crédit, budget) / − Retirer / ↕ Changer (échéance, prêt, budget, salaires du prorata) */
@@ -4552,12 +4596,15 @@ function prevPoints(aa, N) {
 }
 /* Prévisions : restant en fin de période, sur 12 mois, en barres */
 function Previsions() {
+  const hy = useEtsi(); SIMED.get = () => ETSI.h; SIMED.set = etsiSet;
   const id = mainAcc(), a = id && A().acc[id], t = today(), N = [12, 24, 36].includes(S().prevSpan) ? S().prevSpan : 12, step = N / 12, gap = N > 12 ? 2 : 5;
-  const pv = !a || a.type === "pret" ? {out: [], now: null} : prevPoints(a, N), pts = pv.out;
+  /* v113 : avec des changements « Et si… », les barres sont calculées dans la vue simulée ; ta compta reste en pointillés */
+  const rv = !a || a.type === "pret" ? {out: [], now: null} : prevPoints(a, N), on = hy.length > 0 && rv.out.length > 0;
+  const pv = on ? withView(simView(hy), simKey(hy), () => prevPoints(a, N)) : rv, pts = pv.out, rpts = on ? rv.out : [];
   const [sel, setSel] = useState(() => Math.max(0, a ? pts.findIndex(p => p[0] === restEndOf(a)) : 0)), i0 = Math.min(sel, Math.max(0, pts.length - 1));
   /* v86 (maquette A) : l'écart se compare à la barre d'avant ; plus de comparaison avec le solde d'aujourd'hui pour la première */
   const prevV = i0 > 0 ? pts[i0 - 1]?.[1] : null, dv = pts.length && prevV != null ? r2(pts[i0][1] - prevV) : null, prevL = i0 > 0 && pts[i0 - 1] ? "au " + dayShort(pts[i0 - 1][0]) : "";
-  const vals = pts.map(p => p[1]), mn = Math.min(0, ...vals), mx = Math.max(0, ...vals), H = 170, TOP = 18, sc = v => (v - mn) / ((mx - mn) || 1) * (H - TOP - 6), zero = Math.round(H - 4 - sc(0));
+  const vals = pts.map(p => p[1]), rvals = rpts.map(p => p[1]), mn = Math.min(0, ...vals, ...rvals), mx = Math.max(0, ...vals, ...rvals), H = 170, TOP = 18, sc = v => (v - mn) / ((mx - mn) || 1) * (H - TOP - 6), zero = Math.round(H - 4 - sc(0));
   const yr = d => d.slice(0, 4) !== t.slice(0, 4) ? " " + d.slice(0, 4) : "", dS = d => dayShort(d) + yr(d);
   /* Lignes repères (1 000 €, 2 000 €…) : un pas rond, trois lignes au plus */
   const gstep = (() => { const r = mx - mn; if (r <= 0) return 0; const p10 = Math.pow(10, Math.floor(Math.log10(r / 3))); for (const m of [1, 2, 5, 10]) if (r / (m * p10) <= 3) return m * p10; return 10 * p10; })();
@@ -4572,25 +4619,32 @@ function Previsions() {
   return html`<header class="top" style="align-items:center"><${AccPill} tint /></header>
   <main class="scr wide" style="gap:14px">
     <div style="padding:0 4px"><h1 style="margin:4px 0 2px;font-family:var(--display);font-size:28px;font-weight:700;letter-spacing:-0.02em">Prévisions</h1><div class="muted" style="font-size:14px">${pts.length ? sub : "Ce qu'il te restera, période après période"}</div></div>
+    ${on && html`<div class="etsiband p-mint" role="status"><span class="grow" style="min-width:0"><b>✨ Et si… · ${hy.length} changement${hy.length > 1 ? "s" : ""}</b><span>Ta compta ne bouge pas</span></span><button onClick=${() => etsiSet(() => [])}>Ma compta</button></div>`}
     ${pts.length ? html`<section class="card rblock pv" style="padding:20px 18px 16px">
-      <div style="font-size:14px">Le ${dS(pts[i0][0])}, il te restera</div>
+      <div style="font-size:14px">Le ${dS(pts[i0][0])}, il te ${on ? "resterait" : "restera"}</div>
       <div style=${"font-family:var(--display);font-size:42px;font-weight:700;letter-spacing:-.03em;line-height:1.12;color:" + (pts[i0][1] < 0 ? "var(--neg)" : "var(--pn-butter)")}>${fmt(pts[i0][1])}</div>
       ${pts.length > 1 && i0 === iMin && html`<span class="ptag">le plus bas des ${pts.length} mois</span>`}
-      ${dv != null && html`<div class="pvar">${Math.abs(dv) < .005 ? html`<span class="muted">Identique ${prevL}</span>` : html`<span class="pvar-v" style=${"color:color-mix(in srgb, " + (dv > 0 ? "var(--pos)" : "var(--low)") + " 72%, var(--ink))"}><${Ic} n=${dv > 0 ? "up" : "down"} s=${15} />${fmt(dv, true)}</span><span class="muted">par rapport ${prevL}</span>`}</div>`}
+      ${on && rpts[i0] && (d => html`<div class="pvar">${Math.abs(d) < .005 ? html`<span class="muted">Identique à ta compta</span>` : html`<span class="muted">au lieu de <b style="white-space:nowrap">${fmt(rpts[i0][1])}</b> dans ta compta :</span> <b style=${"white-space:nowrap;color:color-mix(in srgb, " + (d > 0 ? "var(--pos)" : "var(--neg)") + " 80%, var(--ink))"}>${fmt(d, true)}</b>`}</div>`)(r2(pts[i0][1] - rpts[i0][1]))}
+      ${!on && dv != null && html`<div class="pvar">${Math.abs(dv) < .005 ? html`<span class="muted">Identique ${prevL}</span>` : html`<span class="pvar-v" style=${"color:color-mix(in srgb, " + (dv > 0 ? "var(--pos)" : "var(--low)") + " 72%, var(--ink))"}><${Ic} n=${dv > 0 ? "up" : "down"} s=${15} />${fmt(dv, true)}</span><span class="muted">par rapport ${prevL}</span>`}</div>`}
       <div style="position:relative;margin-top:12px">
       ${glines.map(g => { const y = Math.round(H - 4 - sc(g)); return html`<div aria-hidden="true" class="pgl" style=${`top:${y}px;left:${GL}px`}></div><span aria-hidden="true" class="pgl-l" style=${`top:${y - 7}px;width:${GL - 5}px`}>${fmtK(g)}</span>`; })}
       <div style=${`position:relative;height:${H}px;margin-left:${GL}px;display:grid;grid-template-columns:repeat(${pts.length},minmax(0,1fr));gap:${gap}px`}>
         <div aria-hidden="true" style=${`position:absolute;left:0;right:0;top:${zero}px;border-top:1.5px dashed color-mix(in srgb,var(--pi-butter) 40%,transparent)`}></div>
         ${pts.map((p, i) => { const h = Math.max(3, Math.abs(sc(p[1]) - sc(0))), top = p[1] >= 0 ? zero - h : zero, col = p[1] < 0 ? "var(--pv-neg)" : i === i0 ? "var(--pn-butter)" : "var(--pv-bar)";
-          return html`<button onClick=${() => setSel(i)} aria-pressed=${i === i0} aria-label=${dayShort(p[0]) + " : " + fmt(p[1])} style=${`position:relative;height:${H}px;border:0;background:none;padding:0`}><span style=${`position:absolute;left:0;right:0;top:${top}px;height:${h}px;border-radius:7px;background:${col}`}></span>${labeled.has(i) && html`<span class=${"pbl" + (i === i0 ? " on" : "")} aria-hidden="true" style=${`top:${(p[1] >= 0 ? top : zero) - 15}px`}>${fmt0(p[1]).replace(/\s?€$/, "")}</span>`}${i === i0 - 1 && html`<span class="pring" aria-hidden="true" style=${`top:${top - 4}px;height:${h + 8}px;border-color:var(--pn-butter);border-width:2px;border-radius:10px`}></span>`}</button>`; })}
+          return html`<button onClick=${() => setSel(i)} aria-pressed=${i === i0} aria-label=${dayShort(p[0]) + " : " + fmt(p[1])} style=${`position:relative;height:${H}px;border:0;background:none;padding:0`}><span style=${`position:absolute;left:0;right:0;top:${top}px;height:${h}px;border-radius:7px;background:${col}`}></span>${on && rpts[i] && Math.abs(rpts[i][1] - p[1]) > .5 && (rh => html`<span aria-hidden="true" class="pghost" style=${`top:${rpts[i][1] >= 0 ? zero - rh : zero}px;height:${rh}px`}></span>`)(Math.max(3, Math.abs(sc(rpts[i][1]) - sc(0))))}${labeled.has(i) && html`<span class=${"pbl" + (i === i0 ? " on" : "")} aria-hidden="true" style=${`top:${(p[1] >= 0 ? top : zero) - 15}px`}>${fmt0(p[1]).replace(/\s?€$/, "")}</span>`}${i === i0 - 1 && html`<span class="pring" aria-hidden="true" style=${`top:${top - 4}px;height:${h + 8}px;border-color:var(--pn-butter);border-width:2px;border-radius:10px`}></span>`}</button>`; })}
       </div></div>
       <div style=${`display:grid;grid-template-columns:repeat(${pts.length},minmax(0,1fr));gap:${gap}px;margin-top:6px;margin-left:${GL}px`}>${pts.map((p, i) => html`<span style=${"font-size:10px;text-align:center;white-space:nowrap;overflow:visible;color:" + (i === i0 ? "var(--pn-butter);font-weight:700" : "var(--pi-butter)")}>${step === 1 || i % step === 0 ? monthShort(p[0]).replace(".", "") : ""}</span>`)}</div>
+      ${on && html`<div class="plg" aria-hidden="true"><span><i style="background:var(--pv-bar)"></i>Et si…</span><span><i class="g"></i>Ta compta</span></div>`}
       ${pts.length > 1 && html`<div class="ptrend">${Math.abs(avg) < 5 ? html`Ensuite, à peu près stable : <b>${fmt0(last[1])}</b> le ${dS(last[0])}.` : avg > 0 ? html`Ensuite, environ <b>+${fmt0(avgR)} de plus chaque mois</b> : ${fmt0(last[1])} le ${dS(last[0])}.` : html`Ensuite, environ <b>${fmt0(-avgR)} de moins chaque mois</b> : ${fmt0(last[1])} le ${dS(last[0])}.`}</div>`}
       ${neg.length > 0 && html`<div class="ptrend" style="color:var(--neg);font-weight:600">${neg.length === 1 ? "Un mois sous zéro" : neg.length + " mois sous zéro"}, d'abord le ${dS(neg[0][0])} (${fmt0(neg[0][1])}).</div>`}
     </section>` : html`<div class="card"><div class="empty">Pas de prévision pour ce compte.</div></div>`}
     <${Seg} v=${String(N)} set=${v => { setSel(0); Store.put({...S(), k: "set", id: "set_main", prevSpan: Number(v)}); }} opts=${[["12", "12 mois"], ["24", "24 mois"], ["36", "36 mois"]]} />
+    ${on && html`<section class="card etsil" aria-label="Tes changements"><div class="sec-h" style="padding:12px 14px 0"><h2 style="font-size:16px">Tes changements</h2></div>
+      ${hy.map(h => etsiRow(h)).map((x, j) => x && html`<div class="row" key=${hy[j].hid}><button class="grow" style="all:unset;flex:1;min-width:0;cursor:pointer" onClick=${() => SHEET.open({type: "simedit", acc: id, ...x.edit})}><div class="t1">${x.name}</div><div class="t2"><span class=${"simtag " + x.tag[1]}>${x.tag[0]}</span>${x.d}</div></button><button class="ibtn plain" aria-label=${"Retirer le changement : " + x.name} onClick=${() => etsiSet(l => l.filter(y => y.hid !== hy[j].hid))}>✕</button></div>`)}
+      <button class="link" style="padding:12px 14px;align-self:flex-start" onClick=${() => SHEET.open({type: "etsipick", acc: id})}>+ Ajouter un changement</button></section>`}
     <div class="plinks">
-      <button class="plink p-sky" onClick=${() => NAV.tab("echeancier")}><${Ic} n="repeat" s=${20} /><b>Échéancier</b><span>Ce qui revient chaque mois</span></button>
+      <button class="plink wide p-sky" onClick=${() => NAV.tab("echeancier")}><${Ic} n="repeat" s=${22} /><span class="pw"><b>Échéancier</b><span>Ce qui revient chaque mois</span></span><span aria-hidden="true">›</span></button>
+      <button class="plink p-mint" onClick=${() => SHEET.open({type: "etsipick", acc: id})}><span aria-hidden="true" style="font-size:18px;line-height:20px">✨</span><b>Et si… ?</b><span>Teste un changement sans toucher à ta compta</span></button>
       <button class="plink p-lilac" onClick=${() => NAV.tab("analyses")}><${Ic} n="chart" s=${20} /><b>Analyses</b><span>Où part ton argent, ce que tu mets de côté</span></button>
     </div>
   </main>`;
@@ -8178,6 +8232,7 @@ function SheetHost({s, close}) {
     case "interpret": return html`<${ConfirmSheet} ...${p} />`;
     case "simhyp": return html`<${SimHyp} ...${p} />`;
     case "simedit": return html`<${SimEdit} ...${p} />`;
+    case "etsipick": return html`<${EtsiPick} ...${p} />`;
     case "simfind": return html`<${SimFind} ...${p} />`;
     case "jointSetup": return html`<${JointSetup} ...${p} />`;
     case "jointTransfer": return html`<${JointTransfer} ...${p} />`;

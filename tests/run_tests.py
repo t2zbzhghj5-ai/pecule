@@ -35,7 +35,7 @@ import fixture_icompta  # noqa: E402
 
 # ---------------------------------------------------------------- serveur (avec accès de test aux calculs)
 HOOK = ('window.__dbg = {A, S, Store, Hist, NAV, SHEET, occurrences, quickParse, balance, amtFor, accList, today, budgets, lineAt, cardNext, cardPending, '
-        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest, SIM, sims, simStale, simResult, simView, withView, simHyps, SIMPG, mainAcc, loanMonthly, prRatio, simSeries, fmt0, addMonths, simPoints, simStopDay, dayShort, fmt, SIMED};\n')
+        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest, SIM, sims, simStale, simResult, simView, withView, simHyps, SIMPG, mainAcc, loanMonthly, prRatio, simSeries, fmt0, addMonths, simPoints, simStopDay, dayShort, fmt, SIMED, ETSI, etsiSet, etsiRow, simKey, prevPoints};\n')
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -3233,6 +3233,63 @@ def sim_expand(a):
     loc = a.pg.locator('main button.link:has-text("Les "), main button.link:has-text("Détails")')
     if loc.count():
         loc.first.click(); a.wait(300)
+
+
+@test
+def etsi_previsions(br, url):
+    """v113 : Prévisions › « Et si… ? » : on modifie une échéance (loyer) et on enlève un budget ; les barres = le calcul de Prévisions
+    dans la vue simulée, ta compta en pointillés, « Tes changements » listés, rien n'est écrit dans ta compta ; « Ma compta » efface tout."""
+    a = App(br, url)
+    a.import_ic(FICTIF)
+    pg = a.pg
+    pg.set_viewport_size({"width": 320, "height": 760})
+    j = a.acc_id("Joint")
+    a.js("D.Store.put({...D.S(), k: 'set', id: 'set_main', mainAcc: arg, prevSpan: 12});", j); a.wait(300)
+    a.js("D.NAV.tab('prev');"); a.wait(600)
+    real0 = real_docs(a)
+    sq = lambda x: "".join(ch for ch in x if not ch.isspace() and ch not in "\u202f\u00a0")
+    bars0 = pg.eval_on_selector_all("main .pv button[aria-label]", "els => els.map(e => e.getAttribute('aria-label'))")
+    check("Et si… ?" in a.body() and "Échéancier" in a.body() and "Analyses" in a.body(), "les trois vignettes doivent être là")
+    pg.click('button.plink:has-text("Et si")'); a.wait(400)
+    pg.fill("#ep-q", "loyer"); a.wait(300)
+    pg.click('.sheet button.row:has-text("Loyer")'); a.wait(400)
+    loy = a.js("return Object.values(D.A().sch).find(s => s.name === 'Loyer');")
+    nv = round(abs(loy["amount"]) + 500, 2)
+    pg.fill("#se-a", str(nv).replace(".", ",")); a.wait(200)
+    pg.click('.sheet button:has-text("Voir dans mes Prévisions")'); a.wait(800)
+    h = a.js("return D.ETSI.h;")
+    check(len(h) == 1 and h[0]["t"] == "chg" and abs(h[0]["amount"] + nv) < .01, "changement enregistré : %s" % h)
+    body = a.body()
+    check("Et si… · 1 changement" in body and "il te resterait" in body and "Ta compta ne bouge pas" in body, "bandeau « Et si… » absent")
+    check("Loyer" in body and "modifiée" in body and "au lieu de" in body, "« Tes changements » doit lister le loyer")
+    bars = pg.eval_on_selector_all("main .pv button[aria-label]", "els => els.map(e => e.getAttribute('aria-label'))")
+    want = a.js("const hy = D.ETSI.h, ac = D.A().acc[arg]; return D.withView(D.simView(hy), D.simKey(hy), () => D.prevPoints(ac, 12).out.map(p => D.dayShort(p[0]) + ' : ' + D.fmt(p[1])));", j)
+    check([sq(x) for x in bars] == [sq(x) for x in want], "barres ≠ calcul de Prévisions dans la vue simulée :\n%s\n%s" % (bars[:3], want[:3]))
+    check(bars != bars0, "le loyer plus cher doit changer les barres du Joint")
+    check(pg.locator("main .pghost").count() > 0, "ta compta doit apparaître en pointillés")
+    cut = pg.evaluate(CUTJS.replace("'main button, main span, main b, main label, main div, .sheet button, .sheet span, .sheet b, .sheet label, .sheet div'", "'.etsil button, .etsil span, .etsil b, .etsil div, .etsiband span, .etsiband b, .etsiband button, .plinks button, .plinks span, .plinks b, main .pvar span, main .pvar b'"))
+    check(not cut, "texte coupé à 320 px dans « Et si… » : %s" % cut)
+    # un budget enlevé, depuis l'onglet Un budget
+    pg.click('.etsil button.link:has-text("Ajouter un changement")'); a.wait(400)
+    pg.click('.sheet .simseg button:has-text("Un budget")'); a.wait(300)
+    pg.locator(".sheet .card button.row").first.click(); a.wait(400)
+    pg.click('.sheet button:has-text("Enlever")'); a.wait(800)
+    h = a.js("return D.ETSI.h;")
+    check(len(h) == 2 and any(x["t"] == "del" and x["k"] == "bud" for x in h), "budget enlevé attendu : %s" % h)
+    check("Et si… · 2 changements" in a.body() and "enlevé" in a.body(), "deux changements attendus")
+    check(real_docs(a) == real0, "ta compta a changé pendant l'essai")
+    # gardé en changeant d'onglet ; « ✕ » retire un changement ; « Ma compta » efface tout
+    a.js("D.NAV.tab('budgets');"); a.wait(400); a.js("D.NAV.tab('prev');"); a.wait(500)
+    check("Et si… · 2 changements" in a.body(), "les changements doivent rester en changeant d'onglet")
+    pg.locator('.etsil button[aria-label^="Retirer le changement"]').first.click(); a.wait(500)
+    check(len(a.js("return D.ETSI.h;")) == 1, "✕ doit retirer un changement")
+    pg.click(".etsiband button"); a.wait(600)
+    check(a.js("return D.ETSI.h.length;") == 0 and "Et si… ·" not in a.body() and "il te restera" in a.body(), "« Ma compta » doit tout effacer")
+    bars1 = pg.eval_on_selector_all("main .pv button[aria-label]", "els => els.map(e => e.getAttribute('aria-label'))")
+    check(bars1 == bars0, "après « Ma compta », les barres doivent redevenir celles de ta compta")
+    check(real_docs(a) == real0, "ta compta a changé")
+    a.no_errors("Et si…")
+    a.close()
 
 
 @test
