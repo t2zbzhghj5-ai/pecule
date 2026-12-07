@@ -538,6 +538,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .pbl{position:absolute;left:50%;transform:translateX(-50%);font-size:10px;font-weight:700;color:var(--pi-butter);white-space:nowrap;pointer-events:none}.pbl.on{color:var(--pn-butter)}
 .plinks{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .plink.wide{grid-column:1/-1;flex-direction:row;align-items:center;gap:12px}.plink.wide .pw{flex:1;display:flex;flex-direction:column;gap:2px}
+.supcard{padding-bottom:12px}.supcard .row{align-items:center}.supic{width:40px;height:40px;border-radius:12px;background:var(--p-mint);color:var(--pi-mint);display:grid;place-items:center;font-size:18px;flex:none}
+.supadd{display:flex;align-items:center;gap:12px;margin:10px 12px 0;border:0;border-radius:16px;padding:13px 14px;text-align:left;font:inherit;background:var(--pb);color:var(--pi)}.supadd .grow{display:flex;flex-direction:column;gap:2px}.supadd b{font-size:15.5px}.supadd .grow span{font-size:13px;opacity:.85}
 .vacgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.vacgrid button{border:1.5px solid transparent;background:var(--card);border-radius:12px;padding:11px 4px;font:inherit;font-weight:600;font-size:14.5px;color:var(--ink2,inherit)}.vacgrid button.on{border-color:color-mix(in srgb,var(--pi-mint) 70%,transparent);background:var(--p-mint);color:var(--pi-mint)}
 .vaczone{background:var(--card);border-radius:14px;padding:12px 14px;font-size:15px}
 .vacinfo{background:var(--p-mint);color:var(--pi-mint);border-radius:16px;padding:12px 14px;font-size:14px;line-height:1.45}
@@ -1687,14 +1689,22 @@ function prItems(k) {
       out.push({kind: "loan", id: l.id, name: "Échéance " + l.name, acc: L.from, v: r2(rateAt(L.pays, ps, L.payment))}); }
     for (const b of budgets(true)) { if (!bAccs(b).some(x => accs.has(x))) continue;
       for (const l of linesOf(b.id)) { if (!l.prorata && !b.prorata) continue; const p = periodAt(l, ps) || periodsOf(l, ps, pe)[0]; if (!p) continue;
-        const mo = l.dur?.u === "m" && (Number(l.dur.n) || 1) === 1, a = r2(baseAmt(l, p[0]) * (mo ? 1 : perMonth(l.dur)));
+        const mo = l.dur?.u === "m" && (Number(l.dur.n) || 1) === 1, a = r2(baseAmt(l, p[0]) * (mo ? 1 : perMonth(l.dur)) + (mo && supOk(l) ? supAt(l, k, "pr") : 0));
         out.push({kind: "bud", id: l.id, name: lineName(l) + " (budget)", v: l.income ? -a : a, smooth: !mo}); } }
     return out.sort((x, y) => y.v - x.v);
   });
 }
+/* v115 : suppléments d'une ligne de budget mensuelle au prorata : {id, amount, who: "pr" | "her" | "me", from: "AAAA-MM", to: null | "AAAA-MM"} */
+const supOk = l => !!l && !l.income && !l.first && l.dur?.u === "m" && (Number(l.dur.n) || 1) === 1 && (l.prorata || A().bdg[l.budget]?.prorata) && prOn();
+const supsAt = (l, k) => (l.sup || []).filter(x => k >= x.from && (!x.to || k <= x.to));
+const supAt = (l, k, who) => r2(supsAt(l, k).filter(x => !who || x.who === who).reduce((a, x) => a + (Number(x.amount) || 0), 0));
 function prMonth(k) {
-  return memo("prm" + k, () => { const items = prItems(k), N = r2(items.reduce((a, x) => a + x.v, 0)), r = prRatio(k), mine = r2(Math.max(0, N) * r), hers = r2(Math.max(0, N) - mine);
-    return {k, items, N, r, mine, hers}; });
+  return memo("prm" + k, () => { const items = prItems(k), N = r2(items.reduce((a, x) => a + x.v, 0)), r = prRatio(k);
+    /* suppléments payés par l'un seulement : ajoutés à sa part, hors partage */
+    let meX = 0, herX = 0; const accs = prAccs();
+    if (accs.size) for (const b of budgets(true)) { if (!bAccs(b).some(x => accs.has(x))) continue; for (const l of linesOf(b.id)) { if (!supOk(l)) continue; meX += supAt(l, k, "me"); herX += supAt(l, k, "her"); } }
+    const base = r2(Math.max(0, N) * r), mine = r2(base + meX), hers = r2(Math.max(0, N) - base + herX);
+    return {k, items, N, r, mine, hers, meX: r2(meX), herX: r2(herX)}; });
 }
 /* Deux vraies échéances mensuelles, visibles dans l'échéancier comme les autres : « Virement au Joint (prorata) » (ton compte courant → joint)
    et « Marie (prorata) » (sur le joint). Pécule tient leurs montants à jour : montant du prochain mois + montants modifiés (ov) pour les mois suivants.
@@ -1769,7 +1779,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 114;
+const APP_VERSION = 115;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1833,6 +1843,7 @@ const NEWS = {
   112: ["Mes comptes : chaque carte à débit différé affiche son encours validé, comme l'app de ta banque. Le prochain débit est écrit juste en dessous (« Débit le 4 janv. : … »)."],
   113: ["Prévisions : nouvelle vignette « Et si… ? ». Change le montant d'une échéance ou d'un budget, enlève-les ou ajoutes-en, et tes Prévisions montrent le résultat, avec ta compta en pointillés. « Ma compta » efface tout : ta compta n'est jamais modifiée."],
   114: ["Budgets : une enveloppe datée peut suivre les vacances scolaires (zone C). Choisis Toussaint, Noël, Hiver, Printemps ou Été, et le premier ou le dernier jour : la date suit le calendrier officiel chaque année."],
+  115: ["Budgets au prorata : « Ajouter un supplément » sur un budget mensuel (par ex. +100 € de courses chaque mois). Il peut être partagé au prorata, ou payé par l'un de vous seulement : le budget augmente, et seule la part de celui qui paie change."],
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","grp","set","sim","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -2651,7 +2662,7 @@ function lineMoves(l, ps, pe) {
 const lineMoved = (l, ps, pe) => r2(lineMoves(l, ps, pe).reduce((s, x) => s + x.v, 0));
 const envMoved = e => r2((e.main || []).reduce((s, x) => s + lineMoved(x.l, x.ps, x.pe), 0));
 function lineBudget(l, ps, depth = 0) {
-  let a = baseAmt(l, ps) + ((l.mv && l.mv[ps]) || 0);
+  let a = baseAmt(l, ps) + ((l.mv && l.mv[ps]) || 0) + (l.sup && l.sup.length && supOk(l) ? supAt(l, ym(ps)) : 0);
   { const p0 = periodsOf(l, ps, ps)[0]; if (p0 && p0[0] === ps) a += lineMoved(l, ps, p0[1]); }
   if (l.carry && depth < 60) { const pp = prevPeriod(l, ps); if (pp) { const c = lineBudget(l, pp[0], depth + 1) - lineActual(l, pp[0], pp[1]);
     // Une période pas encore finie : son reste est compté comme dépense prévue, on ne le reporte pas une 2e fois (seul un dépassement se reporte).
@@ -3386,6 +3397,60 @@ function RestSheet({line, close}) {
     ${ch === "move" && html`<${Field} label="Quelle enveloppe ?" id="rs-to"><select id="rs-to" value=${to} onChange=${e => setTo(e.target.value)}>${others.map(x => { const r = lineAt(x, t); return html`<option value=${x.id}>${remName(x)}${r ? " · il reste " + fmt0(r.rest) : ""}</option>`; })}</select></${Field}>`}
     <button class="btn pri" onClick=${ok}>Valider</button>
     <div class="help" style="text-align:center">« Plus tard » : les ${fmt0(q.rem)} restent réservés et la question revient sur l'accueil et dans Budgets.</div>
+  </${Sheet}>`;
+}
+/* v115 : suppléments d'un budget au prorata (ex. +100 € de courses payés par Marie seule, chaque mois) */
+const supWho = w => w === "her" ? (PR()?.name || "l'autre personne") : w === "me" ? "moi" : "vous deux, au prorata";
+const monthLong = k => new Date(k + "-15T12:00:00").toLocaleDateString("fr-FR", {month: "long", year: "numeric"});
+function SupCard({l, k}) {
+  const sups = l.sup || [], pm = prMonth(k), nm = PR()?.name || "Partenaire";
+  return html`<section class="card supcard" aria-label="Suppléments">
+    ${sups.length > 0 && html`<div class="sec-h" style="margin:12px 16px 2px"><h2>Suppléments</h2></div>
+      ${sups.map(x => html`<button class="row" key=${x.id} onClick=${() => SHEET.open({type: "sup", line: l.id, sid: x.id})}><span class="supic" aria-hidden="true">＋</span><span class="grow" style="min-width:0"><div class="t1">${x.who === "pr" ? "Partagé au prorata" : "Payé par " + (x.who === "her" ? nm : "moi")}</div><div class="t2" style="white-space:normal">Chaque mois depuis ${monthLong(x.from)} · ${x.to ? "jusqu'à " + monthLong(x.to) : "sans fin"}</div></span><b class="amt" style="white-space:nowrap;color:color-mix(in srgb, var(--pos) 80%, var(--ink))">+${fmt0(x.amount)}</b></button>`)}`}
+    <button class="supadd p-mint" onClick=${() => SHEET.open({type: "sup", line: l.id})}><span aria-hidden="true" style="font-size:20px">＋</span><span class="grow"><b>Ajouter un supplément</b><span>Payé par vous deux ou par l'un de vous, chaque mois</span></span></button>
+    ${sups.length > 0 && html`<div class="sec-h" style="margin:14px 16px 2px"><h2>Partage du Joint · ${monthLong(k).split(" ")[0]}</h2></div>
+      <div class="row"><span class="grow"><div class="t1">Ta part (${Math.round(pm.r * 100)} %${pm.meX ? " + " + fmt0(pm.meX) : ""})</div><div class="t2">Virement au ${accName(halfJoint())}</div></span><b class="amt" style="white-space:nowrap">${fmt(pm.mine)}</b></div>
+      <div class="row"><span class="grow"><div class="t1">${nm} (${100 - Math.round(pm.r * 100)} %${pm.herX ? " + " + fmt0(pm.herX) : ""})</div>${pm.herX > 0 && html`<div class="t2">${fmt(r2(pm.hers - pm.herX))} + ${fmt(pm.herX)} de supplément</div>`}</span><b class="amt" style="white-space:nowrap">${fmt(pm.hers)}</b></div>`}
+  </section>`;
+}
+function SupSheet({line, sid, close}) {
+  const t = today(), l = A().bud[line], x0 = sid ? (l?.sup || []).find(x => x.id === sid) : null, nm = PR()?.name || "Partenaire";
+  const [f, setF] = useState(() => x0 ? {amt: amtStr(x0.amount), who: x0.who, from: x0.from, until: !!x0.to, to: x0.to || ym(t)} : {amt: "", who: "her", from: ym(t), until: false, to: ym(t)});
+  const [err, setErr] = useState(""), set = (k, v) => setF(o => ({...o, [k]: v}));
+  if (!l) return null;
+  const v = calc(f.amt || "0"), base = baseAmt(normLine(l), f.from + "-01"), others = supAt({...l, sup: (l.sup || []).filter(x => x.id !== sid)}, f.from);
+  const put = sup => Store.put({...A().bud[line], sup});
+  const save = async () => {
+    setErr("");
+    if (isNaN(v) || v <= 0) return setErr("Indique un montant positif.");
+    if (!f.from) return setErr("Indique le premier mois.");
+    if (f.until && (!f.to || f.to < f.from)) return setErr("Le dernier mois est avant le premier.");
+    const nx = {id: x0?.id || uid("sup"), amount: r2(v), who: f.who, from: f.from, to: f.until ? f.to : null};
+    const ops = [["put", {...A().bud[line], sup: [...(l.sup || []).filter(x => x.id !== sid), nx]}]];
+    /* le mois en cours : si le virement au prorata de ce mois est déjà passé, une rentrée à part est prévue pour le supplément */
+    const k = ym(t), extra = r2(nx.amount - (x0 && x0.who === nx.who && k >= x0.from && (!x0.to || k <= x0.to) ? x0.amount : 0)), j = halfJoint(), p = PR();
+    if (extra > 0.004 && k >= nx.from && (!nx.to || k <= nx.to) && j && p) {
+      const due = `${k}-${pad(Math.min(28, Math.max(1, Number(p.day) || 1)))}`;
+      const herPart = nx.who === "her" ? extra : nx.who === "pr" ? r2(extra * (1 - prRatio(k))) : 0, mePart = r2(extra - herPart);
+      const her = A().sch[PR_IDS.her], me = A().sch[PR_IDS.me];
+      if (herPart > 0.004 && (!her || her.next > due)) ops.push(["put", {k: "tx", id: uid("tx"), account: j, date: t, name: nm + " · supplément " + lineName(normLine(l)), amount: herPart, splits: [{amount: herPart, cat: null}], st: "saisie", pay: "virement", payee: null, project: null, comment: "Supplément de " + monthLong(k)}]);
+      if (mePart > 0.004 && (!me || me.next > due) && p.from) ops.push(["put", {k: "tx", id: uid("tx"), account: p.from, date: t, name: "Supplément " + lineName(normLine(l)) + " au " + accName(j), amount: -mePart, splits: [{amount: -mePart, to: j}], st: "saisie", st2: "saisie", pay: "virement", payee: null, project: null, comment: "Supplément de " + monthLong(k)}]);
+    }
+    await Store.bulk(ops); close();
+  };
+  const who = [["pr", "Au prorata"], ["her", nm], ["me", "Moi"]];
+  return html`<${Sheet} title=${"Supplément " + lineName(normLine(l))} close=${close} right=${html`<button class="link" onClick=${save}>${x0 ? "Enregistrer" : "Ajouter"}</button>`}>
+    <${Field} label="Montant par mois" id="sp-a"><input id="sp-a" class="amount-in" style="text-align:left;font-size:30px" inputmode="decimal" value=${f.amt} onInput=${e => set("amt", e.target.value)} placeholder="0,00" /></${Field}>
+    <${Field} label="Qui paie ?"><${Seg} v=${f.who} set=${v => set("who", v)} opts=${who} /></${Field}>
+    <${Field} label="À partir de" id="sp-f"><input id="sp-f" type="month" value=${f.from} onInput=${e => set("from", e.target.value)} onChange=${e => set("from", e.target.value)} /></${Field}>
+    <${Field} label="Jusqu'à"><${Seg} v=${f.until ? "1" : "0"} set=${v => set("until", v === "1")} opts=${[["0", "Sans fin"], ["1", "Un mois précis"]]} /></${Field}>
+    ${f.until && html`<${Field} label="Dernier mois" id="sp-t"><input id="sp-t" type="month" value=${f.to} onInput=${e => set("to", e.target.value)} onChange=${e => set("to", e.target.value)} /></${Field}>`}
+    ${v > 0 && html`<div class="vacinfo" id="sp-i">Chaque mois, le budget ${lineName(normLine(l))} passe à <b>${fmt0(base + others + v)}</b>.<br />${f.who === "her" ? html`La part de ${nm} (prorata) augmente de <b>${fmt0(v)}</b> chaque mois.<br />Ton virement au ${accName(halfJoint())} ne change pas.` : f.who === "me" ? html`Ton virement au ${accName(halfJoint())} augmente de <b>${fmt0(v)}</b> chaque mois.<br />La part de ${nm} ne change pas.` : html`Les ${fmt0(v)} sont partagés au prorata de vos salaires.`}</div>`}
+    ${x0 && html`<div class="grid2">
+      ${x0.from < ym(t) && html`<button class="btn" onClick=${async () => { await put((l.sup || []).map(x => x.id === sid ? {...x, to: ym(t)} : x)); close(); }}>Arrêter après ${monthLong(ym(t)).split(" ")[0]}</button>`}
+      <button class="btn danger" onClick=${async () => { await put((l.sup || []).filter(x => x.id !== sid)); close(); }}>Supprimer</button></div>`}
+    ${err && html`<div class="err" role="alert">${err}</div>`}
+    <button class="btn pri" onClick=${save}>${x0 ? "Enregistrer" : "Ajouter"}</button>
   </${Sheet}>`;
 }
 /* v114 : « Quand part l'argent ? » : une date, ou les vacances scolaires (zone C), dont la date suit le calendrier chaque année */
@@ -6832,7 +6897,7 @@ function EnvDetail({b, lines, line, d0}) {
   if (ref) { let p = periodAt(ref, t) || periodsOf(ref, ref.start, t).slice(-1)[0] || null; if (e.ps && (!p || e.ps > p[0])) p = [e.ps, e.pe];
     while (p && bars.length < 6) { const s = envAt(lines, p[0]); if (s.main.length) bars.unshift({ps: p[0], pe: p[1], bud: s.bud, act: s.act, name: budPer(ref, p[0], p[1]), short: perShort(ref, p[0])}); p = prevPeriod(ref, p[0]); } }
   const pick = x => setD(x.ps <= t && x.pe >= t ? t : x.pe < t ? x.pe : x.ps);
-  const dl = cur ? daysBetween(t, e.pe) + 1 : 0, carry = x1 ? r2(x1.bud - baseAmt(x1.l, x1.ps) - lineMoved(x1.l, x1.ps, x1.pe)) : 0;
+  const dl = cur ? daysBetween(t, e.pe) + 1 : 0, carry = x1 ? r2(x1.bud - baseAmt(x1.l, x1.ps) - lineMoved(x1.l, x1.ps, x1.pe) - (supOk(x1.l) ? supAt(x1.l, ym(x1.ps)) : 0)) : 0;
   /* Virements à deux catégories de la période (v70) */
   const mvs = e.ps && !e.income ? e.main.flatMap(x => lineMoves(x.l, x.ps, x.pe)) : [], mvSum = envMoved(e);
   const mvTxt = mvSum > .004 ? ` · dont ${fmt0(mvSum)} reçus` : mvSum < -.004 ? ` · ${fmt0(-mvSum)} versés` : "";
@@ -6865,8 +6930,9 @@ function EnvDetail({b, lines, line, d0}) {
         <span style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="amt" style=${"font-size:38px;text-align:left;letter-spacing:-.02em;line-height:1.05;color:" + (e.income ? "var(--ink)" : remCol(e.rest, e.bud))}>${fmt0(e.income ? e.act : Math.abs(e.rest))}</span><span class="muted" style="font-size:14px;font-weight:600">sur ${fmt0(e.bud)}</span></span>
         <${BudBar} col=${col} pct=${e.bud > 0 ? e.spent / e.bud : e.spent > 0 ? 1 : 0} ppct=${e.bud > 0 ? e.plan / e.bud : 0} over=${!e.income && e.act > e.bud + .004} h=${10} />
         <span class="t2" style="margin:0;white-space:normal">${heroTxt}${carry ? ` · dont report ${fmt(carry, true)}` : ""}${mvTxt}</span>
-        ${single && html`<button class="benv-mrow" onClick=${() => SHEET.open({type: "amt", line: x1.l.id, d})}><span class="grow">Montant : <b>${fmt0(baseAmt(x1.l, x1.ps))} ${durLabel(x1.l.dur)}</b>${x1.l.ov && x1.l.ov[x1.ps] != null ? html`<span class="t2" style="display:block">ajusté pour ${budPer(ref, x1.ps, x1.pe)}, d'habitude ${fmt0(baseAmt({...x1.l, ov: {}}, x1.ps))}</span>` : ""}</span><span class="benv-go"><${Ic} n="edit" s=${15} />Modifier</span></button>`}
+        ${single && html`<button class="benv-mrow" onClick=${() => SHEET.open({type: "amt", line: x1.l.id, d})}><span class="grow">Montant : <b>${fmt0(baseAmt(x1.l, x1.ps) + (supOk(x1.l) ? supAt(x1.l, ym(x1.ps)) : 0))} ${durLabel(x1.l.dur)}</b>${supOk(x1.l) && supAt(x1.l, ym(x1.ps)) > 0 ? html`<span class="t2" style="display:block">dont ${fmt0(supAt(x1.l, ym(x1.ps)))} de supplément</span>` : ""}${x1.l.ov && x1.l.ov[x1.ps] != null ? html`<span class="t2" style="display:block">ajusté pour ${budPer(ref, x1.ps, x1.pe)}, d'habitude ${fmt0(baseAmt({...x1.l, ov: {}}, x1.ps))}</span>` : ""}</span><span class="benv-go"><${Ic} n="edit" s=${15} />Modifier</span></button>`}
       </section>`}
+      ${single && supOk(x1.l) && html`<${SupCard} l=${x1.l} k=${ym(x1.ps)} />`}
       ${single && x1.l.first && !x1.l.income && (du => html`<div class="card duecard"><${Ic} n="cal" /><span class="grow"><div class="t1">Dépense prévue le ${dayShort(du)}${du.slice(0, 4) !== t.slice(0, 4) ? " " + du.slice(0, 4) : ""}</div>${x1.l.school && html`<div class="t2">🎒 ${x1.l.school.edge === "fin" ? "Dernier" : "Premier"} jour des vacances ${VAC_N[x1.l.school.v][1]} (zone C)</div>`}<div class="t2" style="white-space:normal">${du >= t ? (x1.rest > .004 ? "Les Prévisions y retirent les " + fmt0(x1.rest) + " qui restent" : "Tout est déjà dépensé ou prévu") : "Date passée : ce qui reste est réservé jusqu'à la fin du mois"}${x1.l.once ? "" : " · chaque année"}${x1.l.mv && x1.l.mv[x1.ps] ? " · dont " + fmt0(x1.l.mv[x1.ps]) + " ajoutés" : ""}</div></span></div>`)(dueDay(x1.l, x1.pe))}
       ${e.ps && !cur && html`<button class="link" style="align-self:center;margin-top:-8px" onClick=${() => setD(t)}>Revenir ${w.cur === "ce mois-ci" ? "à ce mois-ci" : "à aujourd'hui"}</button>`}
       ${!single && e.main.length > 0 && html`<section><div class="sec-h"><h2>${e.income ? "Revenus attendus" : mixed ? "Enveloppes" : "Catégories"}</h2><span class="t2">touche le montant pour le changer</span></div>${lineRows(mixed ? e.main.slice().sort((p, q) => p.pe.localeCompare(q.pe)) : e.main)}</section>`}
@@ -6907,7 +6973,7 @@ function AmtSheet({line, d, close}) {
   const nps = addDays(pe, 1), np = !l.end || nps <= l.end ? (periodAt(l, nps) || [nps, nps]) : null;
   const N = budPer(l, ps, pe), NN = np ? budPer(l, np[0], np[1]) : "", after = np ? baseAmt({...l, ov: {}}, nps) : habit;
   const x = calc(v || "0"), ok = !isNaN(x) && x >= 0, X = ok ? fmt0(x) : "…";
-  const avg = avgLine(l, ps), carry = r2(lineBudget(l, ps) - base);
+  const avg = avgLine(l, ps), carry = r2(lineBudget(l, ps) - base - (supOk(l) ? supAt(l, ym(ps)) : 0));
   const opts = [
     ["once", (cur ? capF(w.cur) : capF(N)) + " seulement", `${capF(N)} passe à ${X}, puis retour à ${fmt0(after)}`],
     ["from", cur ? w.fromCur : "À partir " + deN(N), `${capF(N)} et ${w.after} : ${X}`],
@@ -8284,6 +8350,7 @@ function SheetHost({s, close}) {
     case "simhyp": return html`<${SimHyp} ...${p} />`;
     case "simedit": return html`<${SimEdit} ...${p} />`;
     case "etsipick": return html`<${EtsiPick} ...${p} />`;
+    case "sup": return html`<${SupSheet} ...${p} />`;
     case "simfind": return html`<${SimFind} ...${p} />`;
     case "jointSetup": return html`<${JointSetup} ...${p} />`;
     case "jointTransfer": return html`<${JointTransfer} ...${p} />`;

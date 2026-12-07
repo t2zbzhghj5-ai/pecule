@@ -86,6 +86,7 @@ reste sur la machine ; rien n'est écrit dans le dépôt (`tests/out/` est ignor
 | `budgets_report` | Report du reste : rien n'est reporté depuis les mois d'avant Pécule ; un dépassement du mois en cours se reporte |
 | `budgets_suivent_les_saisies` | Dépense par carte → budget de sa catégorie ; changer de catégorie change de budget ; rattachement périmé ignoré |
 | `valider_echeance` | Valider une échéance à venir : opération créée, échéancier avancé, soldes inchangés |
+| `supplement_prorata` | v115 : supplément mensuel d'un budget au prorata : payé par l'autre seulement (sa part +100, la mienne inchangée), au prorata, suppression |
 | `vacances_scolaires` | v114 : une enveloppe datée suit les vacances scolaires (zone C) : fiche, dates de chaque année, reste retiré ce jour-là, repère 🎒, retour à une date fixe |
 | `etsi_previsions` | v113 : Prévisions › « Et si… ? » : loyer modifié, budget enlevé ; barres = calcul de Prévisions dans la vue simulée, compta en pointillés, rien d'écrit, « Ma compta » efface |
 | `simulation_retiree` | v111 : la page Simuler est retirée (plus d'entrée dans Réglages ni Analyses) |

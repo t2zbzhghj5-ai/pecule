@@ -35,7 +35,7 @@ import fixture_icompta  # noqa: E402
 
 # ---------------------------------------------------------------- serveur (avec accès de test aux calculs)
 HOOK = ('window.__dbg = {A, S, Store, Hist, NAV, SHEET, occurrences, quickParse, balance, amtFor, accList, today, budgets, lineAt, cardNext, cardPending, '
-        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest, SIM, sims, simStale, simResult, simView, withView, simHyps, SIMPG, mainAcc, loanMonthly, prRatio, simSeries, fmt0, addMonths, simPoints, simStopDay, dayShort, fmt, SIMED, ETSI, etsiSet, etsiRow, simKey, prevPoints, lineName, normLine, periodsOf, dueDay, vacSeq, vacNext, datedLine};\n')
+        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest, SIM, sims, simStale, simResult, simView, withView, simHyps, SIMPG, mainAcc, loanMonthly, prRatio, simSeries, fmt0, addMonths, simPoints, simStopDay, dayShort, fmt, SIMED, ETSI, etsiSet, etsiRow, simKey, prevPoints, lineName, normLine, periodsOf, dueDay, vacSeq, vacNext, datedLine, prMonth, supAt, PR_IDS, ymAdd, lineBudget};\n')
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -3233,6 +3233,57 @@ def sim_expand(a):
     loc = a.pg.locator('main button.link:has-text("Les "), main button.link:has-text("Détails")')
     if loc.count():
         loc.first.click(); a.wait(300)
+
+
+@test
+def supplement_prorata(br, url):
+    """v115 : supplément mensuel sur un budget au prorata, payé par l'autre personne seulement : budget +100, sa part +100 chaque mois,
+    ma part inchangée ; partagé au prorata : les deux parts augmentent ; Supprimer remet tout comme avant."""
+    a = App(br, url)
+    a.import_ic(FICTIF)
+    pg = a.pg
+    pg.set_viewport_size({"width": 320, "height": 760})
+    cour = a.acc_id("Courant")
+    a.js("D.NAV.push({v: 'joint'});"); a.wait(400)
+    pg.click('main button:has-text("Configurer")'); a.wait(400)
+    sh = pg.locator(".sheet")
+    sh.locator("#pr-f").select_option(cour); sh.locator("#pr-n").fill("Claire"); sh.locator("#pr-m").fill("3000"); sh.locator("#pr-p").fill("2000")
+    sh.locator('button:has-text("Enregistrer")').last.click(); a.wait(500)
+    lid = a.js("const A = D.A(), l = Object.values(A.bud).find(x => A.bdg[x.budget].name === 'Courses'); D.Store.put({...l, prorata: true}); return l.id;"); a.wait(800)
+    k = a.js("return D.ymAdd ? D.ymAdd(D.today().slice(0, 7), 1) : null;") or a.js("const d = new Date(D.today()); d.setDate(1); d.setMonth(d.getMonth() + 1); return d.toISOString().slice(0, 7);")
+    real = lambda: a.js("const x = D.prMonth(arg); return [x.mine, x.hers, x.herX];", k)
+    m0, h0, _ = real()
+    b0 = a.js("const l = D.A().bud[arg]; return D.lineBudget(l, arg2 + '-01');".replace("arg2", "'" + k + "'"), lid)
+    real0 = real_docs(a)
+    a.js("D.NAV.push({v: 'line', id: arg});", lid); a.wait(700)
+    check(pg.locator("button.supadd").count() == 1, "« Ajouter un supplément » doit apparaître sur un budget au prorata")
+    pg.click("button.supadd"); a.wait(400)
+    pg.fill("#sp-a", "100"); a.wait(200)
+    check("La part de Claire (prorata) augmente de" in pg.locator("#sp-i").inner_text(), "résumé « payé par Claire » attendu")
+    cut = [c for c in pg.evaluate(CUTJS) if c in ("Au prorata", "Claire", "Moi", "Sans fin", "Un mois précis")]
+    check(not cut, "texte coupé : %s" % cut)
+    pg.locator(".sheet button.btn.pri").click(); a.wait(1000)
+    m1, h1, hx = real()
+    check(abs(m1 - m0) < .01 and abs(h1 - h0 - 100) < .01 and abs(hx - 100) < .01, "le mois suivant : ma part %s→%s, sa part %s→%s" % (m0, m1, h0, h1))
+    b1 = a.js("const l = D.A().bud[arg]; return D.lineBudget(l, '%s-01');" % k, lid)
+    check(abs(b1 - b0 - 100) < .01, "budget du mois suivant : %s → %s" % (b0, b1))
+    her = a.js("const s = D.A().sch[D.PR_IDS.her], d = Object.values(s.ov || {}).find(o => o.date.startsWith(arg)); return d ? d.amount : s.next.startsWith(arg) ? s.amount : null;", k)
+    check(her is not None and abs(her - h1) < .01, "la ligne prorata de Claire doit valoir %s (%s)" % (h1, her))
+    body = a.body()
+    check("Payé par Claire" in body and "Partage du Joint" in body and "de supplément" in body, "carte « Suppléments » attendue")
+    # au prorata : les deux parts augmentent
+    pg.click('.supcard button.row:has-text("Payé par Claire")'); a.wait(400)
+    pg.click('.sheet button:has-text("Au prorata")'); a.wait(200)
+    pg.locator(".sheet button.btn.pri").click(); a.wait(1000)
+    m2, h2, hx2 = real()
+    check(m2 > m0 + 1 and h2 > h0 + 1 and abs(m2 + h2 - m0 - h0 - 100) < .02 and hx2 == 0, "au prorata : parts %s / %s (avant %s / %s)" % (m2, h2, m0, h0))
+    # supprimer
+    pg.click('.supcard button.row:has-text("Partagé au prorata")'); a.wait(400)
+    pg.click('.sheet button.btn.danger:has-text("Supprimer")'); a.wait(1000)
+    m3, h3, _ = real()
+    check(abs(m3 - m0) < .01 and abs(h3 - h0) < .01, "après suppression, parts revenues à %s / %s (%s / %s)" % (m0, h0, m3, h3))
+    a.no_errors("supplément prorata")
+    a.close()
 
 
 @test
