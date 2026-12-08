@@ -5,10 +5,22 @@
 
 ```
 pip install playwright && playwright install chromium   # une seule fois
-python3 tests/run_tests.py                              # tout, avec le fichier iCompta fictif
+python3 tests/run_tests.py                              # tout, sur 4 navigateurs à la fois (environ 7 min)
+python3 tests/run_tests.py -j 1                         # un test après l'autre (environ 25 min)
 python3 tests/run_tests.py -k cartes                    # seulement les tests dont le nom contient « cartes »
 python3 tests/run_tests.py --icompta /chemin/fichier.cdb  # en plus : comparaison avec un vrai fichier iCompta
 ```
+
+Avant et après chaque publication :
+
+```
+python3 tests/verifier_publication.py          # avant de pousser : versions, syntaxe et NEWS, données personnelles
+python3 tests/verifier_publication.py --apres  # après avoir poussé : GitHub Pages a bien publié le commit
+```
+
+La liste des mots à ne jamais publier (prénoms, numéros de carte…) est dans `tests/out/mots-interdits.txt`,
+un par ligne : elle reste sur la machine (jamais dans Git). Seules les lignes ajoutées depuis la version en
+ligne sont vérifiées.
 
 Aucune donnée personnelle ici : `fixture_icompta.py` fabrique un fichier iCompta **inventé**
 (Courant, Joint, Livret, trois cartes à débit différé, un prêt, échéances, budgets, 50/50 avec « Claire »)

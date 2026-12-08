@@ -4465,20 +4465,68 @@ def cloture_du_mois(br, url):
     a.close()
 
 # ---------------------------------------------------------------- lancement
+def parallel(args):
+    """Lance la batterie sur plusieurs navigateurs à la fois (un processus par part) et rassemble les résultats."""
+    import subprocess, time
+    t0 = time.time()
+    base = [sys.executable, os.path.abspath(__file__), "-j", "1", "--of", str(args.j)]
+    if args.icompta:
+        base += ["--icompta", args.icompta]
+    if args.k:
+        base += ["-k", args.k]
+    procs = [subprocess.Popen(base + ["--shard", str(i)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for i in range(args.j)]
+    lock, res = threading.Lock(), {"ok": 0, "ko": 0, "fails": []}
+
+    def read(p):
+        for line in p.stdout:
+            line = line.rstrip("\n")
+            if line.startswith("@@ "):
+                ok, ko = line[3:].split()
+                with lock:
+                    res["ok"] += int(ok); res["ko"] += int(ko)
+                continue
+            with lock:
+                print(line, flush=True)
+                if line.startswith("  ✗"):
+                    res["fails"].append(line)
+    ths = [threading.Thread(target=read, args=(p,)) for p in procs]
+    for t in ths:
+        t.start()
+    codes = [p.wait() for p in procs]
+    for t in ths:
+        t.join()
+    if any(c not in (0, 1) for c in codes) and not res["ko"]:
+        res["ko"] += 1
+        print("  ✗ un processus de test s'est arrêté anormalement (codes %s)" % codes)
+    if res["fails"]:
+        print("\nÉchecs :")
+        for f in res["fails"]:
+            print(f)
+    print("\n%d réussi(s), %d échec(s) sur %d — %d min %02d s sur %d navigateurs" % (res["ok"], res["ko"], res["ok"] + res["ko"], (time.time() - t0) // 60, (time.time() - t0) % 60, args.j))
+    sys.exit(1 if res["ko"] else 0)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--icompta")
     ap.add_argument("-k")
+    ap.add_argument("-j", type=int, default=4, help="nombre de navigateurs en parallèle (1 = un par un)")
+    ap.add_argument("--shard", type=int, default=0)
+    ap.add_argument("--of", type=int, default=1)
     args = ap.parse_args()
     os.makedirs(OUT, exist_ok=True)
+    if args.j > 1:
+        return parallel(args)
     global FICTIF
-    FICTIF = os.path.join(OUT, "fictif.cdb")
+    FICTIF = os.path.join(OUT, "fictif%s.cdb" % ("-%d" % args.shard if args.of > 1 else ""))
     fixture_icompta.build(FICTIF)
     tests = list(TESTS)
     if args.icompta:
         tests.append(real_test(args.icompta))
     if args.k:
         tests = [t for t in tests if args.k in t.__name__]
+    if args.of > 1:
+        tests = tests[args.shard::args.of]
     srv, url = serve()
     ok = ko = 0
     with sync_playwright() as p:
@@ -4487,14 +4535,17 @@ def main():
             try:
                 t(br, url)
                 ok += 1
-                print("  ✓ %s" % t.__name__)
+                print("  ✓ %s" % t.__name__, flush=True)
             except Exception as e:
                 ko += 1
                 msg = str(e) if isinstance(e, Fail) else "%s\n%s" % (e, traceback.format_exc(limit=3))
-                print("  ✗ %s : %s" % (t.__name__, msg))
+                print("  ✗ %s : %s" % (t.__name__, msg), flush=True)
         br.close()
     srv.shutdown()
-    print("\n%d réussi(s), %d échec(s) sur %d" % (ok, ko, ok + ko))
+    if args.of > 1:
+        print("@@ %d %d" % (ok, ko), flush=True)
+    else:
+        print("\n%d réussi(s), %d échec(s) sur %d" % (ok, ko, ok + ko))
     sys.exit(1 if ko else 0)
 
 
