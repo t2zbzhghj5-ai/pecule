@@ -3578,16 +3578,20 @@ def simulation_budget_enleve(br, url):
     t = a.js("return D.today();")
     y = t[:4]
     variants = {"mensuel": "{dur:{n:1,u:'m'}}", "annuel": "{dur:{n:1,u:'y'}, start:'%s-01-01'}" % y,
-                "datee": "{dur:{n:1,u:'y'}, start:'%s-01-01', first:'%s-12-31', dueSince:'%s-01-01'}" % (y, y, y)}
+                "datee": "{dur:{n:1,u:'y'}, start:'%s-01-01', first:'%s-12-31', dueSince:'%s-01-01'}" % (y, y, y),
+                # v118 : enveloppe qui suit les vacances, enlevée au 1er janvier : sa période en cours est coupée, son argent doit être libéré
+                "vacances_janvier": "{dur:{n:1,u:'y'}, start:'%s-01-01', first:'%s-07-01', dueSince:'%s-01-01', school:{v:'ete', edge:'fin'}}" % (y, y, y),
+                "datee_janvier": "{dur:{n:1,u:'y'}, start:'%s-01-01', first:'%s-07-31', dueSince:'%s-01-01'}" % (y, y, y)}
+    froms = {"vacances_janvier": "%d-01-01" % (int(y) + 1), "datee_janvier": "%d-01-01" % (int(y) + 1)}
     for name, extra in variants.items():
         lid = a.js("""const A = D.A(), l0 = Object.values(A.bud).find(x => A.bdg[x.budget].name === 'Courses'), bid = 'bdg_t_%s', lid = 'bud_t_%s';
           D.Store.put({...A.bdg[l0.budget], id: bid, name: 'Test %s', accounts: [arg], payWith: null});
           D.Store.put({...l0, id: lid, budget: bid, amount: 1200, hist: [], ov: {}, ...%s}); return lid;""" % (name, name, name, extra), lv)
         a.wait(800)
         real0 = real_docs(a)
-        r = a.js("""const hy = [{hid: 'h', t: 'del', k: 'bud', id: arg[1], from: null}];
+        r = a.js("""const hy = [{hid: 'h', t: 'del', k: 'bud', id: arg[1], from: arg[2]}];
           const s0 = D.withView(D.simView([]), 'e0' + arg[1], () => D.simSeries(arg[0], 14)), s1 = D.withView(D.simView(hy), 'e1' + arg[1], () => D.simSeries(arg[0], 14));
-          const m = new Map(s0.map(p => [p[0], p[1]])); return s1.filter(p => m.has(p[0])).map(p => [p[0], m.get(p[0]), p[1]]);""", [lv, lid])
+          const m = new Map(s0.map(p => [p[0], p[1]])); return s1.filter(p => m.has(p[0])).map(p => [p[0], m.get(p[0]), p[1]]);""", [lv, lid, froms.get(name)])
         check(len(r) > 100, "%s : courbe trop courte" % name)
         low = [x for x in r if x[2] < x[1] - 0.5]
         check(not low, "%s : budget enlevé, le livret ne doit jamais être plus bas que ta compta (%s)" % (name, low[:2]))

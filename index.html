@@ -1787,7 +1787,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 117;
+const APP_VERSION = 118;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1854,6 +1854,7 @@ const NEWS = {
   115: ["Budgets au prorata : « Ajouter un supplément » sur un budget mensuel (par ex. +100 € de courses chaque mois). Il peut être partagé au prorata, ou payé par l'un de vous seulement : le budget augmente, et seule la part de celui qui paie change."],
   116: ["Accueil : sous le montant de chaque budget, le mois (« reste en décembre », « dépassé en décembre ») ou, pour une enveloppe de l'année, sa prochaine date."],
   117: ["Fin du mois : Pécule te demande ce que devient le reste de chaque budget du mois (sur le compte, gardé pour le mois suivant ou sur un autre budget). Rien ne change tant que tu ne valides pas."],
+  118: ["Prévisions, « Et si… ? » : enlever une enveloppe de l'année (vacances…) à partir d'un mois à venir libère bien son argent : la courbe du compte remonte au lieu de baisser."],
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","grp","set","sim","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -2351,6 +2352,8 @@ function occurrences(until) {
       if (!acc) continue;
       for (const l of linesOf(b.id)) for (const [ps, pe] of periodsOf(l, t, until)) {
         if (pe < t || (pe > until && !(l.first && !l.income))) continue;
+        /* v118 : enveloppe enlevée dans « Et si… » (simEnd) dont la période est coupée par l'enlèvement : son argent est libéré, pas retiré */
+        if (l.simEnd && pe === l.end) { const nat = periodsOf({...l, end: null}, ps, ps)[0]; if (nat && nat[1] > pe) continue; }
         const id = "tx_b_" + l.id + "_" + ps;
         const rem = r2(lineBudget(l, ps) - lineActual(l, ps, pe) - linePlanned(l, ps, pe, base));
         if (rem > 0.004 && !D.tx[id]) { const v = l.income ? rem : -rem; const dated = l.first && !l.income, du = dated ? dueDay(l, pe) : pe, d0 = dated && du < t ? t : du;
