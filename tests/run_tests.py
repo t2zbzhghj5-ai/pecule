@@ -4379,6 +4379,42 @@ def real_test(path):
     return vrai_fichier_icompta
 
 
+@test
+def accueil_mois_vignettes(br, url):
+    """v116 (maquette A « le mois sous les vignettes ») : sous le montant d'une vignette de l'accueil, « reste / dépassé en <mois> » (budget mensuel),
+    « en <mois> » s'il est épuisé, « pour le … » (enveloppe datée), « prochaine le … » (plusieurs enveloppes datées), « jusqu'au … » (annuel sans date)."""
+    a = App(br, url)
+    a.import_ic(FICTIF)
+    pg = a.pg
+    liv = a.acc_id("Livret")
+    norm = lambda x: x.replace("\u202f", " ").replace("\xa0", " ")
+    a.js("""const t = D.today(), m0 = t.slice(0, 8) + '01', y0 = D.addDays(m0, -40).slice(0, 8) + '01', d1 = D.addDays(t, 40), d2 = D.addDays(t, 70), ops = [['put', {...D.S(), k: 'set', id: 'set_main', mainAcc: arg}]];
+      const mk = (id, n, i, lines) => { ops.push(['put', {k: 'bdg', id: 'bdg_v_' + id, name: n, accounts: [arg], remaining: true, remAcc: arg, hidden: false, order: 70 + i}]);
+        lines.forEach((l, j) => { ops.push(['put', {k: 'cat', id: 'cat_v_' + id + j, name: n + ' cat ' + j, type: 'dep', parent: null}]);
+          ops.push(['put', {k: 'bud', id: 'bud_v_' + id + j, budget: 'bdg_v_' + id, cat: 'cat_v_' + id + j, income: false, end: null, carry: false, hist: [], ...l}]); }); };
+      mk('m', 'Mensuel test', 0, [{amount: 400, start: m0, dur: {n: 1, u: 'm'}}]);
+      mk('o', 'Dépassé test', 1, [{amount: 10, start: m0, dur: {n: 1, u: 'm'}}]);
+      mk('e', 'Épuisé test', 2, [{amount: 10, start: m0, dur: {n: 1, u: 'm'}}]);
+      mk('a', 'Annuel test', 3, [{amount: 300, start: y0, dur: {n: 1, u: 'y'}}]);
+      mk('d', 'Daté test', 4, [{amount: 200, start: D.dueStart(d1, false), dur: {n: 1, u: 'y'}, first: d1, once: false, dueSince: t}]);
+      mk('p', 'Plusieurs test', 5, [{amount: 100, start: D.dueStart(d2, false), dur: {n: 1, u: 'y'}, first: d2, once: false, dueSince: t}, {amount: 100, start: D.dueStart(d1, false), dur: {n: 1, u: 'y'}, first: d1, once: false, dueSince: t}]);
+      ops.push(['put', {k: 'tx', id: 'tx_v_o', account: arg, date: t, name: 'Achat dépassé', amount: -25, splits: [{cat: 'cat_v_o0', amount: -25}], st: 'saisie', pay: 'cb'}]);
+      ops.push(['put', {k: 'tx', id: 'tx_v_e', account: arg, date: t, name: 'Achat épuisé', amount: -10, splits: [{cat: 'cat_v_e0', amount: -10}], st: 'saisie', pay: 'cb'}]);
+      return D.Store.bulk(ops);""", liv); a.wait(500)
+    a.js("D.NAV.tab('comptes')"); a.wait(700)
+    mois = a.js("return ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'][Number(D.today().slice(5, 7)) - 1];")
+    day = lambda d: norm(a.js("return D.dayShort(arg).replace(/^1(?=\\s)/, '1er');", d))
+    d1, d2, pe = a.js("return [D.addDays(D.today(), 40), D.addDays(D.today(), 70), D.lineAt(D.lineById('bud_v_a0'), D.today()).pe];")
+    when = lambda n: (lambda v: norm(v.inner_text()) if v.count() else None)(pg.locator("main .bpill", has_text=n).first.locator(".bwhen"))
+    want = {"Mensuel test": "reste en " + mois, "Dépassé test": "dépassé en " + mois, "Épuisé test": "en " + mois,
+            "Annuel test": "jusqu'au " + day(pe), "Daté test": "pour le " + day(d1), "Plusieurs test": "prochaine le " + day(d1)}
+    for n, w in want.items():
+        check(when(n) == w, "%s : « %s » au lieu de « %s »" % (n, when(n), w))
+    lab = pg.locator("main .bpill", has_text="Dépassé test").first.get_attribute("aria-label")
+    check(("dépassé en " + mois) in lab, "lecture vocale sans le mois : %s" % lab)
+    a.no_errors("mois sous les vignettes")
+    a.close()
+
 # ---------------------------------------------------------------- lancement
 def main():
     ap = argparse.ArgumentParser()
