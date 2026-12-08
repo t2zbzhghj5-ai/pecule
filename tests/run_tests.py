@@ -4415,6 +4415,51 @@ def accueil_mois_vignettes(br, url):
     a.no_errors("mois sous les vignettes")
     a.close()
 
+@test
+def cloture_du_mois(br, url):
+    """v117 (maquette A « la clôture du mois ») : un mois fini (dès décembre 2026), Pécule demande ce que devient le reste de chaque budget du mois.
+    Rien ne change avant « Valider » (reste réservé, mois suivant inchangé) ; « Reporter le reste » ne fait que proposer « Garder pour … » ;
+    garder / autre budget / pris sur le compte, en une seule fois."""
+    a = App(br, url, now=dt.datetime(2027, 1, 5, 10, 0))
+    a.import_ic(FICTIF)
+    pg = a.pg
+    jt = a.acc_id("Joint")
+    a.js("""const ops = [];
+      [['a', 'Clôture A', 300, true, 100], ['b', 'Clôture B', 50, false, 80], ['c', 'Clôture C', 100, false, 40]].forEach(([id, n, amt, carry, spent], i) => {
+        ops.push(['put', {k: 'cat', id: 'cat_cl_' + id, name: n + ' cat', type: 'dep', parent: null}]);
+        ops.push(['put', {k: 'bdg', id: 'bdg_cl_' + id, name: n, accounts: [arg], remaining: true, remAcc: arg, hidden: false, order: 80 + i}]);
+        ops.push(['put', {k: 'bud', id: 'bud_cl_' + id, budget: 'bdg_cl_' + id, cat: 'cat_cl_' + id, amount: amt, income: false, start: '2026-12-01', end: null, dur: {n: 1, u: 'm'}, carry, hist: []}]);
+        ops.push(['put', {k: 'tx', id: 'tx_cl_' + id, account: arg, date: '2026-12-10', name: 'Achat ' + n, amount: -spent, splits: [{cat: 'cat_cl_' + id, amount: -spent}], st: 'pointee', pay: 'cb'}]); });
+      return D.Store.bulk(ops);""", jt); a.wait(600)
+    jan = lambda: a.js("return ['a', 'b', 'c'].map(x => D.lineBudget(D.lineById('bud_cl_' + x), '2027-01-01'));")
+    resv = lambda: a.js("return D.occurrences('2027-01-31').filter(o => o.id.startsWith('tx_bc_bud_cl_')).map(o => [o.line, o.date, o.amount]).sort();")
+    check(jan() == [300, 50, 100], "avant la décision, janvier ne doit pas bouger : %s" % jan())
+    check(resv() == [["bud_cl_a", "2027-01-05", -200], ["bud_cl_c", "2027-01-05", -60]], "reste réservé aujourd'hui : %s" % resv())
+    a.js("D.NAV.tab('comptes')"); a.wait(700)
+    cc = pg.locator(".closecard")
+    check(cc.count() == 1, "carte « Décembre est fini » absente")
+    txt = cc.inner_text().replace("\u202f", " ").replace("\xa0", " ")
+    check("Décembre est fini" in txt and "budgets à décider" in txt and "30,00 € de dépassement" in txt, "carte : %s" % txt)
+    cc.locator("button", has_text="Plus tard").click(); a.wait(300)
+    check(pg.locator(".closecard").count() == 0, "« Plus tard » doit cacher la carte")
+    a.js("D.SHEET.open({type: 'close'})"); a.wait(600)
+    sh = pg.locator(".sheet").last
+    row = lambda n: sh.locator(".ccrow", has_text=n).first
+    on = lambda n: row(n).locator(".chip.on").inner_text()
+    check(on("Clôture A") == "Garder pour janvier" and on("Clôture B") == "Pris sur le compte" and on("Clôture C") == "Sur le compte",
+          "choix proposés : %s / %s / %s" % (on("Clôture A"), on("Clôture B"), on("Clôture C")))
+    row("Clôture C").locator(".chip", has_text="Autre budget").click(); a.wait(200)
+    row("Clôture C").locator("select").select_option("bud_cl_a"); a.wait(200)
+    sh.locator(".btn.pri", has_text="Valider").click(); a.wait(700)
+    d = a.js("return ['a', 'b', 'c'].map(x => (D.A().bud['bud_cl_' + x].done || {})['2026-12-01']);")
+    check(d == ["keep", "absorb", "move:bud_cl_a"], "décisions : %s" % d)
+    check(jan() == [560, 50, 100], "janvier après décision : %s" % jan())
+    check(resv() == [], "plus de reste réservé : %s" % resv())
+    a.js("D.NAV.tab('budgets')"); a.wait(300); a.js("D.NAV.tab('comptes')"); a.wait(500)
+    check(pg.locator(".closecard").count() == 0, "la carte doit disparaître une fois tout décidé")
+    a.no_errors("clôture du mois")
+    a.close()
+
 # ---------------------------------------------------------------- lancement
 def main():
     ap = argparse.ArgumentParser()

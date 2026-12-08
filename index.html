@@ -796,6 +796,14 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .news li::before{content:"";width:8px;height:8px;border-radius:4px;background:var(--pi-mint);margin-top:8px;flex:none}
 .prow{border:0;border-radius:20px;background:var(--pb);color:var(--ink);min-height:64px;padding:12px 16px}
 .prow .t2{color:var(--pi)}
+.closecard{background:var(--pb);border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.closecard .cc-t{font-size:17px;font-weight:700;color:var(--ink)}.closecard .cc-s{font-size:14px;color:var(--pi);line-height:1.4}
+.closecard .cc-b{display:flex;gap:8px;margin-top:4px}
+.ccgrp{padding:14px;display:flex;flex-direction:column;gap:14px;flex:none}.ccg-h{font-size:13px;font-weight:700;color:var(--muted)}
+.ccrow{display:flex;flex-direction:column;gap:8px}.ccr-h{display:flex;align-items:center;gap:10px}.ccr-n{font-weight:600;min-width:0}
+.ccr-a{font-size:14px;text-align:right}.ccr-a.neg{color:var(--neg)}.ccr-z{font-size:13px}.ccr-c{display:flex;flex-wrap:wrap;gap:6px;padding-left:38px}
+.ccr-sel{margin-left:38px}
+.ccr-c .chip:not(.on){border:1.5px solid var(--line)}
 .prow svg{color:var(--pi)}
 </style>
 </head>
@@ -1779,7 +1787,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 116;
+const APP_VERSION = 117;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1845,6 +1853,7 @@ const NEWS = {
   114: ["Budgets : une enveloppe datée peut suivre les vacances scolaires (zone C). Choisis Toussaint, Noël, Hiver, Printemps ou Été, et le premier ou le dernier jour : la date suit le calendrier officiel chaque année."],
   115: ["Budgets au prorata : « Ajouter un supplément » sur un budget mensuel (par ex. +100 € de courses chaque mois). Il peut être partagé au prorata, ou payé par l'un de vous seulement : le budget augmente, et seule la part de celui qui paie change."],
   116: ["Accueil : sous le montant de chaque budget, le mois (« reste en décembre », « dépassé en décembre ») ou, pour une enveloppe de l'année, sa prochaine date."],
+  117: ["Fin du mois : Pécule te demande ce que devient le reste de chaque budget du mois (sur le compte, gardé pour le mois suivant ou sur un autre budget). Rien ne change tant que tu ne valides pas."],
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","grp","set","sim","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -2351,6 +2360,9 @@ function occurrences(until) {
       /* Enveloppe datée dont la période est finie : ce qui n'a pas été dépensé reste réservé (retiré aujourd'hui) jusqu'à ta décision */
       for (const l of linesOf(b.id)) { const q = dueAsk(l); if (!q || t > until) continue; const v = -q.rem;
         out.push({virtual:true, kind:"bud", line:l.id, id:"tx_bd_" + l.id + "_" + q.ps, date:t, account:acc, name:remName(l) + " (à décider)", amount:v, splits:[{cat:l.cat === "__other__" ? null : l.cat, amount:v}], pay:"autre"}); }
+      /* v117 : reste d'un mois fini pas encore décidé (clôture du mois) : réservé aujourd'hui */
+      for (const l of linesOf(b.id)) for (const q of closeAsk(l)) { if (q.rem <= 0.004 || t > until) continue; const v = -q.rem;
+        out.push({virtual:true, kind:"bud", line:l.id, id:"tx_bc_" + l.id + "_" + q.ps, date:t, account:acc, name:"Budget " + remName(l) + " de " + monthOf(q.ps) + " (à décider)", amount:v, splits:[{cat:l.cat === "__other__" ? null : l.cat, amount:v}], pay:"autre"}); }
     }
     return out.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
   });
@@ -2536,6 +2548,79 @@ async function decideRest(q, choice, toId) {
   } else ops.push(["put", {...raw, done}]);
   await Store.bulk(ops);
 }
+/* v117 (maquette A « la clôture du mois ») : à la fin d'un mois, Pécule demande ce que devient le reste (ou le dépassement)
+   de chaque budget mensuel. Rien n'est appliqué avant « Valider » ; le reste est réservé jusque-là. Les mois finis avant
+   décembre 2026 gardent l'ancien report automatique (« Reporter le reste ») ; ensuite la case ne fait que proposer le choix. */
+const CLOSE_FROM = "2026-12-01";
+const monthCal = l => !!l && !l.income && !l.first && !!l.dur && l.dur.n === 1 && l.dur.u === "m" && (l.start || "").slice(8) === "01";
+function closeAsk(l) {
+  if (!monthCal(l)) return [];
+  const t = today(); if (t <= CLOSE_FROM) return [];
+  return periodsOf(l, CLOSE_FROM, addDays(t, -1)).filter(p => p[0] >= CLOSE_FROM && p[1] < t && !(l.done && l.done[p[0]])).map(p => {
+    const bud = lineBudget(l, p[0]), spent = lineActual(l, p[0], p[1]); return {l, ps: p[0], pe: p[1], bud, spent, rem: r2(bud - spent)}; });
+}
+/* à décider : reste ou dépassement ; les budgets tout juste épuisés n'ont rien à décider */
+const closeAll = () => memo("closeAll", () => budgets(true).flatMap(b => linesOf(b.id).flatMap(closeAsk)));
+const closeAsks = () => closeAll().filter(q => Math.abs(q.rem) > 0.004);
+const closeDefault = q => q.rem > 0 ? (q.l.carry ? "keep" : "back") : (q.l.carry ? "cut" : "absorb");
+/* choix : back (reste remis sur le compte), keep (reste ajouté au mois suivant), move:<ligne> (reste ajouté à un autre budget),
+   absorb (dépassement pris sur le compte), cut (dépassement retiré du mois suivant). Une seule modification pour tout. */
+async function decideClose(list) {
+  const w = {}, get = id => w[id] || (w[id] = clone(A().bud[id])), t = today();
+  const add = (id, ps, v) => { const r = get(id); r.mv = {...(r.mv || {}), [ps]: r2(((r.mv || {})[ps] || 0) + v)}; };
+  for (const {q, choice, to} of list) {
+    const r = get(q.l.id); r.done = {...(r.done || {}), [q.ps]: choice === "move" ? "move:" + to : choice};
+    if (choice === "keep" || choice === "cut") { const nx = periodsOf(q.l, addDays(q.pe, 1), addDays(q.pe, 1))[0]; if (nx) add(q.l.id, nx[0], q.rem); }
+    else if (choice === "move" && to && A().bud[to]) { const tl = lineById(to), p = periodAt(tl, t) || periodsOf(tl, t, addDays(t, 800))[0]; if (p) add(to, p[0], q.rem); }
+  }
+  await Store.bulk(Object.values(w).map(r => ["put", r]));
+}
+const monthOf = ps => MOIS[Number(ps.slice(5, 7)) - 1];
+let CLOSE_LATER = false;
+function CloseCard() {
+  const [later, setLater] = useState(CLOSE_LATER);
+  const qs = closeAsks(); if (!qs.length || later) return null;
+  const ms = [...new Set(qs.map(q => q.ps))].sort(), rest = r2(qs.filter(q => q.rem > 0).reduce((a, q) => a + q.rem, 0)), over = r2(qs.filter(q => q.rem < 0).reduce((a, q) => a - q.rem, 0));
+  const title = ms.length === 1 ? capF(monthOf(ms[0])) + " est fini" : "Fin de mois : " + ms.length + " mois à clôturer";
+  const sub = qs.length + (qs.length > 1 ? " budgets" : " budget") + " à décider" + (rest > 0 ? " · " + fmt(rest) + " de reste" : "") + (over > 0 ? (rest > 0 ? ", " : " · ") + fmt(over) + " de dépassement" : "");
+  return html`<div class="closecard pc p-lilac" role="status"><div class="cc-t">${title}</div><div class="cc-s">${sub}</div>
+    <div class="cc-b"><button class="chip on" onClick=${() => SHEET.open({type: "close"})}>Décider</button><button class="chip" onClick=${() => { CLOSE_LATER = true; setLater(true); }}>Plus tard</button></div></div>`;
+}
+function CloseSheet({close}) {
+  const all = closeAll(), qs = all.filter(q => Math.abs(q.rem) > 0.004), t = today();
+  const ms = [...new Set(all.map(q => q.ps))].sort();
+  const key = q => q.l.id + "|" + q.ps;
+  const [ch, setCh] = useState(() => Object.fromEntries(qs.map(q => [key(q), closeDefault(q)])));
+  const others = useMemo(() => budgets(true).flatMap(b => linesOf(b.id)).filter(x => !x.income), []);
+  const [to, setTo] = useState({});
+  if (!qs.length) return html`<${Sheet} title="Fin du mois" close=${close}><div class="empty">Tout est décidé.</div></${Sheet}>`;
+  const accOf = q => { const b = budgetOf(q.l), ba = bAccs(b); return ba[0] || ""; };
+  const order = accList(true).map(a => a.id), grp = {};
+  for (const q of all) (grp[accOf(q)] || (grp[accOf(q)] = [])).push(q);
+  const gks = Object.keys(grp).sort((a, b) => (order.indexOf(a) + 1 || 999) - (order.indexOf(b) + 1 || 999));
+  const several = ms.length > 1, title = several ? "Fin du mois" : "Fin de " + monthOf(ms[0]);
+  const nxM = q => monthOf(addDays(q.pe, 1));
+  const chip = (k, v, label) => html`<button type="button" class=${"chip" + (ch[k] === v ? " on" : "")} aria-pressed=${ch[k] === v ? "true" : "false"} onClick=${() => setCh({...ch, [k]: v})}>${label}</button>`;
+  const row = q => {
+    const k = key(q), l = q.l, nm = remName(l), when = several ? " en " + monthOf(q.ps) : "";
+    if (Math.abs(q.rem) <= 0.004) return html`<div class="ccrow" key=${k}><div class="ccr-h">${lineGlyph(l, null, 28, 15)}<span class="grow ccr-n">${nm}</span><span class="muted ccr-z">tout dépensé${when}</span></div></div>`;
+    const mv = others.filter(x => x.id !== l.id), tid = to[k] || mv[0]?.id || "";
+    return html`<div class="ccrow" key=${k}><div class="ccr-h">${lineGlyph(l, null, 28, 15)}<span class="grow ccr-n">${nm}</span><b class=${"amt ccr-a" + (q.rem < 0 ? " neg" : "")}>${q.rem > 0 ? "il reste " + fmt(q.rem) : "dépassé de " + fmt(-q.rem)}${when}</b></div>
+      <div class="chips ccr-c" role="group" aria-label=${"Que faire pour " + nm}>${q.rem > 0
+        ? [chip(k, "back", "Sur le compte"), chip(k, "keep", "Garder pour " + nxM(q)), mv.length > 0 && chip(k, "move", "Autre budget…")]
+        : [chip(k, "absorb", "Pris sur le compte"), chip(k, "cut", "Retiré de " + nxM(q))]}</div>
+      ${ch[k] === "move" && html`<select class="ccr-sel" aria-label="Vers quel budget ?" value=${tid} onChange=${e => setTo({...to, [k]: e.target.value})}>${mv.map(x => { const r = lineAt(x, t); return html`<option value=${x.id}>${remName(x)}${r ? " · il reste " + fmt0(r.rest) : ""}</option>`; })}</select>`}</div>`;
+  };
+  const ok = async () => {
+    await decideClose(qs.map(q => ({q, choice: ch[key(q)], to: to[key(q)] || others.filter(x => x.id !== q.l.id)[0]?.id})));
+    close(); toast(qs.length > 1 ? qs.length + " choix enregistrés" : "Choix enregistré");
+  };
+  return html`<${Sheet} title=${title} close=${close} left=${html`<button class="link" onClick=${close}>Plus tard</button>`}>
+    <div class="help" style="margin:0 4px">Pour chaque budget, ce que devient le reste. Rien ne change tant que tu ne valides pas ; d'ici là, le reste est mis de côté.</div>
+    ${gks.map(a => html`<div class="card ccgrp" key=${a}><div class="ccg-h">${a ? accName(a) : "Sur tous les comptes"}</div>${grp[a].map(row)}</div>`)}
+    <button class="btn pri" onClick=${ok}>Valider ${qs.length > 1 ? "les " + qs.length + " choix" : "le choix"}</button>
+  </${Sheet}>`;
+}
 /* budgets pouvant recevoir une dépense de cette catégorie sur ce compte */
 /* Budgets d'une ligne qui suivent la même catégorie sur les mêmes comptes (cas des 5 budgets « Vacances ») : une dépense
    de cette catégorie est déduite de chacun. Pécule propose de les regrouper : un budget, une sous-catégorie par ancien budget (v64) */
@@ -2665,7 +2750,7 @@ const envMoved = e => r2((e.main || []).reduce((s, x) => s + lineMoved(x.l, x.ps
 function lineBudget(l, ps, depth = 0) {
   let a = baseAmt(l, ps) + ((l.mv && l.mv[ps]) || 0) + (l.sup && l.sup.length && supOk(l) ? supAt(l, ym(ps)) : 0);
   { const p0 = periodsOf(l, ps, ps)[0]; if (p0 && p0[0] === ps) a += lineMoved(l, ps, p0[1]); }
-  if (l.carry && depth < 60) { const pp = prevPeriod(l, ps); if (pp) { const c = lineBudget(l, pp[0], depth + 1) - lineActual(l, pp[0], pp[1]);
+  if (l.carry && depth < 60) { const pp = prevPeriod(l, ps); if (pp && !(monthCal(l) && pp[0] >= CLOSE_FROM)) { const c = lineBudget(l, pp[0], depth + 1) - lineActual(l, pp[0], pp[1]);
     // Une période pas encore finie : son reste est compté comme dépense prévue, on ne le reporte pas une 2e fois (seul un dépassement se reporte).
     a += pp[1] < today() ? c : Math.min(0, c); } }
   return r2(a);
@@ -4671,7 +4756,7 @@ function Accounts() {
   return html`
     <header class="top" style="align-items:center;gap:8px"><span style="display:flex;align-items:center;gap:6px;min-width:0;flex:1"><${AccPill} tint /></span><span class="muted" style="font-size:13px;font-weight:500;white-space:nowrap">${(d => d.charAt(0).toUpperCase() + d.slice(1))(P(today()).toLocaleDateString("fr-FR", {weekday: "short", day: "numeric", month: "short"}))}</span><button class="hbtn" style="width:40px;height:40px;font-size:18px;font-weight:700;flex:none" aria-label="Guide de Pécule" onClick=${() => NAV.push({v: "guide"})}>?</button></header>
     <main class="scr wide dash" style="gap:20px">
-      <div class="dash-full"><${UpdBanner} /><${BackupNudge} /><${DataNudge} /><${Half50Banner} /><${RestBanners} /></div>
+      <div class="dash-full"><${UpdBanner} /><${BackupNudge} /><${DataNudge} /><${Half50Banner} /><${CloseCard} /><${RestBanners} /></div>
       <div class="dash-l"><${Glance} />
       ${main && html`<${GlanceBudgets} />`}</div>
       <div class="dash-r">${main && html`<${DashOps} id=${main} key=${main} />`}
@@ -7261,7 +7346,7 @@ function LineSheet({id, budget, close}) {
     <${Field} label="Fin" id="ln-e" help=${f.endOn && f.end ? html`<button type="button" class="link" onClick=${() => { set("end", ""); set("endOn", false); }}>Retirer la date de fin</button>` : "Vide : la ligne continue indéfiniment."}><input id="ln-e" type="date" min=${f.start || null} value=${f.endOn ? f.end || "" : ""} onInput=${e => { set("end", e.target.value); set("endOn", !!e.target.value); }} /></${Field}>`}
     ${prLineOk(bid) && A().bdg[bid]?.prorata && html`<p class="help" style="margin:0">Ce budget est entièrement au prorata des salaires (réglage du budget).</p>`}
     ${prLineOk(bid) && !A().bdg[bid]?.prorata && html`<${Toggle} on=${!!f.prorata} set=${v => set("prorata", v)} label="Au prorata des salaires" sub=${f.prorata ? `L'enveloppe est comptée chaque mois dans ton virement au ${accName(halfJoint())} et la ligne ${(PR().name || "").trim() || "de l'autre personne"}` : "Partager cette enveloppe au prorata de vos salaires"} />`}
-    ${!dated && html`<${Toggle} on=${!!f.carry} set=${v => set("carry", v)} label="Reporter le reste sur la période suivante" sub="Ce qui n'est pas dépensé s'ajoute à la période d'après, un dépassement s'en retire." />`}
+    ${!dated && html`<${Toggle} on=${!!f.carry} set=${v => set("carry", v)} label="Reporter le reste sur la période suivante" sub=${f.dur && f.dur.n === 1 && f.dur.u === "m" ? "À la fin du mois, Pécule te proposera de garder le reste (ou de retirer le dépassement) pour le mois suivant : tu valides." : "Ce qui n'est pas dépensé s'ajoute à la période d'après, un dépassement s'en retire."} />`}
     <${Field} label="Nom affiché (facultatif)" id="ln-l"><input id="ln-l" value=${f.label} onInput=${e => set("label", e.target.value)} placeholder=${f.cat ? (f.cat === "__other__" ? "autres catégories" : catName(f.cat)) : ""} /></${Field}>
     ${err && html`<div class="banner" role="alert">${err}</div>`}
     <button class="btn pri" onClick=${save}>Enregistrer</button>
@@ -8346,6 +8431,7 @@ function SheetHost({s, close}) {
     case "bdgLines": return html`<${BdgLines} ...${p} />`;
     case "regroup": return html`<${RegroupSheet} ...${p} />`;
     case "rest": return html`<${RestSheet} ...${p} />`;
+    case "close": return html`<${CloseSheet} ...${p} />`;
     case "due": return html`<${DueSheet} ...${p} />`;
     case "lineDates": return html`<${LineDates} ...${p} />`;
     case "fillAvg": return html`<${FillAvg} ...${p} />`;
