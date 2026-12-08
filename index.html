@@ -1500,7 +1500,7 @@ const halfGuess = () => memo("halfGuess", () => { const j = halfJoint(); if (!j)
   const c = Object.values(A().tx).filter(t => t.account === j && t.st !== "annulee" && !t.kind && !!halfMonthOf(t.date) && (t.amount || 0) > 0 && !(t.splits || []).some(x => x.to)).sort((a, b) => b.date.localeCompare(a.date));
   return c.length ? c[0].name.replace(/\s*\((50\/50|prorata)\)\s*$/i, "").trim() : null; });
 const halfName = () => S().halfName || (J()?.partner && A().per?.[J().partner]?.name) || A().acc[halfJoint()]?.partner || halfGuess() || "Partenaire";
-/* v74 : la ligne de la partenaire créée par Pécule s'appelle « Marie (50/50) » (demande de Nicolas) ; une opération « Marie » déjà là reste la base */
+/* v74 : la ligne de la partenaire créée par Pécule s'appelle « <prénom> (50/50) » ; une opération « <prénom> » déjà là reste la base */
 const halfLine = () => halfName() + " (50/50)";
 /* v73 : date du remboursement 50/50 réglable (Réglages › Remboursement 50/50). S().halfDays = [{since: "AAAA-MM", next, day}] :
    à partir du mois since, le 50/50 du mois k est remboursé le jour day du mois suivant (next) ; sinon l'avant-dernier jour du mois k (règle d'origine).
@@ -1518,7 +1518,7 @@ const halfWhen = (r = halfRule(ym(today()))) => r && r.next ? "le " + dayWord(r.
 /* Moitié de la partenaire : rembourse la dépense quand sa catégorie est une catégorie de dépense (ou mixte) ; sans catégorie ou catégorie de revenus : simple revenu */
 const halfRefund = c => !!c && cat(c)?.type !== "rev";
 /* v75 : moitiés d'UNE dépense 50/50 (ta moitié = part de virement vers le joint, la sienne = rentrée sur le joint). hf = dépense d'origine, hi = sa part.
-   v74 : aucune catégorie d'office (« le tout automatique ne me convient pas ») : t.halfCat = {me: {i: cat}, her: {i: cat}} choisi par Nicolas. */
+   v74 : aucune catégorie d'office (« le tout automatique ne me convient pas ») : t.halfCat = {me: {i: cat}, her: {i: cat}} choisi par l'utilisateur. */
 function halfPartsOf(t) {
   const j = halfJoint(), mine = [], hers = []; if (!j) return {mine, hers};
   (t.splits || []).forEach((sp, i) => {
@@ -1538,17 +1538,17 @@ function halfParts(k) { return memo("hp" + k, () => {
   for (const x of (S().halfAdj || []).filter(x => x.k === k && Number(x.amount) > 0)) { const p = halfAdjParts(x); mine.push(...p.mine); hers.push(...p.hers); }
   return {mine, hers}; }); }
 const halfOpen = t => !!t && !["pointee", "verrouillee"].includes(t.st) && !["pointee", "verrouillee"].includes(t.st2);
-/* v75 (demande de Nicolas, 28 nov. 2026) : chaque dépense du joint cochée 50/50 crée SES deux lignes, au jour du remboursement :
-   « Virement au Joint (50/50) » depuis le compte qui rembourse (ta moitié, id tx_h50_<dépense>) et « Marie (50/50) » sur le joint (sa moitié, tx_h50m_<dépense>).
+/* v75 (28 nov. 2026) : chaque dépense du joint cochée 50/50 crée SES deux lignes, au jour du remboursement :
+   « Virement au Joint (50/50) » depuis le compte qui rembourse (ta moitié, id tx_h50_<dépense>) et « <prénom> (50/50) » sur le joint (sa moitié, tx_h50m_<dépense>).
    Créées « prévues », elles suivent la dépense (montant, date, catégories choisies) tant qu'elles ne sont pas validées par la banque ; décocher le 50/50 ou
-   supprimer la dépense les retire (si elles ne sont pas validées). Les opérations habituelles (virement vers le joint, « Marie ») ne sont plus touchées. */
+   supprimer la dépense les retire (si elles ne sont pas validées). Les opérations habituelles (virement vers le joint, « <prénom> ») ne sont plus touchées. */
 const H50_OLD = /^tx_half(m?)_\d{4}-\d{2}(_\d+)?$/;
 /* Dépenses déjà remboursées par l'ancien fonctionnement (moitiés ajoutées à une opération du jour, désormais validée) : pas de nouvelles lignes */
 const halfDoneOld = () => memo("hdo", () => { const out = new Set();
   for (const t of Object.values(A().tx)) { if (t.h50 || halfOpen(t) || t.st === "annulee") continue; for (const x of t.splits || []) if (x.hf && x.hf !== "adj") out.add(x.hf); }
   return out; });
-/* v76 (Nicolas : « On ne peut pas les ventiler sur une même opération ? C'est illisible ») : UNE paire par mois, à part, ventilée — une part par
-   part de dépense 50/50 (catégorie choisie par Nicolas). Ids tx_h50_<AAAA-MM> (ton virement, h50s "me") et tx_h50m_<AAAA-MM> (la partenaire, "her") ;
+/* v76 (« On ne peut pas les ventiler sur une même opération ? C'est illisible ») : UNE paire par mois, à part, ventilée — une part par
+   part de dépense 50/50 (catégorie choisie par l'utilisateur). Ids tx_h50_<AAAA-MM> (ton virement, h50s "me") et tx_h50m_<AAAA-MM> (la partenaire, "her") ;
    champ h50 = h50k = mois des dépenses. Tant que la paire n'est pas validée, elle suit les dépenses ; une fois validée, ce qui change ensuite part dans
    une paire « complément » (ids …_c1, _c2 : différences avec ce qui est déjà validé), jamais en modifiant ce qui est validé. */
 const H50_SIDES = [["me", "tx_h50_"], ["her", "tx_h50m_"]];
@@ -1715,7 +1715,7 @@ function prMonth(k) {
     return {k, items, N, r, mine, hers, meX: r2(meX), herX: r2(herX)}; });
 }
 /* Deux vraies échéances mensuelles, visibles dans l'échéancier comme les autres : « Virement au Joint (prorata) » (ton compte courant → joint)
-   et « Marie (prorata) » (sur le joint). Pécule tient leurs montants à jour : montant du prochain mois + montants modifiés (ov) pour les mois suivants.
+   et « <prénom> (prorata) » (sur le joint). Pécule tient leurs montants à jour : montant du prochain mois + montants modifiés (ov) pour les mois suivants.
    Une occurrence validée devient une opération et ne bouge plus. Désactiver le prorata supprime ces deux échéances. */
 const PR_IDS = {me: "sch_pr_me", her: "sch_pr_her"};
 function prSync() { const ops = prWant(); if (ops.length) Store.bulk(ops); }
@@ -1787,7 +1787,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 118;
+const APP_VERSION = 119;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -1855,6 +1855,7 @@ const NEWS = {
   116: ["Accueil : sous le montant de chaque budget, le mois (« reste en décembre », « dépassé en décembre ») ou, pour une enveloppe de l'année, sa prochaine date."],
   117: ["Fin du mois : Pécule te demande ce que devient le reste de chaque budget du mois (sur le compte, gardé pour le mois suivant ou sur un autre budget). Rien ne change tant que tu ne valides pas."],
   118: ["Prévisions, « Et si… ? » : enlever une enveloppe de l'année (vacances…) à partir d'un mois à venir libère bien son argent : la courbe du compte remonte au lieu de baisser."],
+  119: ["Petites retouches de textes : rien ne change dans tes comptes."],
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","grp","set","sim","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));
@@ -2135,7 +2136,7 @@ const TYPES = {courant:"Compte courant", carte:"Carte à débit différé", epar
 const GROUPS = [["courant","Au quotidien",["courant","especes"]],["carte","Cartes à débit différé",["carte"]],["epargne","Épargne",["epargne"]],["pret","Prêts",["pret"]]];
 const PAY = {cb:"Carte", prelevement:"Prélèvement", virement:"Virement", cheque:"Chèque", especes:"Espèces", autre:"Autre"};
 const STATUS = {prevue:"Prévue", saisie:"Créée", importee:"Créée (import)", pointee:"Validée", verrouillee:"Validée, relevé verrouillé", annulee:"Annulée"};
-/* Solde affiché : le solde validé, cartes comprises (choix de Nicolas, v48) ; un prêt garde son capital restant dû */
+/* Solde affiché : le solde validé, cartes comprises (v48) ; un prêt garde son capital restant dû */
 const shownBal = a => a.type === "pret" ? balance(a.id) : balance(a.id, {cleared: true});
 const COLORS = ["#F2643D","#2F6FED","#13A38A","#E3579A","#F0A52E","#7B61FF","#D2486E","#5B6B8C","#3BA55C","#0EA5C6","#B7791F","#8A93AD"];
 
@@ -2634,7 +2635,7 @@ const bdgGroups = () => memo("bgrp", () => {
     const k = l.cat + "|" + (b.accounts || []).filter(id => A().acc[id]).sort().join(","); (by[k] = by[k] || []).push(b); }
   return Object.entries(by).filter(([k, v]) => v.length > 1 && !ign.has(k)).map(([key, list]) => ({key, cat: linesOf(list[0].id)[0].cat, list: list.slice().sort((x, y) => (x.order ?? 99) - (y.order ?? 99))}));
 });
-/* « Vacances d’hiver » + catégorie « Vacances » → « Hiver » ; « Louis - Anniversaire » + « Anniversaires » → « Louis » */
+/* « Vacances d’hiver » + catégorie « Vacances » → « Hiver » ; « Léo - Anniversaire » + « Anniversaires » → « Léo » */
 const grpSubName = (bn, cn) => { const c = norm(cn).trim(), c1 = c.replace(/s$/, ""), stop = new Set(["de", "d", "du", "des", "la", "le", "les", "l", "pour", "et"]);
   const w = String(bn || "").split(/[\s\-–—’'·:,]+/).filter(x => x && !stop.has(norm(x)) && norm(x).replace(/s$/, "") !== c1);
   return w.length ? capF(w.join(" ")) : String(bn || "").trim(); };
@@ -3488,7 +3489,7 @@ function RestSheet({line, close}) {
     <div class="help" style="text-align:center">« Plus tard » : les ${fmt0(q.rem)} restent réservés et la question revient sur l'accueil et dans Budgets.</div>
   </${Sheet}>`;
 }
-/* v115 : suppléments d'un budget au prorata (ex. +100 € de courses payés par Marie seule, chaque mois) */
+/* v115 : suppléments d'un budget au prorata (ex. +100 € de courses payés par la partenaire seule, chaque mois) */
 const supWho = w => w === "her" ? (PR()?.name || "l'autre personne") : w === "me" ? "moi" : "vous deux, au prorata";
 const monthLong = k => new Date(k + "-15T12:00:00").toLocaleDateString("fr-FR", {month: "long", year: "numeric"});
 function SupCard({l, k}) {
@@ -3822,7 +3823,7 @@ function JointSetup({close}) {
   return html`<${Sheet} title="Compte joint au prorata" close=${close} right=${html`<button class="link" onClick=${save}>Enregistrer</button>`}>
     <p class="help" style="margin-top:0">Compte joint : <b>${j ? accName(j) : "aucun"}</b>. Seules les échéances et enveloppes cochées « Au prorata des salaires » sont partagées.</p>
     <${Field} label="Ton virement part du" id="pr-f"><select id="pr-f" value=${f.from} onChange=${e => set("from", e.target.value)}><option value="">Choisir…</option>${accList().filter(a => a.type === "courant" && a.id !== j).map(a => html`<option value=${a.id}>${a.name}</option>`)}</select></${Field}>
-    <${Field} label="Prénom" id="pr-n" help="Nom de sa ligne dans l'échéancier."><input id="pr-n" value=${f.name} onInput=${e => set("name", e.target.value)} placeholder="Marie" /></${Field}>
+    <${Field} label="Prénom" id="pr-n" help="Nom de sa ligne dans l'échéancier."><input id="pr-n" value=${f.name} onInput=${e => set("name", e.target.value)} placeholder="Prénom" /></${Field}>
     <div class="grid2"><${Field} label="Ton salaire net / mois" id="pr-m"><input id="pr-m" inputmode="decimal" value=${f.me} onInput=${e => set("me", e.target.value)} /></${Field}>
       <${Field} label="Son salaire net / mois" id="pr-p"><input id="pr-p" inputmode="decimal" value=${f.pa} onInput=${e => set("pa", e.target.value)} /></${Field}></div>
     ${r != null && html`<div class="pill ok" style="align-self:flex-start">Toi ${Math.round(r * 100)} % · ${(f.name || "").trim() || "l'autre"} ${100 - Math.round(r * 100)} %</div>`}
@@ -5672,7 +5673,7 @@ function SplitOpts({o, set, income}) {
   </div>`;
 }
 /* v72 : moitiés 50/50 d'une ventilation. Montants calculés par Pécule (non modifiables ici).
-   v74 : la catégorie de chaque moitié est choisie par Nicolas (pastille, vide d'office ; « Comme la dépense » en raccourci) ;
+   v74 : la catégorie de chaque moitié est choisie par l'utilisateur (pastille, vide d'office ; « Comme la dépense » en raccourci) ;
    la ligne du dessous ouvre la dépense d'origine par-dessus. */
 function HalfBlock({parts, date, onCat}) {
   const D = A(), mine = parts.some(p => p.to), j = halfJoint(), mm = Number((date || today()).slice(5, 7)) - 1, [open, setOpen] = useState(null);
@@ -6819,7 +6820,7 @@ function Budgets() {
   const keep = a => a.type !== "pret" && budgets(true).some(b => inScope(b, scopeOf(a.id)));
   const order = accList(true).map(a => a.id), pos = b => { const own = (b.accounts || []).filter(id => A().acc[id]).map(id => order.indexOf(id)); return own.length ? Math.min(...own) : 1e6; };
   const list = budgets(true).filter(mine).filter(b => showHidden || !b.hidden).sort((x, y) => pos(x) - pos(y));
-  /* Réorganiser (v65, demande de Nicolas) : un budget monte ou descend parmi ceux affichés du même compte ; l'ordre est gardé (b.order) */
+  /* Réorganiser (v65) : un budget monte ou descend parmi ceux affichés du même compte ; l'ordre est gardé (b.order) */
   const sibsOf = b => list.filter(x => pos(x) === pos(b));
   const move = async (b, dir) => {
     const sib = sibsOf(b), i = sib.findIndex(x => x.id === b.id), j = i + dir; if (i < 0 || j < 0 || j >= sib.length) return;
@@ -8506,7 +8507,7 @@ function View({v}) {
   }
   return null;
 }
-/* Plus de bandeau « Annuler » après une modification (demande de Nicolas, v58) : l'historique reste dans Réglages › Annuler une modification */
+/* Plus de bandeau « Annuler » après une modification (v58) : l'historique reste dans Réglages › Annuler une modification */
 function HistView() {
   const [, setN] = useState(0); useEffect(() => { const f = () => setN(n => n + 1); Hist.ls.add(f); return () => Hist.ls.delete(f); }, []);
   const L = Hist.list;

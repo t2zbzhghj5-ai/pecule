@@ -57,7 +57,7 @@ reste sur la machine ; rien n'est écrit dans le dépôt (`tests/out/` est ignor
 | `saisie_echeance` | (v99 : par la nouvelle échéance pas à pas) Bouton + › « Échéance » : la fiche reprend la saisie ; fin avant la prochaine refusée ; création et occurrences |
 | `cinquante_cinquante` | 50/50 ajouté au virement et à l'opération de la partenaire ; décocher ; mois suivant en prévu |
 | `cinquante_cinquante_depuis_le_courant` | 50/50 : un livret qui vire parfois vers le joint en fin de mois n'est jamais pris pour le compte d'où part ta moitié |
-| `cinquante_cinquante_sans_compte_joint` | Compte joint indiqué explicitement, jamais deviné par son nom : sans compte joint (cas de Marie), rien du 50/50 ; l'interrupteur « Compte joint » de la fiche du compte l'active |
+| `cinquante_cinquante_sans_compte_joint` | Compte joint indiqué explicitement, jamais deviné par son nom : sans compte joint (cas d'une autre utilisatrice), rien du 50/50 ; l'interrupteur « Compte joint » de la fiche du compte l'active |
 | `compte_joint_import_et_mise_a_jour` | Import iCompta : réponse à « Un de ces comptes est-il un compte joint ? » enregistrée ; mise à jour : le compte où des dépenses 50/50 sont déjà cochées est marqué joint |
 | `ventilation_part_negative` | Ventilation : part négative (bouton ±), équilibre sur la somme signée, signe conservé à la réouverture |
 | `ventilation_avec_virement` | Ventilation : « + Ajouter un virement » (part vers un autre compte, dépense ou revenu, signe ±), soldes des deux comptes, compte conservé |

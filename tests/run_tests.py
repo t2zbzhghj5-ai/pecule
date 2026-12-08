@@ -966,7 +966,7 @@ def saisie_texte_et_suggestions(br, url):
     check(t and t["date"] == hier, "« Boulangerie 4,20 € hier » enregistrée : %s" % (t and t["date"]))
     # montants à une décimale ou sans virgule, libellés gardés en entier
     cases = [("Courses Carrefour 12,5 €", "Courses Carrefour", -12.5), ("Boulangerie 3,5", "Boulangerie", -3.5), ("Ciné 12", "Ciné", -12),
-             ("Pain au chocolat 2,40", "Pain au chocolat", -2.4), ("Cadeau de Noël pour Louis 35,90", "Cadeau de Noël pour Louis", -35.9),
+             ("Pain au chocolat 2,40", "Pain au chocolat", -2.4), ("Cadeau de Noël pour Léo 35,90", "Cadeau de Noël pour Léo", -35.9),
              ("Pharmacie de la gare 8,9", "Pharmacie de la gare", -8.9), ("Apéro chez Paul 1 234,5", "Apéro chez Paul", -1234.5),
              ("Remboursement mutuelle 18,7", "Remboursement mutuelle", 18.7), ("Paiement CB 4532 de 18,30 € le 10/11 chez FNAC", "Fnac", -18.3),
              ("Le poinçonneur 12,50 €", "Le poinçonneur", -12.5), ("Le poinçonneur, 12,5 & 3", "Le poinçonneur", -12.5), ("Chez Paul 20 € CB", "Chez Paul", -20)]
@@ -1127,7 +1127,7 @@ def cinquante_cinquante_depuis_le_courant(br, url):
 
 @test
 def cinquante_cinquante_sans_compte_joint(br, url):
-    """Compte joint indiqué explicitement, jamais deviné par son nom : sans compte joint (cas de Marie), rien du 50/50 ; on l'active dans la fiche du compte."""
+    """Compte joint indiqué explicitement, jamais deviné par son nom : sans compte joint (cas d'une autre utilisatrice), rien du 50/50 ; on l'active dans la fiche du compte."""
     a = App(br, url)
     a.import_ic(FICTIF, joint=[])
     j = a.acc_id("Joint")
@@ -1213,7 +1213,7 @@ def ventilation_avec_virement(br, url):
     check(t and t["amount"] == -50 and sorted([sp["amount"], sp.get("to")] for sp in t["splits"]) == sorted([[-30, None], [-20, liv]]), "dépense : %s" % (t and t["splits"]))
     b1 = a.js("return [D.balance(arg[0]), D.balance(arg[1])];", [cour, liv])
     check(near(b1[0], b0[0] - 50) and near(b1[1], b0[1] + 20), "soldes après la dépense : %s (avant %s)" % (b1, b0))
-    t2 = fill(j, "Revenu", "100", "Marie ventilée", [("120", False, None), ("20", True, liv)])
+    t2 = fill(j, "Revenu", "100", "Claire ventilée", [("120", False, None), ("20", True, liv)])
     check(t2 and t2["amount"] == 100 and sorted([sp["amount"], sp.get("to")] for sp in t2["splits"]) == sorted([[120, None], [-20, liv]]), "revenu : %s" % (t2 and t2["splits"]))
     a.js("D.SHEET.open({type: 'op', kind: 'tx', src: D.A().tx[arg]});", t["id"])
     a.wait(500)
@@ -1428,7 +1428,7 @@ def verifications_donnees(br, url):
 
 @test
 def import_echeances_semaines_et_montant(br, url):
-    """Import iCompta : échéance toutes les 4 semaines (unité 1 = semaine) et montant porté par l'échéance (« useSumOfSplits » à 0), cas d'Elliott."""
+    """Import iCompta : échéance toutes les 4 semaines (unité 1 = semaine) et montant porté par l'échéance (« useSumOfSplits » à 0), cas réel."""
     path = os.path.join(OUT, "echeances.cdb")
     if os.path.exists(path):
         os.remove(path)
@@ -1458,7 +1458,7 @@ def ventilation_part_negative(br, url):
     sh.locator('button:has-text("Revenu"), [role=tab]:has-text("Revenu")').first.click() if sh.locator('button:has-text("Revenu"), [role=tab]:has-text("Revenu")').count() else None
     a.wait(200)
     sh.locator("#op-amt").fill("100")
-    sh.locator("#op-name").fill("Marie test")
+    sh.locator("#op-name").fill("Claire test")
     sh.locator('button:has-text("Plusieurs catégories")').click()
     a.wait(300)
     parts = sh.locator('[aria-label="Montant de la part"]')
@@ -1471,7 +1471,7 @@ def ventilation_part_negative(br, url):
     check("Équilibrée" in sh.inner_text(), "ventilation 120 / −20 pas équilibrée : %s" % sh.inner_text()[-200:])
     sh.locator('button:has-text("Enregistrer")').last.click()
     a.wait(600)
-    t = a.js("return Object.values(D.A().tx).find(x => x.name === 'Marie test');")
+    t = a.js("return Object.values(D.A().tx).find(x => x.name === 'Claire test');")
     check(t and t["amount"] == 100 and sorted(sp["amount"] for sp in t["splits"]) == [-20, 120], "opération enregistrée : %s" % (t and [t["amount"], [sp["amount"] for sp in t["splits"]]]))
     a.js("D.SHEET.open({type: 'op', kind: 'tx', src: D.A().tx[arg]});", t["id"])
     a.wait(500)
@@ -1899,8 +1899,8 @@ def icones_categories(br, url):
     want = {"Salaire": "euro", "Loyer": "home", "Courses": "cart", "Loisirs": "ticket", "Cinéma": "ticket", "Assurance": "shield", "Divers": "dots", "Cantine": "utensils"}
     for k, v in want.items():
         check(got.get(k) == v, "icône de « %s » : %s (attendu %s)" % (k, got.get(k), v))
-    for name, k in (("Prêt immobilier (Intérêt)", "trend"), ("Prêt immobilier (Assurance)", "shield"), ("Louis - Périscolaire", "child"), ("Natation Louis", "swim"),
-                    ("Restaurants / Cafés", "coffee"), ("Elliott - Études", "grad"), ("Énergie", "bolt"), ("Cash / Retrait", "cash"), ("CAF", "people"), ("Appel de fonds", "building"),
+    for name, k in (("Prêt immobilier (Intérêt)", "trend"), ("Prêt immobilier (Assurance)", "shield"), ("Léo - Périscolaire", "child"), ("Natation Léo", "swim"),
+                    ("Restaurants / Cafés", "coffee"), ("Hugo - Études", "grad"), ("Énergie", "bolt"), ("Cash / Retrait", "cash"), ("CAF", "people"), ("Appel de fonds", "building"),
                     ("Frais bancaires", "bank"), ("Noël", "tree"), ("Anniversaires", "cake"), ("Abonnement", "screen"), ("Transports", "train"), ("Scolarité ", "backpack"), ("Hovelacque", None)):
         g = a.js("return D.guessIc(arg);", name)
         check(g == k, "nom « %s » : %s (attendu %s)" % (name, g, k))
@@ -2208,9 +2208,9 @@ def accueil_debit_cartes(br, url):
         check(sv in t and "débit le" in t and nm in t, "tuile %s : %r (attendu %s)" % (nm, t, sv))
     check("Solde validé" in pg.inner_text("main section") and "rentrée" not in pg.inner_text("main section").lower(), "solde validé absent ou rentrée affichée")
     cc = a.acc_id("Carte Claire")
-    a.js("D.Store.put({...D.A().acc[arg], name: 'CB 3241'});", cc)
+    a.js("D.Store.put({...D.A().acc[arg], name: 'CB 1234'});", cc)
     a.wait(400)
-    check("CB 3241" in pg.locator("button.ktile").nth(1).inner_text(), "nom de carte raccourci : %r" % pg.locator("button.ktile").nth(1).inner_text())
+    check("CB 1234" in pg.locator("button.ktile").nth(1).inner_text(), "nom de carte raccourci : %r" % pg.locator("button.ktile").nth(1).inner_text())
     a.js("D.Store.put({...D.A().acc[arg], name: 'Carte Claire'});", cc)
     a.wait(400)
     pg.locator('button.ktile[aria-label^="Carte Claire"]').click()
@@ -2601,7 +2601,7 @@ def budgets_ordre(br, url):
 
 @test
 def regrouper_budgets(br, url):
-    """Trois budgets annuels sur la même catégorie « Vacances » (cas de Nicolas) : une dépense sans budget précis est déduite des trois. Budgets › « Regrouper » : un budget, une sous-catégorie par ancien budget, l'échéance rattachée suit sa ligne, la dépense à classer va dans le séjour choisi, chaque enveloppe n'est plus consommée que par ses dépenses ; la fiche et le + demandent « Pour quel séjour ? »."""
+    """Trois budgets annuels sur la même catégorie « Vacances » (cas réel) : une dépense sans budget précis est déduite des trois. Budgets › « Regrouper » : un budget, une sous-catégorie par ancien budget, l'échéance rattachée suit sa ligne, la dépense à classer va dans le séjour choisi, chaque enveloppe n'est plus consommée que par ses dépenses ; la fiche et le + demandent « Pour quel séjour ? »."""
     a = App(br, url)
     a.import_ic(FICTIF)
     pg = a.pg
@@ -2687,7 +2687,7 @@ def regrouper_budgets(br, url):
 
 @test
 def soldes_courants_ordre(br, url):
-    """Opérations d'un compte sur 12 mois, triées des plus anciennes aux plus récentes puis l'inverse : le solde « puis … » de chaque ligne = celui de la ligne d'avant + son montant, même avec plusieurs opérations prévues le même jour (cas du LDDS de Nicolas)."""
+    """Opérations d'un compte sur 12 mois, triées des plus anciennes aux plus récentes puis l'inverse : le solde « puis … » de chaque ligne = celui de la ligne d'avant + son montant, même avec plusieurs opérations prévues le même jour (cas réel d’un livret)."""
     a = App(br, url)
     a.import_ic(FICTIF)
     pg = a.pg
@@ -3962,7 +3962,7 @@ def cinquante_cinquante_date(br, url):
 
 @test
 def cinquante_cinquante_categories_choisies(br, url):
-    """v74 : aucune catégorie d'office pour les moitiés 50/50 ; Nicolas choisit celle de sa moitié et celle de la partenaire, chacune de son côté, et elles restent."""
+    """v74 : aucune catégorie d'office pour les moitiés 50/50 ; l'utilisateur choisit celle de sa moitié et celle de la partenaire, chacune de son côté, et elles restent."""
     a = App(br, url)
     a.import_ic(FICTIF)
     j = a.acc_id("Joint")

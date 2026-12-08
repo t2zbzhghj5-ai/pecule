@@ -290,7 +290,7 @@ def build(path):
 
 def build_echeances(path):
     """Petit fichier fictif : échéance toutes les 4 semaines (unité iCompta 1 = semaine) et échéance dont le montant
-    est porté par l'échéance elle-même (« useSumOfSplits » à 0, ligne de catégorie sans montant), comme chez Elliott."""
+    est porté par l'échéance elle-même (« useSumOfSplits » à 0, ligne de catégorie sans montant), comme chez un autre utilisateur."""
     f = Fixture(path)
     cour = f.account("Courant", "CheckingAccount")
     sport = f.category("Sport")
