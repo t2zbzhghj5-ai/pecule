@@ -46,13 +46,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        if self.path.split("?")[0] in ("/", "/index.html"):
-            html = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
+        # l'app est découpée en plusieurs fichiers (js/) : le point d'accroche est dans js/app.js
+        path = self.path.split("?")[0]
+        if path == "/js/app.js":
+            html = open(os.path.join(ROOT, "js", "app.js"), encoding="utf-8").read()
             mark = 'render(html`<${App} />`'
             assert mark in html, "point d'accroche introuvable"
             body = html.replace(mark, HOOK + mark, 1).encode("utf-8")
             self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Type", "text/javascript; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -4462,6 +4464,25 @@ def cloture_du_mois(br, url):
     a.js("D.NAV.tab('budgets')"); a.wait(300); a.js("D.NAV.tab('comptes')"); a.wait(500)
     check(pg.locator(".closecard").count() == 0, "la carte doit disparaître une fois tout décidé")
     a.no_errors("clôture du mois")
+    a.close()
+
+@test
+def decoupage_sans_conflit(br, url):
+    """v120 : l'app est découpée en scripts classiques qui partagent leurs déclarations. Une fonction déclarée en haut d'un fichier
+    devient une propriété de window : elle ne doit jamais porter le nom d'un objet du navigateur (cas de DataView, qui cassait l'import iCompta).
+    Chaque fichier de js/ est chargé par index.html, dans le même ordre que dans sw.js, et l'app démarre sans erreur."""
+    files = re.findall(r'<script defer src="\./js/([a-z0-9_-]+)\.js\?v=\d+"></script>', open(os.path.join(ROOT, "index.html"), encoding="utf-8").read())
+    check(files and sorted(files) == sorted(f[:-3] for f in os.listdir(os.path.join(ROOT, "js")) if f.endswith(".js")), "fichiers js/ non chargés : %s" % files)
+    sw = re.search(r"const JS = \[(.*?)\];", open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read())
+    check(sw and re.findall(r'"([a-z0-9_-]+)"', sw.group(1)) == files, "sw.js ne garde pas hors connexion les mêmes fichiers que index.html")
+    names = set()
+    for f in files:
+        names |= set(re.findall(r"^(?:async\s+)?(?:function\*?|class|const|let|var)\s+([A-Za-z_$][\w$]*)", open(os.path.join(ROOT, "js", f + ".js"), encoding="utf-8").read(), re.M))
+    a = App(br, url)
+    clash = a.pg.evaluate("ns => { const f = document.createElement('iframe'); document.body.appendChild(f); const g = f.contentWindow; const r = ns.filter(n => n in g); f.remove(); return r; }", sorted(names))
+    check(not clash, "noms déjà pris par le navigateur : %s" % clash)
+    check(len(names) > 500, "trop peu de déclarations trouvées (%d)" % len(names))
+    a.no_errors("démarrage de l'app découpée")
     a.close()
 
 # ---------------------------------------------------------------- lancement
