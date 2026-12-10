@@ -184,11 +184,11 @@ function half50Sum(d) {
   if (d.gone.length) out.push(d.gone.length === 1 ? "Dépense retirée : " + h50Lbl(d.gone[0]) : d.gone.length + " dépenses retirées");
   return out.join(" · ") || "Montants mis à jour";
 }
-/* v121 : message pour la partenaire, comme on lui écrirait (« ❤️❤️ My love, »), avec la date du virement.
+/* v121 : message pour la partenaire, comme on lui écrirait (« 💕 My love, »), avec la date du virement.
    Mise à jour (après un envoi, quelque chose a changé) : l'écart et les dépenses les plus récentes d'abord, les nouvelles marquées. */
 function half50Msg(h) {
   const mo = deN(MOIS[Number(h.k.slice(5)) - 1]), when = dayShort1(h.date), d = half50Diff(h), upd = !!d.s && d.s.sig !== h.sig;
-  const diff = upd ? r2(h.half - d.s.half) : 0, dtx = Math.abs(diff) > .004 ? ` (${fmt(diff, true)})` : "", fx = Math.abs(h.fixed) > .004, L = ["❤️❤️ My love,"];
+  const diff = upd ? r2(h.half - d.s.half) : 0, dtx = Math.abs(diff) > .004 ? ` (${fmt(diff, true)})` : "", fx = Math.abs(h.fixed) > .004, L = ["💕 My love,"];
   if (!h.items.length && !fx) return [...L, `Rien à partager en ${MOIS[Number(h.k.slice(5)) - 1]}, pas de virement.`].join("\n");
   if (fx) L.push(`Virement ${mo}${upd ? " mis à jour" : ""} : ${fmt(h.total)} le ${when}, dont 50/50 : ${fmt(h.half)}${dtx}`);
   else if (upd) L.push(`50/50 ${mo} mis à jour : ${fmt(h.half)}${dtx}, toujours le ${when}.`);

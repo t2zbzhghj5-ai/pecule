@@ -1076,7 +1076,7 @@ def cinquante_cinquante_parts_ajoutees(br, url):
     check([x[3] for x in h50(a, "2026-11")] == [-74, 74], "parts ajoutées gardées : %s" % h50(a, "2026-11"))
     h = a.js("const h = D.half50('2026-11'); return [h.half, h.fixed, h.total, D.half50Msg(h)];")
     check(h[:3] == [20, 54, 74], "message : montants %s" % h[:3])
-    check(h[3].startswith("❤️❤️ My love,\nVirement de novembre : 74,00") and "dont 50/50 : 20,00" in h[3] and h[3].endswith("Merci !"), "message : %r" % h[3])
+    check(h[3].startswith("💕 My love,\nVirement de novembre : 74,00") and "dont 50/50 : 20,00" in h[3] and h[3].endswith("Merci !"), "message : %r" % h[3])
     a.js("D.Store.put({...D.A().tx.tx_pa, amount: -60, splits: [{amount: -60, cat: null}]});")
     a.wait(600)
     check([x[3] for x in h50(a, "2026-11")] == [-84, 84], "après changement de la dépense : %s" % h50(a, "2026-11"))
@@ -2077,7 +2077,7 @@ def alerte_cinquante_cinquante(br, url):
     msg = pg.locator("#h50m").input_value().replace("\u202f", " ").replace("\xa0", " ")
     when = a.js("return D.dayShort1(D.halfDate('2026-11'));").replace("\u202f", " ").replace("\xa0", " ")
     want0 = ("Virement de novembre : %s € le %s, dont 50/50 : 40,00 €\n" % ("{:.2f}".format(fixed + 40).replace(".", ","), when)) if abs(fixed) > 0.004 else "50/50 de novembre : 40,00 €, à virer le %s.\n" % when
-    check(msg == "❤️❤️ My love,\n" + want0 + "· Restaurant, 12 nov. : 40 €\nMerci !", "message : %r" % msg)
+    check(msg == "💕 My love,\n" + want0 + "· Restaurant, 12 nov. : 40 €\nMerci !", "message : %r" % msg)
     pg.locator(".sheet .btn", has_text="C'est envoyé").click()
     a.wait(500)
     check(pg.locator("button.h50b").count() == 0 and a.js("return !!D.S().half50Sent['2026-11'];"), "après « C'est envoyé », le bandeau reste")
