@@ -48,7 +48,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 120;
+const APP_VERSION = 121;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -118,6 +118,7 @@ const NEWS = {
   118: ["Prévisions, « Et si… ? » : enlever une enveloppe de l'année (vacances…) à partir d'un mois à venir libère bien son argent : la courbe du compte remonte au lieu de baisser."],
   119: ["Petites retouches de textes : rien ne change dans tes comptes."],
   120: ["Rangement interne de l'app, pour des mises à jour plus sûres : rien ne change dans tes comptes."],
+  121: ["50/50 : le message à copier est plus personnel (« ❤️❤️ My love, »), avec la date du virement. Après un changement, il donne l'écart et liste les dépenses les plus récentes en premier, les nouvelles marquées."],
 };
 const KINDS = ["acc","tx","cat","sch","bud","bdg","rep","rule","per","pmv","grp","set","sim","bak"];
 const blank = () => Object.fromEntries(KINDS.map(k => [k, {}]));

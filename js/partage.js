@@ -184,14 +184,24 @@ function half50Sum(d) {
   if (d.gone.length) out.push(d.gone.length === 1 ? "Dépense retirée : " + h50Lbl(d.gone[0]) : d.gone.length + " dépenses retirées");
   return out.join(" · ") || "Montants mis à jour";
 }
+/* v121 : message pour la partenaire, comme on lui écrirait (« ❤️❤️ My love, »), avec la date du virement.
+   Mise à jour (après un envoi, quelque chose a changé) : l'écart et les dépenses les plus récentes d'abord, les nouvelles marquées. */
 function half50Msg(h) {
-  const mo = deN(MOIS[Number(h.k.slice(5)) - 1]), acc = accName(h.j), L = [];
-  if (Math.abs(h.fixed) > .004) L.push(`${acc} · virement ${mo} : ${fmt(h.total)}`, `dont 50/50 : ${fmt(h.half)}`);
-  else L.push(`${acc} · 50/50 ${mo} : ${fmt(h.half)}`);
-  const it = h.items.length > 4 ? [...h.items].sort((a, b) => b.half - a.half).slice(0, 3) : h.items;
-  for (const x of it) L.push(`${h50Lbl(x)} : ${h50Eur(x.half)}`);
-  if (h.items.length > 4) L.push(`+ ${h.items.length - 3} autres : ${h50Eur(r2(h.half - it.reduce((a, x) => a + x.half, 0)))}`);
-  if (!h.items.length) L.push("Plus aucune dépense partagée ce mois-ci.");
+  const mo = deN(MOIS[Number(h.k.slice(5)) - 1]), when = dayShort1(h.date), d = half50Diff(h), upd = !!d.s && d.s.sig !== h.sig;
+  const diff = upd ? r2(h.half - d.s.half) : 0, dtx = Math.abs(diff) > .004 ? ` (${fmt(diff, true)})` : "", fx = Math.abs(h.fixed) > .004, L = ["❤️❤️ My love,"];
+  if (!h.items.length && !fx) return [...L, `Rien à partager en ${MOIS[Number(h.k.slice(5)) - 1]}, pas de virement.`].join("\n");
+  if (fx) L.push(`Virement ${mo}${upd ? " mis à jour" : ""} : ${fmt(h.total)} le ${when}, dont 50/50 : ${fmt(h.half)}${dtx}`);
+  else if (upd) L.push(`50/50 ${mo} mis à jour : ${fmt(h.half)}${dtx}, toujours le ${when}.`);
+  else L.push(`50/50 ${mo} : ${fmt(h.half)}, à virer le ${when}.`);
+  const st = {}; for (const x of d.rows) st[x.key] = x.st;
+  const byDate = (a, b) => (a.date || "").localeCompare(b.date || "") || a.name.localeCompare(b.name);
+  let it = [...h.items];
+  if (upd) { it.sort((a, b) => byDate(b, a)); if (it.length > 4) it = it.slice(0, 3); }
+  else if (it.length > 4) it = it.sort((a, b) => b.half - a.half).slice(0, 3).sort(byDate);
+  for (const x of it) L.push(`· ${x.name}${x.date ? ", " + dayShort(x.date) : ""} : ${h50Eur(x.half)}${upd && st[x.key] === "new" ? " (nouveau)" : ""}`);
+  if (h.items.length > 4) L.push(`· et ${h.items.length - 3} autres : ${h50Eur(r2(h.half - it.reduce((a, x) => a + x.half, 0)))}`);
+  if (!h.items.length) L.push("Plus de dépense partagée ce mois-ci.");
+  L.push("Merci !");
   return L.join("\n");
 }
 function half50Sent(h) {

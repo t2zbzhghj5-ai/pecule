@@ -35,7 +35,7 @@ import fixture_icompta  # noqa: E402
 
 # ---------------------------------------------------------------- serveur (avec accès de test aux calculs)
 HOOK = ('window.__dbg = {A, S, Store, Hist, NAV, SHEET, occurrences, quickParse, balance, amtFor, accList, today, budgets, lineAt, cardNext, cardPending, '
-        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest, SIM, sims, simStale, simResult, simView, withView, simHyps, SIMPG, mainAcc, loanMonthly, prRatio, simSeries, fmt0, addMonths, simPoints, simStopDay, dayShort, fmt, SIMED, ETSI, etsiSet, etsiRow, simKey, prevPoints, lineName, normLine, periodsOf, dueDay, vacSeq, vacNext, datedLine, prMonth, supAt, PR_IDS, ymAdd, lineBudget};\n')
+        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest, SIM, sims, simStale, simResult, simView, withView, simHyps, SIMPG, mainAcc, loanMonthly, prRatio, simSeries, fmt0, addMonths, simPoints, simStopDay, dayShort, dayShort1, fmt, SIMED, ETSI, etsiSet, etsiRow, simKey, prevPoints, lineName, normLine, periodsOf, dueDay, vacSeq, vacNext, datedLine, prMonth, supAt, PR_IDS, ymAdd, lineBudget};\n')
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -1076,7 +1076,7 @@ def cinquante_cinquante_parts_ajoutees(br, url):
     check([x[3] for x in h50(a, "2026-11")] == [-74, 74], "parts ajoutées gardées : %s" % h50(a, "2026-11"))
     h = a.js("const h = D.half50('2026-11'); return [h.half, h.fixed, h.total, D.half50Msg(h)];")
     check(h[:3] == [20, 54, 74], "message : montants %s" % h[:3])
-    check("virement de novembre : 74,00" in h[3] and "dont 50/50 : 20,00" in h[3], "message : %r" % h[3])
+    check(h[3].startswith("❤️❤️ My love,\nVirement de novembre : 74,00") and "dont 50/50 : 20,00" in h[3] and h[3].endswith("Merci !"), "message : %r" % h[3])
     a.js("D.Store.put({...D.A().tx.tx_pa, amount: -60, splits: [{amount: -60, cat: null}]});")
     a.wait(600)
     check([x[3] for x in h50(a, "2026-11")] == [-84, 84], "après changement de la dépense : %s" % h50(a, "2026-11"))
@@ -2075,8 +2075,9 @@ def alerte_cinquante_cinquante(br, url):
     a.wait(500)
     fixed = a.js("return D.half50('2026-11').fixed;")
     msg = pg.locator("#h50m").input_value().replace("\u202f", " ").replace("\xa0", " ")
-    want0 = ("Joint · virement de novembre : %s €\ndont 50/50 : 40,00 €\n" % ("{:.2f}".format(fixed + 40).replace(".", ","))) if abs(fixed) > 0.004 else "Joint · 50/50 de novembre : 40,00 €\n"
-    check(msg == want0 + "Restaurant 12 nov. : 40 €", "message : %r" % msg)
+    when = a.js("return D.dayShort1(D.halfDate('2026-11'));").replace("\u202f", " ").replace("\xa0", " ")
+    want0 = ("Virement de novembre : %s € le %s, dont 50/50 : 40,00 €\n" % ("{:.2f}".format(fixed + 40).replace(".", ","), when)) if abs(fixed) > 0.004 else "50/50 de novembre : 40,00 €, à virer le %s.\n" % when
+    check(msg == "❤️❤️ My love,\n" + want0 + "· Restaurant, 12 nov. : 40 €\nMerci !", "message : %r" % msg)
     pg.locator(".sheet .btn", has_text="C'est envoyé").click()
     a.wait(500)
     check(pg.locator("button.h50b").count() == 0 and a.js("return !!D.S().half50Sent['2026-11'];"), "après « C'est envoyé », le bandeau reste")
@@ -2090,14 +2091,14 @@ def alerte_cinquante_cinquante(br, url):
     sh = pg.locator(".sheet").inner_text().replace("\u202f", " ").replace("\xa0", " ")
     check("Dernier envoi" in sh and "40,00" in sh and "Nouveau" in sh, "détail : %s" % sh[:300])
     msg = pg.locator("#h50m").input_value().replace("\u202f", " ").replace("\xa0", " ")
-    check(msg.endswith("Restaurant 12 nov. : 40 €\nCinéma 20 nov. : 25 €") and ("65,00 €" in msg), "message après ajout : %r" % msg)
+    check(msg.endswith("· Cinéma, 20 nov. : 25 € (nouveau)\n· Restaurant, 12 nov. : 40 €\nMerci !") and "mis à jour" in msg and "65,00 €" in msg and "+25,00" in msg and "toujours le" in msg, "message après ajout : %r" % msg)
     # copier : le presse-papiers reçoit le texte (modifié à la main)
     pg.context.grant_permissions(["clipboard-read", "clipboard-write"])
     pg.locator("#h50m").fill("Coucou !\n" + msg)
     pg.locator(".sheet .btn.pri", has_text="Copier le message").click()
     a.wait(400)
     clip = pg.evaluate("navigator.clipboard.readText()")
-    check(clip.startswith("Coucou !") and "Cinéma 20 nov." in clip, "presse-papiers : %r" % clip[:80])
+    check(clip.startswith("Coucou !") and "Cinéma, 20 nov." in clip, "presse-papiers : %r" % clip[:80])
     a.js("D.SHEET.close();")
     a.wait(300)
     check(pg.locator("button.h50b").count() == 1, "« Copier » ne doit pas ranger le bandeau")
