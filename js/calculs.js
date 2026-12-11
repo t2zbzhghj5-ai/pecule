@@ -290,11 +290,27 @@ function skipOcc(o) {
 const IC_CATS = [], IC_KEEP = [], IC_MAP = {};
 async function migrateIcompta() {}
 async function importIcompta() {}
+/* v123 : une seule fois, catégories ajoutées à la demande, sur un seul Pécule (reconnu à ses comptes courant et joint).
+   Seulement créées si aucune catégorie ne porte déjà ce nom ; aucune opération ni échéance n'est modifiée. */
+const CAT_ADD = {accs: ["acc_ic_compte-courant_1a7c", "acc_ic_compte-joint_1d30"], cats: [
+  ["Impôts et taxes", "receipt", "#5B6B8C", "dep"], ["Sport et loisirs", "sport", "#13A38A", "dep"], ["Vêtements", "shirt", "#E3579A", "dep"],
+  ["Équipement / high-tech", "bag", "#7B61FF", "dep"], ["Coiffeur / soins", "scissors", "#D2486E", "dep"], ["Dons", "heart", "#F0A52E", "dep"],
+  ["Remboursements", "euro", "#3BA55C", "rev"]]};
+async function catAddMigrate() {
+  const D = A(), st = S(); if (!st || st.catAdd123) return;
+  if (CAT_ADD.accs.every(id => D.acc[id])) {
+    const have = new Set(Object.values(D.cat).map(c => norm(c.name).trim())), tops = Object.values(D.cat).filter(c => !c.parent);
+    let o = Math.max(0, ...tops.map(c => c.order || 0)); const ops = [];
+    for (const [name, icon, color, type] of CAT_ADD.cats) if (!have.has(norm(name))) ops.push(["put", {k: "cat", id: uid("cat"), name, icon, color, type, parent: null, order: ++o}]);
+    ops.push(["put", {...S(), k: "set", id: "set_main", catAdd123: true}]); await Store.bulk(ops);
+  } else await Store.put({...st, k: "set", id: "set_main", catAdd123: true});
+}
 async function autoRun() {
   if (!S().start) return;
   await importIcompta();
   await migrateIcompta();
   await migrateBudgets();
+  await catAddMigrate();
   try { if (await makeBackup(false)) console.log("sauvegarde mensuelle créée"); } catch {}
   const due = dueNow().filter(o => o.kind === "sch" && A().sch[o.sch]?.auto);
   for (const o of due) validateOcc(o);
