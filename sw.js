@@ -1,5 +1,5 @@
 /* Pécule : fonctionnement hors connexion. Les données ne passent jamais par ici (elles sont dans le stockage de l'appareil). */
-const CACHE = "pecule-v123";
+const CACHE = "pecule-v124";
 /* L'app est découpée en plusieurs fichiers (js/ et css/), demandés avec ?v=<version> : une nouvelle version a de nouvelles adresses,
    jamais un mélange d'ancien et de nouveau code. Ajouter ici tout nouveau fichier de js/. */
 const V = CACHE.slice(CACHE.lastIndexOf("v") + 1);

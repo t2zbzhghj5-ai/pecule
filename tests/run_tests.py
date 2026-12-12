@@ -35,7 +35,7 @@ import fixture_icompta  # noqa: E402
 
 # ---------------------------------------------------------------- serveur (avec accès de test aux calculs)
 HOOK = ('window.__dbg = {A, S, Store, Hist, NAV, SHEET, occurrences, quickParse, balance, amtFor, accList, today, budgets, lineAt, cardNext, cardPending, '
-        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest, SIM, sims, simStale, simResult, simView, withView, simHyps, SIMPG, mainAcc, loanMonthly, prRatio, simSeries, fmt0, addMonths, simPoints, simStopDay, dayShort, dayShort1, fmt, SIMED, ETSI, etsiSet, etsiRow, simKey, prevPoints, lineName, normLine, periodsOf, dueDay, vacSeq, vacNext, datedLine, prMonth, supAt, PR_IDS, ymAdd, lineBudget};\n')
+        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest, SIM, sims, simStale, simResult, simView, withView, simHyps, SIMPG, mainAcc, loanMonthly, prRatio, simSeries, fmt0, addMonths, simPoints, simStopDay, dayShort, dayShort1, fmt, SIMED, ETSI, etsiSet, etsiRow, simKey, prevPoints, lineName, normLine, periodsOf, dueDay, vacSeq, vacNext, datedLine, prMonth, supAt, PR_IDS, ymAdd, lineBudget, accBuckets};\n')
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -1494,6 +1494,7 @@ def valider_supprimer_annuler(br, url):
     t = a.js("return Object.values(D.A().tx).find(t => t.account === arg && t.st === 'saisie' && t.name === 'Frais bancaires');", c)
     check(t, "opération « Frais bancaires » à valider introuvable")
     a.pick("Courant")
+    a.js("D.NAV.push({v: 'acc', id: arg});", c); a.wait(500)  # v124 : les opérations sont sur la page du compte
     a.pg.locator("main .row:has-text('Frais bancaires') [aria-label^='Statut']").first.click()
     a.wait(500)
     v1 = a.js("return D.balance(arg, {cleared: true});", c)
@@ -1739,6 +1740,7 @@ def valider_virement(br, url):
     check(t and t.get("st") == "saisie" and t.get("st2") == "saisie", "virement de test : %s" % t)
     vc, vj = a.js("return D.balance(arg, {cleared: true, upTo: '2026-11-30'});", c), a.js("return D.balance(arg, {cleared: true, upTo: '2026-11-30'});", j)
     a.pick("Joint")
+    a.js("D.NAV.push({v: 'acc', id: D.mainAcc()});"); a.wait(500)  # v124 : les opérations sont sur la page du compte
     a.pg.locator("main .row").filter(has_text="Virement").filter(has_text="29").first.locator("[aria-label^='Statut']").click()
     a.wait(500)
     t2 = a.js("return D.A().tx[arg];", t["id"])
@@ -2713,8 +2715,8 @@ def soldes_courants_ordre(br, url):
 
 
 @test
-def accueil_a_valider_solde(br, url):
-    """Accueil, « À valider » : chaque opération en retard affiche le solde « puis … », du solde validé à la dernière, qui s'enchaîne avec les suivantes."""
+def accueil_a_valider_lien(br, url):
+    """v124 (maquette A « accueil sans opérations ») : plus de liste d'opérations sur l'accueil ; « N à valider › » sous le solde validé = « À valider » de la page du compte, et y mène ; rien quand tout est validé."""
     a = App(br, url)
     a.import_ic(FICTIF)
     pg = a.pg
@@ -2724,24 +2726,18 @@ def accueil_a_valider_solde(br, url):
       D.Store.put({k: 'tx', id: 'tx_t_av1', account: arg, date: D.addDays(t, -6), name: 'Cantine test', amount: -45, splits: [{amount: -45, cat: null}], st: 'saisie'});
       D.Store.put({k: 'tx', id: 'tx_t_av2', account: arg, date: D.addDays(t, -2), name: 'Boulangerie test', amount: -12.5, splits: [{amount: -12.5, cat: null}], st: 'saisie'});""", j)
     a.wait(600)
-    num = lambda x: float(x.replace("puis", "").replace("\u202f", "").replace("\xa0", "").replace(" ", "").replace("€", "").replace("−", "-").replace("+", "").replace(",", "."))
-    groups = a.js("""const out = [];
-      for (const g of document.querySelectorAll('main .fgh')) { const c = g.nextElementSibling; if (!c) continue;
-        out.push([g.textContent.trim(), [...c.querySelectorAll('.amt')].map(s => [s.childNodes[0].textContent, s.querySelector('small')?.textContent || null])]); }
-      return out;""")
-    names = [g[0] for g in groups]
-    check("À valider" in names, "groupe À valider absent : %r" % names)
-    gi = names.index("À valider")
-    rows = groups[gi][1]
-    check(len(rows) >= 2 and all(r[1] and r[1].startswith("puis") for r in rows), "À valider sans solde : %r" % rows)
-    r = a.js("return D.balance(arg, {cleared: true});", j)
-    for amt, run in rows:
-        r = round(r + num(amt), 2)
-        check(near(num(run), r), "À valider : %s puis %s (attendu %.2f)" % (amt, run, r))
-    if gi + 1 < len(groups) and groups[gi + 1][1]:
-        amt, run = groups[gi + 1][1][0]
-        check(run and near(num(run), round(r + num(amt), 2)), "la suite ne s'enchaîne pas : %s puis %s après %.2f" % (amt, run, r))
-    a.no_errors("accueil, solde des opérations à valider")
+    check(pg.locator("main .dops").count() == 0 and pg.locator("main", has_text="Ce qui arrive").count() == 0, "liste « Ce qui arrive » encore sur l'accueil")
+    n = a.js("return D.accBuckets(D.A().acc[arg]).pend.length;", j)
+    lien = pg.locator("main .kval")
+    check(n >= 2 and lien.count() == 1 and lien.inner_text().strip() == "%d à valider ›" % n, "lien à valider : %r (attendu %d)" % (lien.inner_text() if lien.count() else None, n))
+    lien.click(); a.wait(500)
+    check(pg.locator("main .sec-h h2", has_text="À valider").count() == 1, "le lien n'ouvre pas la page du compte")
+    a.js("D.NAV.tab('comptes')"); a.wait(300)
+    a.js("""const ids = D.accBuckets(D.A().acc[arg]).pend.filter(o => !o.virtual).map(o => o.id);
+      return D.Store.bulk(ids.map(id => ['put', {...D.A().tx[id], st: 'pointee'}]));""", j); a.wait(400)
+    if a.js("return D.accBuckets(D.A().acc[arg]).pend.length;", j) == 0:
+        check(pg.locator("main .kval").count() == 0, "lien encore là alors que tout est validé")
+    a.no_errors("accueil, lien à valider")
     a.close()
 
 
@@ -2945,7 +2941,7 @@ def echeance_fiche(br, url):
 
 @test
 def accueil_retouches(br, url):
-    """v84 (maquette A) : pastille du compte à sa couleur ; « Validées » en bouton ; légende ; la date une seule fois par jour ; « prévue » n'est plus écrit ; budget pas encore commencé avec son montant."""
+    """v84 (maquette A) : pastille du compte à sa couleur ; budget pas encore commencé avec son montant. v124 : plus de liste d'opérations, budgets en grille."""
     a = App(br, url)
     a.import_ic(FICTIF)
     pg = a.pg
@@ -2959,22 +2955,9 @@ def accueil_retouches(br, url):
     check("tinted p-" in pill.get_attribute("class"), "pastille du compte sans sa couleur : %s" % pill.get_attribute("class"))
     soon = pg.locator(".bpill", has_text="Sorties")
     check(soon.count() == 1 and "300" in soon.inner_text() and "à partir du" in soon.inner_text(), "budget à venir sans montant : %s" % (soon.inner_text() if soon.count() else None))
-    check(pg.locator(".dops", has_text="Afficher les validées").count() == 0, "« Afficher les validées » encore là")
-    val = pg.locator(".dops .sec-h button", has_text="Validées")
-    check(val.count() == 1 and val.get_attribute("aria-pressed") == "false", "bouton « Validées » absent")
-    leg = pg.locator(".dops .dleg")
-    check(leg.count() == 1 and "prévue" in leg.inner_text() and "à valider" in leg.inner_text(), "légende absente")
-    rows = pg.evaluate("""() => [...document.querySelectorAll('.dops .card.flat')].map(c => [...c.querySelectorAll(':scope > .row')].map(r => ({cls: r.className, b: r.querySelector('.dcol b')?.innerText || null, sr: r.querySelector('.dcol .sr')?.innerText || null, t2: r.querySelector('.t2').innerText})))""")
-    flat = [r for g in rows for r in g]
-    check(any("sd" in r["cls"].split() for r in flat), "aucune ligne du même jour : %s" % flat)
-    for g in rows:
-        for k, r in enumerate(g):
-            sd = "sd" in r["cls"].split()
-            check(sd == (r["b"] is None), "date affichée ou manquante à tort : %s" % r)
-            check(not sd or (r["sr"] and k > 0), "ligne du même jour sans date lisible : %s" % r)
-    check(not any(r["t2"].startswith("prévue") for r in flat), "« prévue » encore écrit : %s" % [r["t2"] for r in flat])
-    val.click(); a.wait(300)
-    check(val.get_attribute("aria-pressed") == "true" and pg.locator(".dops .fgh", has_text="Validées depuis").count() == 1, "« Validées » n'affiche pas les validées")
+    check(pg.locator(".dops").count() == 0, "liste d'opérations encore sur l'accueil (v124)")
+    grid = pg.locator("main .bgrid2")
+    check(grid.count() == 1 and pg.locator("main .hscroll .bpill").count() == 0, "budgets de l'accueil pas en grille")
     a.no_errors("accueil retouches")
     a.close()
 
@@ -3190,9 +3173,9 @@ def valider_echeance(br, url):
     a.import_ic(FICTIF)
     p0 = a.projected(DATES)
     a.pick("Joint")
-    a.pg.select_option("main select", label="3 mois")
-    a.wait(500)
-    row = a.pg.locator("main .row").filter(has_text="Loyer").filter(has_text="5").first
+    a.js("D.NAV.push({v: 'acc', id: D.mainAcc()});"); a.wait(500)  # v124 : les opérations sont sur la page du compte (liste complète par la loupe)
+    a.pg.click('[aria-label="Rechercher dans les opérations"]'); a.wait(600)
+    row = a.pg.locator("main .row").filter(has_text="Loyer").filter(has_text="prévue").last  # liste du plus récent au plus ancien : la dernière est le 5 déc.
     row.locator("[aria-label=\"Valider l'échéance\"]").click()
     a.wait(800)
     if a.pg.locator(".sheet").count():

@@ -1131,7 +1131,7 @@ function BudgetCursors({id, cardIds, card}) {
   </div>`;
   const rest = r2(rows.filter(r => !r.soon).reduce((s2, r) => s2 + Math.max(0, r.tot - r.act), 0));
   if (card) return html`<section><div class="sec-h" style="align-items:center"><h2 style="display:flex;align-items:center;gap:8px">Budgets</h2><button class="link" style="font-size:14px" onClick=${() => NAV.tab("budgets")}>Tout voir</button></div>
-    <div class="hscroll">${rows.map(r => { const c = `color-mix(in srgb, ${r.col} var(--bmix), white)`, over = r.act > r.tot, left = r2(r.tot - r.act), done = !over && !r.soon && left < 0.005, pct = Math.min(1, r.act / r.tot);
+    <div class="bgrid2">${rows.map(r => { const c = `color-mix(in srgb, ${r.col} var(--bmix), white)`, over = r.act > r.tot, left = r2(r.tot - r.act), done = !over && !r.soon && left < 0.005, pct = Math.min(1, r.act / r.tot);
       const when = r.soon ? "" : bdgWhen(r.ls, over ? "over" : done ? "done" : "");
       return html`<button class=${"bpill pc p-" + pfam(r.col)} onClick=${() => NAV.push({v: "budget", id: r.bd.id})} aria-label=${r.bd.name + " : " + (r.soon ? "commence le " + dayShort(r.soon) : (over ? "dépassé de " + fmt(-left) : done ? "épuisé" : "reste " + fmt(left)) + (when ? ", " + when : ""))}>
         <span class="bpn" style="display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;width:100%"><span style="overflow:hidden;text-overflow:ellipsis">${r.bd.name}</span></span>
@@ -1213,8 +1213,8 @@ const GUIDE = [
   {id: "acc", icon: "home", title: "L'accueil", hint: "Ce que tu peux dépenser, d'un coup d'œil", min: 2, steps: [
     ["Choisis un compte", "Touche le nom du compte en haut. Les cartes à débit différé sont rangées sous leur compte, avec leur date de débit.", [["pill", "Compte courant ⌄"]]],
     ["Lis le restant", "« Tu peux encore dépenser » : ce qu'il te restera à la date choisie, une fois passées les opérations prévues et le reste des budgets. Touche « jusqu'au … » pour changer la date.", [["small", "Tu peux encore dépenser"], ["big", "50,41 €"], ["small", "jusqu'au 24 nov."]]],
-    ["Surveille ce qui reste à valider", "Dans « Ce qui arrive », le groupe « À valider » liste les opérations pas encore pointées. Touche le petit rond pour valider : la ligne disparaît. « Afficher les validées » les remet.", [["row", "4|Pharmacie|−18,60 €"]]],
-    ["Regarde ce qui arrive", "Ensuite : cette semaine, plus tard dans le mois, puis les mois suivants (1 à 12 mois). Sous chaque montant, le solde après l'opération.", [["row", "18|Orange|−20,99 €"], ["small", "puis 91,41 €"]]]]},
+    ["Surveille ce qui reste à valider", "Sous « Solde validé », « 3 à valider › » apparaît quand des opérations ne sont pas encore pointées. Touche-le : la page du compte s'ouvre, « À valider » en haut. Touche le petit rond pour valider.", [["small", "3 à valider ›"], ["row", "4|Pharmacie|−18,60 €"]]],
+    ["Tes budgets d'un coup d'œil", "Dessous, une vignette par budget : ce qui reste et le mois. Touche-en une pour l'ouvrir ; « Tout voir » mène à l'onglet Budgets. Les opérations à venir sont sur la page du compte.", [["bar", "Cash / Retrait|84|24,31 €"]]]]},
   {id: "add", icon: "plus", title: "Saisir", hint: "Le gros bouton +, tout sur une page", min: 2, steps: [
     ["Touche le gros +", "Au centre du menu. En haut, choisis Dépense, Revenu ou Virement.", [["chips", "Dépense|Revenu|Virement"]]],
     ["Tape le montant", "Le montant s'écrit en grand. Tu peux taper un calcul : 40 + 2,10.", [["small", "Montant"], ["big", "12,50 €"]]],
@@ -1312,6 +1312,8 @@ function Glance() {
       </div></section>`; }
   /* Débit différé des cartes du compte (maquette F) : à la place de l'ancienne « Prochaine rentrée » */
   const cards = kidsOf(accList(), id).filter(c => c.type === "carte");
+  /* v124 (maquette A « accueil sans opérations ») : les opérations restent sur la page du compte ; l'accueil dit seulement combien attendent */
+  const nPend = accBuckets(a).pend.length;
   /* Maquette K : une tuile par carte, à côté du solde validé, avec le nom exact de la carte */
   /* Maquette R : le restant dans un bloc jaune (rose s'il passe sous zéro), puis des tuiles pastel */
   return html`<section style="display:flex;flex-direction:column;gap:10px;padding-top:2px">
@@ -1321,7 +1323,7 @@ function Glance() {
       <button class="rb-pill" onClick=${() => SHEET.open({type: "reset", id})} aria-label=${"Restant calculé jusqu'au " + dayShort(g.pe) + ", toucher pour changer la date"}>jusqu'au ${dayShort(g.pe)}<${Ic} n="edit" s=${13} /></button>
     </div>
     <div class=${"ktiles" + (cards.length > 2 ? " many" : "")} style=${cards.length && cards.length <= 2 ? "grid-template-columns:1.15fr" + " 1fr".repeat(cards.length) : ""}>
-      <div class="tile ktile pc p-sky"><div class="l">Solde validé</div><div class="v" style=${g.b < 0 ? "color:var(--neg)" : ""}>${fmt(g.b)}</div><div class="s">à la banque</div></div>
+      <div class="tile ktile pc p-sky"><div class="l">Solde validé</div><div class="v" style=${g.b < 0 ? "color:var(--neg)" : ""}>${fmt(g.b)}</div><div class="s">à la banque</div>${nPend > 0 && html`<button class="kval" onClick=${() => NAV.push({v: "acc", id})} aria-label=${nPend + (nPend > 1 ? " opérations" : " opération") + " à valider, ouvrir le compte"}>${nPend} à valider ›</button>`}</div>
       ${cards.map((c, i) => { const n = cardNext(c);
         return html`<button class=${"tile ktile dtile pc p-" + CARD_FAMS[i % CARD_FAMS.length]} onClick=${() => Store.put({...S(), k: "set", id: "set_main", mainAcc: c.id})} aria-label=${c.name + " : " + (n ? "débit de " + fmt(n.amt) + " le " + dayShort(n.date) : "rien à débiter") + ". Ouvrir la carte"}>
           <div class="l kname">${c.name}</div><div class="v">${n ? fmt(-n.amt) : "—"}</div><div class="s">${n ? "débit le " + dayShort(n.date) : "rien à débiter"}</div></button>`; })}
@@ -1388,51 +1390,12 @@ function Accounts() {
   const main = mainAcc();
   return html`
     <header class="top" style="align-items:center;gap:8px"><span style="display:flex;align-items:center;gap:6px;min-width:0;flex:1"><${AccPill} tint /></span><span class="muted" style="font-size:13px;font-weight:500;white-space:nowrap">${(d => d.charAt(0).toUpperCase() + d.slice(1))(P(today()).toLocaleDateString("fr-FR", {weekday: "short", day: "numeric", month: "short"}))}</span><button class="hbtn" style="width:40px;height:40px;font-size:18px;font-weight:700;flex:none" aria-label="Guide de Pécule" onClick=${() => NAV.push({v: "guide"})}>?</button></header>
-    <main class="scr wide dash" style="gap:20px">
-      <div class="dash-full"><${UpdBanner} /><${BackupNudge} /><${DataNudge} /><${Half50Banner} /><${CloseCard} /><${RestBanners} /></div>
-      <div class="dash-l"><${Glance} />
-      ${main && html`<${GlanceBudgets} />`}</div>
-      <div class="dash-r">${main && html`<${DashOps} id=${main} key=${main} />`}
-      ${!main && html`<div class="card"><div class="empty"><b>Aucun compte</b><button class="link" onClick=${() => SHEET.open({type:"acc"})}>+ Ajouter un compte</button></div></div>`}</div>
+    <main class="scr home" style="gap:20px">
+      <div><${UpdBanner} /><${BackupNudge} /><${DataNudge} /><${Half50Banner} /><${CloseCard} /><${RestBanners} /></div>
+      <${Glance} />
+      ${main && html`<${GlanceBudgets} />`}
+      ${!main && html`<div class="card"><div class="empty"><b>Aucun compte</b><button class="link" onClick=${() => SHEET.open({type:"acc"})}>+ Ajouter un compte</button></div></div>`}
     </main>`;
-}
-/* Opérations du compte sous le tableau de bord, sur une période au choix (1 mois par défaut) */
-function DashOps({id}) {
-  const sp = S().dashSpan || "m1", n = Number(sp.slice(1)) || 1, t = today();
-  const [past, setPast] = useState(false);
-  const from = accPeriod(A().acc[id])[0], to = eom(ymAdd(ym(t), n - 1));
-  const isVal = x => ["pointee", "verrouillee"].includes(sideSt(x, id));
-  const all = (idx()[id] || []).map(([x]) => x).filter(x => sideSt(x, id) !== "annulee");
-  const planned = S().hidePlanned ? [] : occurrences(to).filter(o => o.date <= to && sides(o).some(([x]) => x === id));
-  const asc = l => sortTx(l, "dd", id).reverse();
-  /* « En cours » comme dans iCompta : tout ce qui n'est pas validé ; les validées seulement sur demande */
-  const eD = x => grpD(x, id);
-  const pend0 = asc([...planned.filter(o => eD(o) < t), ...all.filter(x => eD(x) < t && !isVal(x))]);
-  const up0 = asc([...planned.filter(o => eD(o) >= t), ...all.filter(x => eD(x) >= t && x.date <= to && !isVal(x))]);
-  /* v93 : regroupements faits à la main ; une part déjà validée reste avec celles qui attendent */
-  const pull = grpPull([...pend0, ...up0], all, id, isVal), pS = new Set(pull.map(x => x.id));
-  const pendR = pull.length ? asc([...pend0, ...pull.filter(x => eD(x) < t)]) : pend0;
-  const pend = grpFold(pendR, id, false), up = grpFold(pull.length ? asc([...up0, ...pull.filter(x => eD(x) >= t)]) : up0, id, false);
-  const done = grpFold(asc(all.filter(x => isVal(x) && x.date >= from && x.date <= to && !pS.has(x.id))), id, false);
-  const run = (S().runMode || "all") !== "none" ? runBal(id, to) : null;
-  /* « À valider » : le solde part du solde validé et ajoute chaque opération en retard, la plus ancienne d'abord ; la dernière donne le solde d'où repartent les suivantes */
-  const runV = {}; if (run) { let r = balance(id, {cleared: true}); for (const x of pendR) { if (!isVal(x)) r += amtFor(x, id); runV[x.id] = r2(r); } }
-  const sun = addDays(t, (7 - P(t).getDay()) % 7);
-  const G = [];
-  if (past) G.push({k: "p", l: "Validées depuis le " + dayShort(from), x: done});
-  if (pend.length) G.push({k: "v", l: "À valider", x: pend});
-  for (const x of up) { const k = x.date <= sun ? "w" : ym(x.date) === ym(t) ? "m" : ym(x.date); let g = G.find(y => y.k === k);
-    if (!g) G.push(g = {k, l: k === "w" ? "Cette semaine" : k === "m" ? "Plus tard en " + MOIS[Number(ym(t).slice(5)) - 1] : monthLabel(k), x: []}); g.x.push(x); }
-  /* v84 (maquette A) : « Validées » en bouton, légende des pictogrammes, la date une seule fois par jour, noms en entier, « prévue » dit par le pictogramme */
-  return html`<section class="dops">
-    <div class="sec-h" style="align-items:center"><h2 style="display:flex;align-items:center;gap:8px">Ce qui arrive</h2>
-      <span style="display:flex;align-items:center;gap:8px;flex:none"><button class=${"chip-s" + (past ? " on" : "")} aria-pressed=${past} onClick=${() => setPast(!past)}>Validées</button>
-      <select aria-label="Jusqu'où afficher les opérations" value=${sp} onChange=${e => Store.put({...S(), k: "set", id: "set_main", dashSpan: e.target.value})} style="width:auto;min-height:34px;height:34px;padding:0 26px 0 10px;font-size:13px;font-weight:700;border-radius:10px">
-        <option value="m1">1 mois</option><option value="m3">3 mois</option><option value="m6">6 mois</option><option value="m9">9 mois</option><option value="m12">12 mois</option></select></span></div>
-    ${G.some(g => g.x.length) && html`<div class="dleg"><span><${StIcon} s="prevue" />prévue</span><span><${StIcon} s="saisie" />à valider</span></div>`}
-    ${G.length ? G.map(g => html`<div style="margin-bottom:14px"><div class="fgh">${g.l}</div><div class="card flat">${g.x.length ? g.x.map((x, i) => { const sd = i > 0 && g.x[i - 1].date === x.date;
-      return html`<${ListLine} key=${x.id} t=${x} a=${id} dateCol=${g.k === "v" || g.k === "p" ? "m" : true} sameDay=${sd} noPv cls=${i === 0 ? "" : sd ? "sd" : "nd"} run=${run && g.k !== "p" ? (g.k === "v" ? runV : run)[(x.last || x).id] ?? null : null} />`; }) : html`<div class="empty">Aucune opération validée depuis le ${dayShort(from)}.</div>`}</div></div>`) : html`<div class="card"><div class="empty"><b>Rien de prévu sur la période</b></div></div>`}
-  </section>`;
 }
 /* Les points de Prévisions : le solde à la fin de chaque période du compte (ex. le 24, veille de la paie), N périodes.
    Partagé avec Simuler (v108) pour que les deux donnent exactement les mêmes chiffres. aa : le compte, ou une copie avec une autre fin de période. */

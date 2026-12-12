@@ -787,3 +787,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .ccr-sel{margin-left:38px}
 .ccr-c .chip:not(.on){border:1.5px solid var(--line)}
 .prow svg{color:var(--pi)}
+/* v124 : accueil, vignettes de budget en grille et « N à valider › » sous le solde validé */
+.bgrid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.bgrid2 .bpill{width:auto;min-width:0}
+.kval{display:inline-flex;align-items:center;margin-top:6px;border:0;border-radius:10px;padding:4px 9px;min-height:28px;background:var(--aov);color:var(--pi);font-size:12.5px;font-weight:700;white-space:nowrap}
+@media (min-width: 1000px){.bgrid2{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}}
+.ktiles .dtile{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
