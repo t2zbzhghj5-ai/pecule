@@ -793,20 +793,22 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 @media (min-width: 1000px){.bgrid2{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}}
 .ktiles .dtile{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
 /* v125 (maquette A « les bulles ») : restant dans un grand cercle, solde et cartes en pilules, budgets en bulles */
-.rblock.rround{background:none;padding:0;align-items:center;text-align:center;align-self:center;position:relative;width:236px;height:236px;border-radius:50%}
+.rblock.rround{background:none;padding:0;align-items:center;text-align:center;align-self:center;position:relative;width:192px;height:192px;border-radius:50%}
 .rround .rr-ring{position:absolute;inset:0;width:100%;height:100%}
 .rround .rr-bg{fill:var(--p-butter)}.rround.neg .rr-bg{fill:var(--p-rose)}
 .rround .rr-tr,.rround .rr-on{fill:none;stroke-width:8}.rround .rr-tr{stroke:var(--track)}
 .rround .rr-on{stroke:var(--pi-butter);stroke-linecap:round;opacity:.55}.rround.neg .rr-on{stroke:var(--pi-rose)}
-.rround .rr-in{position:absolute;inset:18px;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.rround .rb-l{font-size:14px;font-weight:600}
+.rround .rr-in{position:absolute;inset:12px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.rround .rb-l{font-size:12px;font-weight:600;white-space:nowrap}
 .rround .rb-big{margin-top:2px;line-height:1.1;white-space:nowrap}
-.rround .rb-pill{margin-top:8px;min-height:32px;border-radius:16px;font-size:13px;padding:0 12px}
-.ktiles.kpills{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.kpills .ktile{border-radius:38px;min-height:76px;padding:10px 22px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
-.kpills:not(.two) .ktile:first-child{grid-column:1/-1}
-.kpills .ktile .v{font-size:20px}
-.kpills .kval{margin-top:2px;padding:2px 0;min-height:24px;background:none}
+.rround .rb-pill{margin-top:5px;min-height:28px;border-radius:14px;font-size:11px;padding:0 7px;white-space:nowrap}
+.ktiles.kpills{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.ktiles.kpills.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.kpills.n1 .ktile{grid-column:2}
+.kpills .ktile{border-radius:39px;min-height:78px;padding:8px 8px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:0}
+.kpills .ktile .l,.kpills .ktile .l.kname{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:unset;font-size:12px}
+.kpills .ktile .v{font-size:16px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.kpills .ktile .s{font-size:11px;white-space:nowrap}
+.kpills .kval{margin-top:1px;padding:2px 0;min-height:24px;background:none;font-size:11.5px}
 .bgrid2.bbubs{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 6px}
 .bbubs .bpill{background:none;padding:0;border-radius:0;align-items:center;text-align:center;gap:3px;width:auto;min-width:0}
 .bbubs .bb-c{position:relative;display:block;width:96px;height:96px;flex:none}

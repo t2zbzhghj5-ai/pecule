@@ -1318,9 +1318,10 @@ function Glance() {
   const nPend = accBuckets(a).pend.length;
   /* Maquette K : une tuile par carte, à côté du solde validé, avec le nom exact de la carte */
   /* Maquette R : le restant dans un bloc jaune (rose s'il passe sous zéro), puis des tuiles pastel */
-  /* v125 (maquette A « les bulles ») : le restant dans un grand cercle, l'anneau = les jours qui restent jusqu'à la fin du restant ; solde et cartes en pilules */
+  /* v126 (maquette C « le trio ») : cercle de 192 px, solde et cartes en pilules égales sur une ligne (3 par ligne au plus)
+     v125 (maquette A « les bulles ») : le restant dans un grand cercle, l'anneau = les jours qui restent jusqu'à la fin du restant ; solde et cartes en pilules */
   const [ps0] = accPeriod(a), dLeft = Math.max(0, daysBetween(t, g.pe)), dTot = Math.max(1, daysBetween(ps0 < g.pe ? ps0 : t, g.pe) + 1), dFrac = Math.min(1, dLeft / dTot);
-  const RC = 2 * Math.PI * 110, rTxt = fmt(g.eomB), rSize = rTxt.length <= 8 ? 42 : rTxt.length <= 10 ? 35 : rTxt.length <= 12 ? 30 : 26;
+  const RC = 2 * Math.PI * 110, rTxt = fmt(g.eomB), rSize = rTxt.length <= 8 ? 34 : rTxt.length <= 10 ? 29 : rTxt.length <= 12 ? 25 : 22;
   return html`<section style="display:flex;flex-direction:column;gap:12px;padding-top:2px">
     <div class=${"rblock rround" + (g.eomB < 0 ? " neg" : "")}>
       <svg class="rr-ring" viewBox="0 0 236 236" aria-hidden="true"><circle cx="118" cy="118" r="110" class="rr-bg" /><circle cx="118" cy="118" r="110" class="rr-tr" /><circle cx="118" cy="118" r="110" class="rr-on" stroke-dasharray=${(RC * dFrac).toFixed(1) + " " + RC.toFixed(1)} transform="rotate(-90 118 118)" /></svg>
@@ -1330,7 +1331,7 @@ function Glance() {
         <button class="rb-pill" onClick=${() => SHEET.open({type: "reset", id})} aria-label=${"Restant calculé jusqu'au " + dayShort(g.pe) + ", dans " + dLeft + (dLeft > 1 ? " jours" : " jour") + ", toucher pour changer la date"}>jusqu'au ${dayShort(g.pe)} · ${dLeft ? dLeft + (dLeft > 1 ? " jours" : " jour") : "aujourd'hui"}</button>
       </div>
     </div>
-    <div class=${"ktiles kpills" + (cards.length === 1 ? " two" : "")}>
+    <div class=${"ktiles kpills n" + Math.min(3, 1 + cards.length)}>
       <div class="tile ktile pc p-sky"><div class="l">Solde validé</div><div class="v" style=${g.b < 0 ? "color:var(--neg)" : ""}>${fmt(g.b)}</div>${nPend > 0 ? html`<button class="kval" onClick=${() => NAV.push({v: "acc", id})} aria-label=${nPend + (nPend > 1 ? " opérations" : " opération") + " à valider, ouvrir le compte"}>${nPend} à valider ›</button>` : html`<div class="s">à la banque</div>`}</div>
       ${cards.map((c, i) => { const n = cardNext(c);
         return html`<button class=${"tile ktile dtile pc p-" + CARD_FAMS[i % CARD_FAMS.length]} onClick=${() => Store.put({...S(), k: "set", id: "set_main", mainAcc: c.id})} aria-label=${c.name + " : " + (n ? "débit de " + fmt(n.amt) + " le " + dayShort(n.date) : "rien à débiter") + ". Ouvrir la carte"}>

@@ -2408,7 +2408,7 @@ def design_enveloppes(br, url):
 
 @test
 def accueil_bulles(br, url):
-    """v125 (maquette A « les bulles ») : le restant dans un grand cercle rond avec l'anneau des jours restants, solde validé et cartes en pilules, budgets en bulles (3 par ligne, anneau qui se vide, rose quand c'est dépassé) ; en clair et en sombre, sur le Courant (une carte) et le Joint (deux cartes)."""
+    """v125 (maquette A « les bulles »), v126 (maquette C « le trio » : cercle de 192 px, solde et cartes en pilules égales sur une ligne) : le restant dans un grand cercle rond avec l'anneau des jours restants, solde validé et cartes en pilules, budgets en bulles (3 par ligne, anneau qui se vide, rose quand c'est dépassé) ; en clair et en sombre, sur le Courant (une carte) et le Joint (deux cartes)."""
     for dark in (False, True):
         a = App(br, url, dark=dark)
         a.import_ic(FICTIF)
@@ -2423,6 +2423,12 @@ def accueil_bulles(br, url):
             ib, bb = pg.locator("main .rround .rr-in").bounding_box(), pg.locator("main .rround .rb-big").bounding_box()
             check(bb["width"] <= ib["width"] + 1, "montant du restant plus large que le cercle (%s) : %s > %s" % (acc, bb["width"], ib["width"]))
             check(pill.startswith("jusqu'au") and ("jour" in pill or "aujourd'hui" in pill), "pastille du restant : %r" % pill)
+            for sel in (".rb-l", ".rb-pill"):
+                w = pg.locator("main .rround " + sel).bounding_box()["width"]
+                check(w <= 158, "%s touche le bord du cercle (%s) : %s px" % (sel, acc, w))
+            check(abs(box["width"] - 192) < 2, "cercle du restant pas à 192 px (%s) : %s" % (acc, box["width"]))
+            ys = pg.locator("main .kpills .ktile").evaluate_all("l => l.map(e => [Math.round(e.getBoundingClientRect().top), Math.round(e.getBoundingClientRect().width)])")
+            check(len(set(y for y, w in ys)) == 1 and max(w for y, w in ys) - min(w for y, w in ys) <= 1, "pilules pas égales sur une ligne (%s) : %s" % (acc, ys))
             rr = pg.locator("main .kpills .ktile").evaluate_all("l => l.map(e => parseFloat(getComputedStyle(e).borderTopLeftRadius))")
             check(rr and all(x >= 30 for x in rr), "pilules pas arrondies (%s) : %s" % (acc, rr))
             bub = pg.locator("main .bbubs .bpill")
