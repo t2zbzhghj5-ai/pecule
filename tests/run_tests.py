@@ -2407,6 +2407,39 @@ def design_enveloppes(br, url):
 
 
 @test
+def accueil_bulles(br, url):
+    """v125 (maquette A « les bulles ») : le restant dans un grand cercle rond avec l'anneau des jours restants, solde validé et cartes en pilules, budgets en bulles (3 par ligne, anneau qui se vide, rose quand c'est dépassé) ; en clair et en sombre, sur le Courant (une carte) et le Joint (deux cartes)."""
+    for dark in (False, True):
+        a = App(br, url, dark=dark)
+        a.import_ic(FICTIF)
+        pg = a.pg
+        for acc in ("Courant", "Joint"):
+            a.pick(acc); a.wait(400)
+            r = pg.locator("main .rblock.rround").first
+            box = r.bounding_box()
+            check(r.count() == 1 and abs(box["width"] - box["height"]) < 1, "restant pas rond (%s) : %s" % (acc, box))
+            check(pg.locator("main .rround .rr-on").count() == 1, "anneau des jours absent (%s)" % acc)
+            pill = pg.locator("main .rround .rb-pill").inner_text().replace("\u202f", " ").replace("\xa0", " ")
+            ib, bb = pg.locator("main .rround .rr-in").bounding_box(), pg.locator("main .rround .rb-big").bounding_box()
+            check(bb["width"] <= ib["width"] + 1, "montant du restant plus large que le cercle (%s) : %s > %s" % (acc, bb["width"], ib["width"]))
+            check(pill.startswith("jusqu'au") and ("jour" in pill or "aujourd'hui" in pill), "pastille du restant : %r" % pill)
+            rr = pg.locator("main .kpills .ktile").evaluate_all("l => l.map(e => parseFloat(getComputedStyle(e).borderTopLeftRadius))")
+            check(rr and all(x >= 30 for x in rr), "pilules pas arrondies (%s) : %s" % (acc, rr))
+            bub = pg.locator("main .bbubs .bpill")
+            if bub.count():
+                c = bub.first.locator(".bb-c").bounding_box()
+                check(abs(c["width"] - c["height"]) < 1 and c["width"] >= 90, "bulle pas ronde : %s" % c)
+                cols = pg.locator("main .bbubs").evaluate("e => getComputedStyle(e).gridTemplateColumns.split(' ').length")
+                check(cols == 3, "bulles pas 3 par ligne : %s" % cols)
+            over = pg.locator("main .bbubs .bpill.p-rose")
+            for i in range(over.count()):
+                check("dépassé" in over.nth(i).inner_text(), "bulle rose sans « dépassé »")
+            pg.screenshot(path=os.path.join(OUT, "accueil-bulles-%s-%s.png" % (acc.lower(), "sombre" if dark else "clair")), full_page=True)
+        a.no_errors("accueil bulles" + (" sombre" if dark else ""))
+        a.close()
+
+
+@test
 def enveloppe_datee(br, url):
     """Enveloppe datée (option A) : une ligne passée en « Date de dépense » ; ce qui reste est retiré à cette date dans les prévisions, une dépense rattachée s'en déduit (les 500 € ne comptent qu'une fois) ; une fois la période finie, le reste est réservé et Pécule demande quoi en faire : garder pour l'an prochain, mettre sur une autre enveloppe."""
     a = App(br, url)

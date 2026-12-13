@@ -792,3 +792,30 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .kval{display:inline-flex;align-items:center;margin-top:6px;border:0;border-radius:10px;padding:4px 9px;min-height:28px;background:var(--aov);color:var(--pi);font-size:12.5px;font-weight:700;white-space:nowrap}
 @media (min-width: 1000px){.bgrid2{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}}
 .ktiles .dtile{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
+/* v125 (maquette A « les bulles ») : restant dans un grand cercle, solde et cartes en pilules, budgets en bulles */
+.rblock.rround{background:none;padding:0;align-items:center;text-align:center;align-self:center;position:relative;width:236px;height:236px;border-radius:50%}
+.rround .rr-ring{position:absolute;inset:0;width:100%;height:100%}
+.rround .rr-bg{fill:var(--p-butter)}.rround.neg .rr-bg{fill:var(--p-rose)}
+.rround .rr-tr,.rround .rr-on{fill:none;stroke-width:8}.rround .rr-tr{stroke:var(--track)}
+.rround .rr-on{stroke:var(--pi-butter);stroke-linecap:round;opacity:.55}.rround.neg .rr-on{stroke:var(--pi-rose)}
+.rround .rr-in{position:absolute;inset:18px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.rround .rb-l{font-size:14px;font-weight:600}
+.rround .rb-big{margin-top:2px;line-height:1.1;white-space:nowrap}
+.rround .rb-pill{margin-top:8px;min-height:32px;border-radius:16px;font-size:13px;padding:0 12px}
+.ktiles.kpills{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpills .ktile{border-radius:38px;min-height:76px;padding:10px 22px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+.kpills:not(.two) .ktile:first-child{grid-column:1/-1}
+.kpills .ktile .v{font-size:20px}
+.kpills .kval{margin-top:2px;padding:2px 0;min-height:24px;background:none}
+.bgrid2.bbubs{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 6px}
+.bbubs .bpill{background:none;padding:0;border-radius:0;align-items:center;text-align:center;gap:3px;width:auto;min-width:0}
+.bbubs .bb-c{position:relative;display:block;width:96px;height:96px;flex:none}
+.bbubs .bb-c svg{position:absolute;inset:0;width:100%;height:100%}
+.bbubs .bb-bg{fill:var(--pb)}.bbubs .bb-tr,.bbubs .bb-on{fill:none;stroke-width:7}.bbubs .bb-tr{stroke:var(--track)}
+.bbubs .bb-on{stroke:var(--pi);stroke-linecap:round}
+.bbubs .bb-in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;color:var(--pi)}
+.bbubs .bb-k{font-size:11px;font-weight:600}
+.bbubs .bb-v{font-family:var(--display);font-size:18px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bbubs .bpn{font-size:14px;font-weight:700;color:var(--ink);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+.bbubs .bb-s{font-size:12px;line-height:1.25;font-weight:500;color:var(--muted)}
+@media (min-width: 1000px){.bgrid2.bbubs{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}}

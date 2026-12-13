@@ -1131,12 +1131,14 @@ function BudgetCursors({id, cardIds, card}) {
   </div>`;
   const rest = r2(rows.filter(r => !r.soon).reduce((s2, r) => s2 + Math.max(0, r.tot - r.act), 0));
   if (card) return html`<section><div class="sec-h" style="align-items:center"><h2 style="display:flex;align-items:center;gap:8px">Budgets</h2><button class="link" style="font-size:14px" onClick=${() => NAV.tab("budgets")}>Tout voir</button></div>
-    <div class="bgrid2">${rows.map(r => { const c = `color-mix(in srgb, ${r.col} var(--bmix), white)`, over = r.act > r.tot, left = r2(r.tot - r.act), done = !over && !r.soon && left < 0.005, pct = Math.min(1, r.act / r.tot);
-      const when = r.soon ? "" : bdgWhen(r.ls, over ? "over" : done ? "done" : "");
-      return html`<button class=${"bpill pc p-" + pfam(r.col)} onClick=${() => NAV.push({v: "budget", id: r.bd.id})} aria-label=${r.bd.name + " : " + (r.soon ? "commence le " + dayShort(r.soon) : (over ? "dépassé de " + fmt(-left) : done ? "épuisé" : "reste " + fmt(left)) + (when ? ", " + when : ""))}>
-        <span class="bpn" style="display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;width:100%"><span style="overflow:hidden;text-overflow:ellipsis">${r.bd.name}</span></span>
-        <span style=${"font-size:15px;font-weight:700;color:" + (over ? "var(--neg)" : done ? "var(--muted)" : "var(--ink)")}>${r.soon ? fmt0(r.tot) : over ? "−" + fmt(-left) : done ? "Épuisé" : fmt(left)}${r.soon && html`<span style="display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-top:1px">à partir du ${dayShort(r.soon)}</span>`}${when && html`<span class="bwhen" style="display:block;font-size:12px;line-height:1.3;font-weight:600;color:var(--pi);margin-top:1px">${when}</span>`}</span>
-        <span style="display:block;width:100%;height:6px;border-radius:3px;overflow:hidden;background:var(--track);margin-top:auto"><span style=${`display:block;height:6px;border-radius:3px;width:${pct * 100}%;background:${over ? "var(--neg)" : "var(--pi)"};opacity:${done ? .45 : 1}`}></span></span>
+    <div class="bgrid2 bbubs">${rows.map(r => { const over = r.act > r.tot, left = r2(r.tot - r.act), done = !over && !r.soon && left < 0.005;
+      const when = r.soon ? "" : bdgWhen(r.ls, over ? "over" : done ? "done" : ""), BC = 2 * Math.PI * 40, frac = r.soon || done ? 0 : over ? 1 : Math.max(0, left / r.tot);
+      /* v125 (maquette A « les bulles ») : une bulle par budget, l'anneau se vide à mesure qu'on dépense ; rose quand c'est dépassé */
+      return html`<button class=${"bpill pc p-" + (over ? "rose" : pfam(r.col))} onClick=${() => NAV.push({v: "budget", id: r.bd.id})} aria-label=${r.bd.name + " : " + (r.soon ? "commence le " + dayShort(r.soon) + ", " + fmt0(r.tot) : (over ? "dépassé de " + fmt(-left) : done ? "épuisé" : "reste " + fmt(left)) + (when ? ", " + when : ""))}>
+        <span class="bb-c" aria-hidden="true"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="46" class="bb-bg" /><circle cx="48" cy="48" r="40" class="bb-tr" /><circle cx="48" cy="48" r="40" class="bb-on" stroke-dasharray=${(BC * frac).toFixed(1) + " " + BC.toFixed(1)} transform="rotate(-90 48 48)" /></svg>
+          <span class="bb-in"><span class="bb-k">${r.soon ? "à venir" : over ? "dépassé" : done ? "épuisé" : "reste"}</span><span class="bb-v">${r.soon ? fmt0(r.tot) : over ? "+" + fmt0(-left) : done ? "0 €" : fmt0(left)}</span></span></span>
+        <span class="bpn">${r.bd.name}</span>
+        ${r.soon ? html`<span class="bb-s">à partir du ${dayShort(r.soon)}</span>` : when ? html`<span class="bwhen bb-s">${when}</span>` : html`<span class="bb-s">sur ${fmt0(r.tot)}</span>`}
       </button>`; })}</div></section>`;
   return body;
 }
@@ -1316,14 +1318,20 @@ function Glance() {
   const nPend = accBuckets(a).pend.length;
   /* Maquette K : une tuile par carte, à côté du solde validé, avec le nom exact de la carte */
   /* Maquette R : le restant dans un bloc jaune (rose s'il passe sous zéro), puis des tuiles pastel */
-  return html`<section style="display:flex;flex-direction:column;gap:10px;padding-top:2px">
-    <div class=${"rblock" + (g.eomB < 0 ? " neg" : "")}>
-      <div class="rb-l">Tu peux encore dépenser</div>
-      <div class="rb-big">${fmt(g.eomB)}</div>
-      <button class="rb-pill" onClick=${() => SHEET.open({type: "reset", id})} aria-label=${"Restant calculé jusqu'au " + dayShort(g.pe) + ", toucher pour changer la date"}>jusqu'au ${dayShort(g.pe)}<${Ic} n="edit" s=${13} /></button>
+  /* v125 (maquette A « les bulles ») : le restant dans un grand cercle, l'anneau = les jours qui restent jusqu'à la fin du restant ; solde et cartes en pilules */
+  const [ps0] = accPeriod(a), dLeft = Math.max(0, daysBetween(t, g.pe)), dTot = Math.max(1, daysBetween(ps0 < g.pe ? ps0 : t, g.pe) + 1), dFrac = Math.min(1, dLeft / dTot);
+  const RC = 2 * Math.PI * 110, rTxt = fmt(g.eomB), rSize = rTxt.length <= 8 ? 42 : rTxt.length <= 10 ? 35 : rTxt.length <= 12 ? 30 : 26;
+  return html`<section style="display:flex;flex-direction:column;gap:12px;padding-top:2px">
+    <div class=${"rblock rround" + (g.eomB < 0 ? " neg" : "")}>
+      <svg class="rr-ring" viewBox="0 0 236 236" aria-hidden="true"><circle cx="118" cy="118" r="110" class="rr-bg" /><circle cx="118" cy="118" r="110" class="rr-tr" /><circle cx="118" cy="118" r="110" class="rr-on" stroke-dasharray=${(RC * dFrac).toFixed(1) + " " + RC.toFixed(1)} transform="rotate(-90 118 118)" /></svg>
+      <div class="rr-in">
+        <div class="rb-l">Tu peux encore dépenser</div>
+        <div class="rb-big" style=${"font-size:" + rSize + "px"}>${rTxt}</div>
+        <button class="rb-pill" onClick=${() => SHEET.open({type: "reset", id})} aria-label=${"Restant calculé jusqu'au " + dayShort(g.pe) + ", dans " + dLeft + (dLeft > 1 ? " jours" : " jour") + ", toucher pour changer la date"}>jusqu'au ${dayShort(g.pe)} · ${dLeft ? dLeft + (dLeft > 1 ? " jours" : " jour") : "aujourd'hui"}</button>
+      </div>
     </div>
-    <div class=${"ktiles" + (cards.length > 2 ? " many" : "")} style=${cards.length && cards.length <= 2 ? "grid-template-columns:1.15fr" + " 1fr".repeat(cards.length) : ""}>
-      <div class="tile ktile pc p-sky"><div class="l">Solde validé</div><div class="v" style=${g.b < 0 ? "color:var(--neg)" : ""}>${fmt(g.b)}</div><div class="s">à la banque</div>${nPend > 0 && html`<button class="kval" onClick=${() => NAV.push({v: "acc", id})} aria-label=${nPend + (nPend > 1 ? " opérations" : " opération") + " à valider, ouvrir le compte"}>${nPend} à valider ›</button>`}</div>
+    <div class=${"ktiles kpills" + (cards.length === 1 ? " two" : "")}>
+      <div class="tile ktile pc p-sky"><div class="l">Solde validé</div><div class="v" style=${g.b < 0 ? "color:var(--neg)" : ""}>${fmt(g.b)}</div>${nPend > 0 ? html`<button class="kval" onClick=${() => NAV.push({v: "acc", id})} aria-label=${nPend + (nPend > 1 ? " opérations" : " opération") + " à valider, ouvrir le compte"}>${nPend} à valider ›</button>` : html`<div class="s">à la banque</div>`}</div>
       ${cards.map((c, i) => { const n = cardNext(c);
         return html`<button class=${"tile ktile dtile pc p-" + CARD_FAMS[i % CARD_FAMS.length]} onClick=${() => Store.put({...S(), k: "set", id: "set_main", mainAcc: c.id})} aria-label=${c.name + " : " + (n ? "débit de " + fmt(n.amt) + " le " + dayShort(n.date) : "rien à débiter") + ". Ouvrir la carte"}>
           <div class="l kname">${c.name}</div><div class="v">${n ? fmt(-n.amt) : "—"}</div><div class="s">${n ? "débit le " + dayShort(n.date) : "rien à débiter"}</div></button>`; })}
