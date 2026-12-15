@@ -1087,10 +1087,27 @@ function pfam(col) {
   if (h0.length === 3) h0 = h0.replace(/./g, c => c + c);
   const n = parseInt(h0, 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
   if (d < .12) return "sky";
-  let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360;
-  return h < 12 || h >= 330 ? "rose" : h < 40 ? "peach" : h < 70 ? "butter" : h < 170 ? "mint" : h < 250 ? "sky" : "lilac";
+  /* v129 (piste C, choix de Nicolas) : plus de « famille la plus proche » (un bleu, un turquoise et un vert d'eau finissaient dans le même bleu) ;
+     chaque couleur a sa propre famille « c » + hex : fond = teinte légère de la couleur, texte = la couleur foncée, rond, anneau et barre = la couleur vive */
+  return pvReg(h0.toLowerCase());
+}
+const PV_SEEN = new Set();
+function pvReg(hx) {
+  const k = "c" + hx;
+  if (!PV_SEEN.has(hx)) {
+    PV_SEEN.add(hx);
+    let el = document.getElementById("pv-css"); if (!el) { el = document.createElement("style"); el.id = "pv-css"; document.head.appendChild(el); }
+    const c = "#" + hx, dk = `--p-${k}:color-mix(in srgb,${c} 26%,#13141D);--pi-${k}:color-mix(in srgb,${c} 48%,#fff)`;
+    el.textContent += `:root{--p-${k}:color-mix(in srgb,${c} 15%,#fff);--pi-${k}:color-mix(in srgb,${c} 62%,#000)}`
+      + `@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){${dk}}}:root[data-theme="dark"]{${dk}}`
+      + `.p-${k}{--pc:${c};--pcon:#fff;--pb:var(--p-${k});--pi:var(--pi-${k})}`;
+  }
+  return k;
 }
 const CARD_FAMS = ["lilac", "peach", "mint", "rose"];
+/* v129 : la tuile d'une carte prend la couleur de la carte ; deux cartes de même couleur (ou sans couleur) gardent les anciennes familles, pour rester distinctes */
+const cardFam = (cards, i) => { const col = x => String(x.color || "").toLowerCase(), c = col(cards[i]);
+  return /^#[0-9a-f]{6}$/.test(c) && !cards.some((x, j) => j !== i && col(x) === c) ? pfam(c) : CARD_FAMS[i % CARD_FAMS.length]; };
 const budColor = b => b.color || BUD_COLORS[(budgets(true).findIndex(x => x.id === b.id) + BUD_COLORS.length) % BUD_COLORS.length];
 /* v116 (maquette A « le mois sous les vignettes ») : sous le montant d'une vignette de l'accueil, la période à laquelle il se rapporte */
 function bdgWhen(ls, st) {
@@ -1335,7 +1352,7 @@ function Glance() {
     <div class=${"ktiles kpills n" + Math.min(3, 1 + cards.length)}>
       <div class="tile ktile pc p-sky"><div class="l">Solde validé</div><div class="v" style=${g.b < 0 ? "color:var(--neg)" : ""}>${fmt(g.b)}</div>${nPend > 0 ? html`<button class="kval" onClick=${() => NAV.push({v: "acc", id})} aria-label=${nPend + (nPend > 1 ? " opérations" : " opération") + " à valider, ouvrir le compte"}>${nPend} à valider ›</button>` : html`<div class="s">à la banque</div>`}</div>
       ${cards.map((c, i) => { const n = cardNext(c);
-        return html`<button class=${"tile ktile dtile pc p-" + CARD_FAMS[i % CARD_FAMS.length]} onClick=${() => Store.put({...S(), k: "set", id: "set_main", mainAcc: c.id})} aria-label=${c.name + " : " + (n ? "débit de " + fmt(n.amt) + " le " + dayShort(n.date) : "rien à débiter") + ". Ouvrir la carte"}>
+        return html`<button class=${"tile ktile dtile pc p-" + cardFam(cards, i)} onClick=${() => Store.put({...S(), k: "set", id: "set_main", mainAcc: c.id})} aria-label=${c.name + " : " + (n ? "débit de " + fmt(n.amt) + " le " + dayShort(n.date) : "rien à débiter") + ". Ouvrir la carte"}>
           <div class="l kname">${c.name}</div><div class="v">${n ? fmt(-n.amt) : "—"}</div><div class="s">${n ? "débit le " + dayShort(n.date) : "rien à débiter"}</div></button>`; })}
     </div>
   </section>`;
@@ -1513,8 +1530,8 @@ function accSections(tops) {
     else out.push({...g, list: [...g.list], tiles: g.key === "t:epargne" || g.key === "t:pret"}); }
   return out;
 }
-/* couleur de la poche : celle du compte (fiche du compte › Couleur) ; le violet de la palette (#7B61FF) tombait dans le bleu */
-const accFam = a => String(a.color || "").toUpperCase() === "#7B61FF" ? "lilac" : pfam(a.color);
+/* couleur de la poche : celle du compte (fiche du compte › Couleur), en famille propre depuis la v129 */
+const accFam = a => pfam(a.color);
 const accGlyph = a => a.type === "epargne" ? "piggy" : a.type === "pret" ? "home" : a.type === "especes" ? "cash" : a.type === "carte" ? null : a.joint || a.duo ? "people" : "bank";
 const accEnd = a => { const E = restEndOf(a); return [E, r2(balance(a.id, {upTo: E}) + occurrences(E).reduce((s, o) => s + amtFor(o, a.id), 0))]; };
 /* v112 : une carte à débit différé montre son encours validé (comme l'app de la banque) ; le prochain débit passe en dessous */

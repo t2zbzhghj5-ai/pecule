@@ -213,7 +213,7 @@ button.row:active{background:var(--surface2)}
 .wz-months button.on{background:var(--pb);color:var(--pi);box-shadow:inset 0 0 0 2px var(--pi)}
 .wz-sch{display:flex;flex-direction:column;gap:0;padding-top:10px}.wz-schd{font-size:13px;font-weight:700;color:var(--pi);padding:0 12px}
 .wz-unit select{flex:1;min-width:0}
-.agoal{display:block;height:6px;border-radius:3px;background:color-mix(in srgb,var(--pi) 18%,transparent);overflow:hidden;margin-top:4px}.agoal i{display:block;height:100%;background:var(--pi);border-radius:3px}
+.agoal{display:block;height:6px;border-radius:3px;background:color-mix(in srgb,var(--pi) 18%,transparent);overflow:hidden;margin-top:4px}.agoal i{display:block;height:100%;background:var(--pc,var(--pi));border-radius:3px}
 .wiz .fkids{margin:0}
 .wsw{width:50px;height:30px;border-radius:15px;padding:3px;display:flex;background:color-mix(in srgb,var(--ink) 18%,transparent);flex:none}
 .wsw.on{justify-content:flex-end;background:var(--accent)}
@@ -559,20 +559,20 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .arow{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:var(--ink);font:inherit;text-align:left;padding:6px 8px 8px;min-height:52px;cursor:pointer;border-radius:16px}
 .arow .grow{min-width:0;display:flex;flex-direction:column}.arow .t1,.arow .t2,.atile .t2{white-space:normal}.arow .t1{font-size:16px;font-weight:600}.arow .t2{font-size:13px;color:var(--pi)}.arow .t2 b{font-weight:700}
 .arow .amt{font-size:17px;font-weight:700;white-space:nowrap}.arow .t2.bad{color:var(--neg)}
-.aic{flex:none;width:34px;height:34px;border-radius:17px;background:var(--aov);color:var(--pi);display:flex;align-items:center;justify-content:center}
+.aic{flex:none;width:34px;height:34px;border-radius:17px;background:var(--pc,var(--aov));color:var(--pcon,var(--pi));display:flex;align-items:center;justify-content:center}
 .akids{background:var(--aov2);border-radius:16px;padding:0 12px}.akids .arow{padding:9px 0;min-height:48px;border-radius:0}
 .akids .arow+.arow{border-top:1px solid color-mix(in srgb,var(--pi) 15%,transparent)}.akids .arow svg{color:var(--pi);flex:none}
 .akids .t1{font-size:15px}.akids .arow .t2{font-size:12px;color:var(--muted)}.akids .amt{font-size:15px;font-weight:600}
 .atiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .atile{background:var(--pb);border:0;border-radius:22px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;text-align:left;color:var(--ink);font:inherit;cursor:pointer;min-width:0}
-.atn{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;min-width:0}.atn svg{color:var(--pi);flex:none}
+.atn{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;min-width:0}.atn svg{color:var(--pc,var(--pi));flex:none}
 .atv{font-family:var(--display);font-size:20px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}.atile .t2{font-size:12px;color:var(--pi)}
 /* v81 : page d'un compte (maquette A « tout sur une page ») */
 .ahero{background:var(--pb);color:var(--ink);padding:18px 20px 14px}.ahero .cap{color:var(--pi);margin-top:0;font-size:14px}.ahero .big{font-size:38px}
 .ahero .hint{color:var(--pi);font-size:14px;max-width:none}.ahero .hint.bad{color:var(--neg)}.ahero .chart text{fill:var(--pi)}
 .acyc{margin-top:10px;background:var(--aov2);border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;position:relative}
 .acyc-r{display:flex;justify-content:space-between;gap:8px;font-size:14px}.acyc-s{font-size:12px;color:var(--pi)}
-.acyc-bar{height:6px;border-radius:3px;background:color-mix(in srgb,var(--pi) 15%,transparent);overflow:hidden}.acyc-bar i{display:block;height:6px;background:var(--pi)}
+.acyc-bar{height:6px;border-radius:3px;background:color-mix(in srgb,var(--pi) 15%,transparent);overflow:hidden}.acyc-bar i{display:block;height:6px;background:var(--pc,var(--pi))}
 .dops .row .t1,.dops .row .t2{white-space:normal}.dops .card.flat>.row.nd{border-top:1px solid var(--line)}.dops .row{gap:6px}.dops .row>button.grow{gap:10px !important}.dops .row.sd{background:linear-gradient(var(--line),var(--line)) no-repeat 54px 0/calc(100% - 54px) 1px}
 .dleg{display:flex;gap:16px;font-size:13px;color:var(--muted);margin:-6px 4px 10px}.dleg span{display:inline-flex;align-items:center;gap:6px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -595,7 +595,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .aok{display:flex;align-items:center;gap:10px;padding:14px 16px;color:var(--muted);font-size:15px}.aok svg{color:var(--pos);flex:none}
 .amore{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:42px;font-size:15px}
 /* v82 : échéancier (maquette A « le mois jour par jour ») */
-.accpill.tinted{background:var(--pb)}.accpill.tinted .ini{background:var(--aov);color:var(--pi)}
+.accpill.tinted{background:var(--pb)}.accpill.tinted .ini{background:var(--pc,var(--aov));color:var(--pcon,var(--pi))}
 .schsum{background:var(--pb);border-radius:26px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}.schsum .cap{font-size:14px;font-weight:600;color:var(--pi)}
 .schsum-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.15fr);gap:6px}.schsum .l{font-size:12px;color:var(--pi)}
 .schsum .v{font-family:var(--display);font-size:16px;font-weight:700;white-space:nowrap;letter-spacing:-.01em}.schsum .v.pos{color:var(--pos)}.schsum .v.bad{color:var(--neg)}
@@ -814,7 +814,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .bbubs .bb-c{position:relative;display:block;width:96px;height:96px;flex:none}
 .bbubs .bb-c svg{position:absolute;inset:0;width:100%;height:100%}
 .bbubs .bb-bg{fill:var(--pb)}.bbubs .bb-tr,.bbubs .bb-on{fill:none;stroke-width:7}.bbubs .bb-tr{stroke:var(--track)}
-.bbubs .bb-on{stroke:var(--pi);stroke-linecap:round}
+.bbubs .bb-on{stroke:var(--pc,var(--pi));stroke-linecap:round}
 .bbubs .bb-in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;color:var(--pi)}
 .bbubs .bb-k{font-size:11px;font-weight:600}
 .bbubs .bb-v{font-family:var(--display);font-size:18px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}

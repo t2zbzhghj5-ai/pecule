@@ -2451,6 +2451,13 @@ def accueil_bulles(br, url):
                     check(" over" in st[0] and " p-rose" not in st[0] and st[1] != st[2], "budget dépassé : montant pas en rouge ou bulle recolorée : %s" % st)
             pg.screenshot(path=os.path.join(OUT, "accueil-bulles-%s-%s.png" % (acc.lower(), "sombre" if dark else "clair")), full_page=True)
         check(nover >= 1, "aucun budget dépassé vu (le cas de test n'a pas marché)")
+        # v129 (piste C) : trois couleurs proches (bleu, turquoise, vert d'eau) gardent chacune leur fond
+        fams = pg.evaluate("""() => ['#2F6FED', '#0EA5C6', '#13A38A'].map(c => { const k = pfam(c), d = document.createElement('div'); d.className = 'p-' + k; document.body.appendChild(d);
+          const st = getComputedStyle(d), r = [k, st.getPropertyValue('--pb').trim(), st.getPropertyValue('--pc').trim()]; d.remove(); return r; })""")
+        check(len(set(f[0] for f in fams)) == 3 and all(f[1] and f[2] for f in fams), "couleurs proches confondues : %s" % fams)
+        for tab in ("Budgets", "Comptes"):
+            pg.locator("nav button, nav a").filter(has_text=tab).first.click(); a.wait(500)
+            pg.screenshot(path=os.path.join(OUT, "couleurs-%s-%s.png" % (tab.lower(), "sombre" if dark else "clair")), full_page=True)
         a.no_errors("accueil bulles" + (" sombre" if dark else ""))
         a.close()
 

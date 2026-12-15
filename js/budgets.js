@@ -249,11 +249,11 @@ function Budgets() {
     const due = !e.income && one && yearlyUndated(e.main[0].l);
     return html`<div class=${"card benv pc p-" + fam}>
       <button class="benv-main" onClick=${open}>
-        <span class="benv-n">${lineGlyph(first, "var(--pi)", 28, 16)}<span class="t1">${b.name}${b.hidden ? html`<span class="tag">masqué</span>` : ""}</span></span>
+        <span class="benv-n">${lineGlyph(first, "var(--pc,var(--pi))", 28, 16)}<span class="t1">${b.name}${b.hidden ? html`<span class="tag">masqué</span>` : ""}</span></span>
         <span class="benv-sb">${sb}</span>
         ${e.main.length > 0 ? html`<span class="benv-k">${e.income ? "Reçu" : e.rest >= 0 ? "Il reste" : "Dépassé de"}</span>
           <span class="amt benv-big" style=${"color:" + (e.income ? "var(--ink)" : e.rest < 0 ? "var(--neg)" : "var(--ink)")}>${fmt0(e.income ? e.act : Math.abs(e.rest))}</span>
-          <${BudBar} col=${e.income ? "var(--pos)" : "var(--pi)"} tr="var(--track)" pct=${e.bud > 0 ? e.spent / e.bud : e.spent > 0 ? 1 : 0} ppct=${e.bud > 0 ? e.plan / e.bud : 0} over=${!e.income && e.act > e.bud + .004} h=${8} />
+          <${BudBar} col=${e.income ? "var(--pos)" : "var(--pc,var(--pi))"} tr="var(--track)" pct=${e.bud > 0 ? e.spent / e.bud : e.spent > 0 ? 1 : 0} ppct=${e.bud > 0 ? e.plan / e.bud : 0} over=${!e.income && e.act > e.bud + .004} h=${8} />
           <span class="benv-left">${left || html`${fmt0(e.spent)} dépensés<br />${e.plan > .004 ? fmt0(e.plan) + " à venir" : "rien à venir"}${(m => m > .004 ? html`<br />${fmt0(m)} reçus` : m < -.004 ? html`<br />${fmt0(-m)} versés` : "")(envMoved(e))}`}</span>`
           : html`<span class="benv-left">${!lines.length ? "Aucune catégorie pour l'instant" : soon ? "Commence le " + dayShort(soon) + (soon.slice(0, 4) !== t.slice(0, 4) ? " " + soon.slice(0, 4) : "") : "Rien en cours à cette date"}</span>`}
       </button>
