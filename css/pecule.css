@@ -819,5 +819,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .bbubs .bb-k{font-size:11px;font-weight:600}
 .bbubs .bb-v{font-family:var(--display);font-size:18px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bbubs .bpn{font-size:14px;font-weight:700;color:var(--ink);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+.bbubs .over .bb-v{color:var(--neg)}
+.bbubs .bb-v.long{font-size:15px}
 .bbubs .bb-s{font-size:12px;line-height:1.25;font-weight:500;color:var(--muted)}
 @media (min-width: 1000px){.bgrid2.bbubs{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}}

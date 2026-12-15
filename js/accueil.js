@@ -1133,10 +1133,10 @@ function BudgetCursors({id, cardIds, card}) {
   if (card) return html`<section><div class="sec-h" style="align-items:center"><h2 style="display:flex;align-items:center;gap:8px">Budgets</h2><button class="link" style="font-size:14px" onClick=${() => NAV.tab("budgets")}>Tout voir</button></div>
     <div class="bgrid2 bbubs">${rows.map(r => { const over = r.act > r.tot, left = r2(r.tot - r.act), done = !over && !r.soon && left < 0.005;
       const when = r.soon ? "" : bdgWhen(r.ls, over ? "over" : done ? "done" : ""), BC = 2 * Math.PI * 40, frac = r.soon || done ? 0 : over ? 1 : Math.max(0, left / r.tot);
-      /* v125 (maquette A « les bulles ») : une bulle par budget, l'anneau se vide à mesure qu'on dépense ; rose quand c'est dépassé */
-      return html`<button class=${"bpill pc p-" + (over ? "rose" : pfam(r.col))} onClick=${() => NAV.push({v: "budget", id: r.bd.id})} aria-label=${r.bd.name + " : " + (r.soon ? "commence le " + dayShort(r.soon) + ", " + fmt0(r.tot) : (over ? "dépassé de " + fmt(-left) : done ? "épuisé" : "reste " + fmt(left)) + (when ? ", " + when : ""))}>
+      /* v125 (maquette A « les bulles ») : une bulle par budget, l'anneau se vide à mesure qu'on dépense ; v127 : dépassé = la bulle garde sa couleur, seul le montant passe en rouge */
+      return html`<button class=${"bpill pc p-" + pfam(r.col) + (over ? " over" : "")} onClick=${() => NAV.push({v: "budget", id: r.bd.id})} aria-label=${r.bd.name + " : " + (r.soon ? "commence le " + dayShort(r.soon) + ", " + fmt0(r.tot) : (over ? "dépassé de " + fmt(-left) : done ? "épuisé" : "reste " + fmt(left)) + (when ? ", " + when : ""))}>
         <span class="bb-c" aria-hidden="true"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="46" class="bb-bg" /><circle cx="48" cy="48" r="40" class="bb-tr" /><circle cx="48" cy="48" r="40" class="bb-on" stroke-dasharray=${(BC * frac).toFixed(1) + " " + BC.toFixed(1)} transform="rotate(-90 48 48)" /></svg>
-          <span class="bb-in"><span class="bb-k">${r.soon ? "à venir" : over ? "dépassé" : done ? "épuisé" : "reste"}</span><span class="bb-v">${r.soon ? fmt0(r.tot) : over ? "+" + fmt0(-left) : done ? "0 €" : fmt0(left)}</span></span></span>
+          <span class="bb-in"><span class="bb-k">${r.soon ? "à venir" : over ? "dépassé" : done ? "épuisé" : "reste"}</span>${(v => html`<span class=${"bb-v" + (v.length > 7 ? " long" : "")}>${v}</span>`)(r.soon ? fmt0(r.tot) : over ? "+" + fmt0(-left) : done ? "0 €" : fmt0(left))}</span></span>
         <span class="bpn">${r.bd.name}</span>
         ${r.soon ? html`<span class="bb-s">à partir du ${dayShort(r.soon)}</span>` : when ? html`<span class="bwhen bb-s">${when}</span>` : html`<span class="bb-s">sur ${fmt0(r.tot)}</span>`}
       </button>`; })}</div></section>`;

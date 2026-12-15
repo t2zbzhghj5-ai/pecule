@@ -2413,6 +2413,10 @@ def accueil_bulles(br, url):
         a = App(br, url, dark=dark)
         a.import_ic(FICTIF)
         pg = a.pg
+        a.js("""const cat = Object.values(D.A().cat).find(c => c.name === 'Courses').id;
+          D.Store.bulk([['put', {k: 'tx', id: 'tx_bul_over', account: arg, date: D.today(), name: 'Gros plein test', amount: -2000, splits: [{cat, amount: -2000}], st: 'saisie', pay: 'cb'}]]);""", a.acc_id("Joint"))
+        a.wait(300)
+        nover = 0
         for acc in ("Courant", "Joint"):
             a.pick(acc); a.wait(400)
             r = pg.locator("main .rblock.rround").first
@@ -2437,10 +2441,16 @@ def accueil_bulles(br, url):
                 check(abs(c["width"] - c["height"]) < 1 and c["width"] >= 90, "bulle pas ronde : %s" % c)
                 cols = pg.locator("main .bbubs").evaluate("e => getComputedStyle(e).gridTemplateColumns.split(' ').length")
                 check(cols == 3, "bulles pas 3 par ligne : %s" % cols)
-            over = pg.locator("main .bbubs .bpill.p-rose")
-            for i in range(over.count()):
-                check("dépassé" in over.nth(i).inner_text(), "bulle rose sans « dépassé »")
+            for i in range(bub.count()):
+                b = bub.nth(i)
+                if "dépassé" in b.inner_text():
+                    st = b.evaluate("e => [e.className, getComputedStyle(e.querySelector('.bb-v')).color, getComputedStyle(e.querySelector('.bb-k')).color, getComputedStyle(document.body).getPropertyValue('--neg')]")
+                    nover += 1
+                    vw, cw = b.locator(".bb-v").bounding_box()["width"], b.locator(".bb-c").bounding_box()["width"]
+                    check(vw <= cw - 22, "montant dépassé plus large que l'anneau : %s / %s" % (vw, cw))
+                    check(" over" in st[0] and " p-rose" not in st[0] and st[1] != st[2], "budget dépassé : montant pas en rouge ou bulle recolorée : %s" % st)
             pg.screenshot(path=os.path.join(OUT, "accueil-bulles-%s-%s.png" % (acc.lower(), "sombre" if dark else "clair")), full_page=True)
+        check(nover >= 1, "aucun budget dépassé vu (le cas de test n'a pas marché)")
         a.no_errors("accueil bulles" + (" sombre" if dark else ""))
         a.close()
 
