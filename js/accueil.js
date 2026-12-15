@@ -1320,6 +1320,7 @@ function Glance() {
   /* Maquette R : le restant dans un bloc jaune (rose s'il passe sous zéro), puis des tuiles pastel */
   /* v126 (maquette C « le trio ») : cercle de 192 px, solde et cartes en pilules égales sur une ligne (3 par ligne au plus)
      v125 (maquette A « les bulles ») : le restant dans un grand cercle, l'anneau = les jours qui restent jusqu'à la fin du restant ; solde et cartes en pilules */
+  /* v128 (demande de Nicolas) : la pastille ne montre que la date, plus le nombre de jours (débit différé : la date choisie compte, pas le décompte) */
   const [ps0] = accPeriod(a), dLeft = Math.max(0, daysBetween(t, g.pe)), dTot = Math.max(1, daysBetween(ps0 < g.pe ? ps0 : t, g.pe) + 1), dFrac = Math.min(1, dLeft / dTot);
   const RC = 2 * Math.PI * 110, rTxt = fmt(g.eomB), rSize = rTxt.length <= 8 ? 34 : rTxt.length <= 10 ? 29 : rTxt.length <= 12 ? 25 : 22;
   return html`<section style="display:flex;flex-direction:column;gap:12px;padding-top:2px">
@@ -1328,7 +1329,7 @@ function Glance() {
       <div class="rr-in">
         <div class="rb-l">Tu peux encore dépenser</div>
         <div class="rb-big" style=${"font-size:" + rSize + "px"}>${rTxt}</div>
-        <button class="rb-pill" onClick=${() => SHEET.open({type: "reset", id})} aria-label=${"Restant calculé jusqu'au " + dayShort(g.pe) + ", dans " + dLeft + (dLeft > 1 ? " jours" : " jour") + ", toucher pour changer la date"}>jusqu'au ${dayShort(g.pe)} · ${dLeft ? dLeft + (dLeft > 1 ? " jours" : " jour") : "aujourd'hui"}</button>
+        <button class="rb-pill" onClick=${() => SHEET.open({type: "reset", id})} aria-label=${"Restant calculé jusqu'au " + dayShort(g.pe) + ", toucher pour changer la date"}>jusqu'au ${dayShort(g.pe)}</button>
       </div>
     </div>
     <div class=${"ktiles kpills n" + Math.min(3, 1 + cards.length)}>

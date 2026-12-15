@@ -2426,7 +2426,7 @@ def accueil_bulles(br, url):
             pill = pg.locator("main .rround .rb-pill").inner_text().replace("\u202f", " ").replace("\xa0", " ")
             ib, bb = pg.locator("main .rround .rr-in").bounding_box(), pg.locator("main .rround .rb-big").bounding_box()
             check(bb["width"] <= ib["width"] + 1, "montant du restant plus large que le cercle (%s) : %s > %s" % (acc, bb["width"], ib["width"]))
-            check(pill.startswith("jusqu'au") and ("jour" in pill or "aujourd'hui" in pill), "pastille du restant : %r" % pill)
+            check(pill.startswith("jusqu'au") and "jour" not in pill and "aujourd'hui" not in pill and "·" not in pill, "pastille du restant (date seule) : %r" % pill)
             for sel in (".rb-l", ".rb-pill"):
                 w = pg.locator("main .rround " + sel).bounding_box()["width"]
                 check(w <= 158, "%s touche le bord du cercle (%s) : %s px" % (sel, acc, w))
