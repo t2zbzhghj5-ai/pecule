@@ -366,7 +366,11 @@ function QuickSheet({acc, close}) {
   const to = isTr && w.to !== w.account ? w.to : null, halfOk = w.half && !isTr && !inc && isJointAcc(w.account);
   const set = p => setOv(o => ({...o, ...p}));
   useEffect(() => { const el = taRef.current; if (el) { el.style.height = "auto"; el.style.height = Math.max(el.scrollHeight, 84) + "px"; } }, [txt]);
-  const onTxt = v => { setTxt(v); if (!v.trim()) { setOv({}); setEd(null); setHint(null); setAllC(false); setOth(false); } };
+  /* v130 : une liste d'opérations copiée d'une capture (libellé, montant, jour sur sa ligne) ouvre la liste à vérifier */
+  const capRef = useRef(false);
+  const toCap = v => { if (capRef.current || typeof parseCapture !== "function" || parseCapture(v).length < 2) return false;
+    capRef.current = true; close(); setTimeout(() => SHEET.open({type: "capture", text: v}), 40); return true; };
+  const onTxt = v => { setTxt(v); if (v.length > txt.length + 20 && toCap(v)) return; if (!v.trim()) { setOv({}); setEd(null); setHint(null); setAllC(false); setOth(false); } };
   const caret = e => setPos(e.target.selectionStart);
   /* v97 : la barre de propositions ; un toucher écrit le mot dans le champ, le clavier reste ouvert */
   const sg = qkSuggest(txt, pos == null || pos > txt.length ? txt.length : pos, multi ? null : ops[0], has && !multi);
@@ -455,6 +459,7 @@ function QuickSheet({acc, close}) {
       <div class="qk-habs" aria-label="Habitudes">${habs.map((h, i) => { const tr = isTransfer(h), c = !tr && h.splits?.length === 1 ? h.splits[0].cat : null;
         return html`<button type="button" class=${"qk-hab p-" + QK_TILE[i % 4]} onClick=${() => pickH(h)}><span class="qk-hi">${tr ? html`<${Ic} n="swap" s=${19} />` : c ? html`<${IcSvg} k=${catIc(c)} s=${19} />` : html`<${Ic} n="tag" s=${19} />`}</span>
           <span class="qk-hn"><b>${h.name}</b><span>${tr ? "Virement" : c ? catName(c) : h.amount > 0 ? "Revenu" : "Dépense"}</span></span></button>`; })}</div></div>`}
+    ${!has && html`<button type="button" class="qk-cap" onClick=${() => { close(); setTimeout(() => SHEET.open({type: "capture", text: ""}), 40); }}><${Ic} n="import" s=${17} /><span><b>Rattraper plusieurs jours</b><span>avec une capture de ta banque</span></span><span class="qk-cap-c">›</span></button>`}
     ${has && !multi && (ok || ov.amt != null || ed) && html`<div class="qk-sec"><div class="qk-h"><span>Pécule a compris</span><span>touche pour changer</span></div>
       <div class="qk-toks" aria-label="Pécule a compris">${toks.filter(Boolean)}</div>${edPanel}
       <div class="qk-note">Rien n'est enregistré tant que tu n'as pas touché ${w.freq ? "« Préparer l'échéance »" : "Enregistrer"}.</div></div>`}

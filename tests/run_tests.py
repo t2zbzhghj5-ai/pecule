@@ -512,6 +512,94 @@ def saisie_une_page(br, url):
     a.close()
 
 
+CAP_TXT = """10:42
+Madame Exemple
+−212,30 €
+Encours au 16 déc. 2026
+Historique
+Gérer
+Débit différé au 04 janvier
+LIBRAIRIE DU PORT −14,00 €
+Mer. 9 déc. - LYON 2
+JEUX DU COIN −3,00 €
+Lun. 7 déc.
+QUINCAILLERIE BOB −42,10 €
+Ven. 4 déc.
+FOURNIL MARTIN −6,20 €
+Jeu. 3 déc. - NANTES
+TAXI.EUO2611291 −23,50 €
+Lun. 30 nov.
+Débité le 04 décembre
+PRIMEUR DES HALLES −9,80 €
+Dim. 29 nov.
+FOURNIL MARTIN −4,10 €
+Ven. 27 nov. - NANTES"""
+
+
+@test
+def capture_rattraper(br, url):
+    """v130 (Nicolas : rattraper une semaine oubliée) : le texte copié d'une capture de la liste des opérations de la banque, collé dans le +,
+    ouvre « Rattraper avec une capture » : opérations lues (titres « Débit différé au … », jours sans année, libellé nettoyé), montant validé
+    déjà là = « Déjà saisie », opération créée = « À valider » (rapprochée), sinon « Nouvelle » avec nom et catégorie proposés (mémoire des
+    captures, puis même libellé déjà saisi) ; un achat que la banque met sur le débit suivant reçoit sa date de débit ; les choix sont retenus.
+    Les trois façons de copier (montant sur la ligne, sur la ligne d'après, en colonne) donnent la même liste. Libellés et montants fictifs."""
+    for dark in (False, True):
+        a = App(br, url, dark=dark, now=dt.datetime(2026, 12, 16, 10, 0))
+        a.import_ic(FICTIF)
+        pg = a.pg
+        cp = a.acc_id("Carte Perso")
+        # trois façons de copier le texte
+        lines = CAP_TXT.split("\n")
+        nxt = "\n".join(re.sub(r" (−[\d,]+ €)$", r"\n\1", l) for l in lines)
+        left, right = [], []
+        for l in lines:
+            m = re.search(r" (−[\d,]+ €)$", l)
+            (left.append(l[:m.start()]), right.append(m.group(1))) if m else left.append(l)
+        col = "\n".join(left + right)
+        res = [a.js("return parseCapture(arg).map(r => [r.label, r.amount, r.date, r.vdebit]);", t) for t in (CAP_TXT, nxt, col)]
+        check(len(res[0]) == 7 and res[0] == res[1] == res[2], "trois copies différentes : %s" % res)
+        check(res[0][0] == ["LIBRAIRIE DU PORT", -14, "2026-12-09", "2027-01-04"] and res[0][4][:3] == ["TAXI", -23.5, "2026-11-30"] and res[0][5][3] == "2026-12-04",
+              "lecture : %s" % res[0])
+        # déjà là : une validée (9 déc., 14,00) et une créée (4 déc., 42,10) ; mémoire d'une capture précédente pour « JEUX DU COIN »
+        cat = a.js("return Object.values(D.A().cat).find(c => !c.parent && c.name)?.id;")
+        a.js("""const [cp, cat] = arg; D.Store.bulk([
+          ["put", {k: "tx", id: "tx_cap1", account: cp, date: "2026-12-09", name: "Livres", amount: -14, splits: [{cat: null, amount: -14}], st: "pointee"}],
+          ["put", {k: "tx", id: "tx_cap2", account: cp, date: "2026-12-05", name: "Bricolage", amount: -42.1, splits: [{cat: null, amount: -42.1}], st: "saisie"}],
+          ["put", {...D.S(), k: "set", id: "set_main", capMap: {"jeux du coin": {name: "Loto", cat}}}]]);""", [cp, cat])
+        a.wait(300)
+        n0 = a.js("return Object.keys(D.A().tx).length;")
+        qk_open(a)
+        check(pg.locator(".wiz .qk-cap").count() == 1, "pas de « Rattraper plusieurs jours » dans le + vide")
+        pg.screenshot(path=os.path.join(OUT, "capture-plus-%s.png" % ("sombre" if dark else "clair")), full_page=True)
+        qk_type(a, CAP_TXT)
+        a.wait(400)
+        check(pg.locator(".sheet .cap-row").count() == 7, "liste : %d lignes" % pg.locator(".sheet .cap-row").count())
+        check("LYON 2" in pg.locator(".sheet .cap-bank").first.inner_text(), "ville : %r" % pg.locator(".sheet .cap-bank").first.inner_text())
+        pg.select_option("#cap-acc", cp); a.wait(300)
+        acts = pg.locator(".sheet .cap-act").all_inner_texts()
+        check(acts.count("Déjà saisie") == 1 and acts.count("À valider") == 1 and acts.count("Nouvelle") == 5, "étiquettes : %s" % acts)
+        names = [pg.locator(".sheet .cap-name").nth(i).input_value() for i in range(pg.locator(".sheet .cap-name").count())]
+        check("Loto" in names and "Taxi" in names and "Fournil Martin" in names, "noms proposés : %s" % names)
+        check("Primeur des Halles" in names, "petits mots en minuscules : %s" % names)
+        pg.locator(".sheet .cap-name").nth(names.index("Fournil Martin")).fill("Fournil")  # 1re ligne « FOURNIL MARTIN » (3 déc.)
+        pg.screenshot(path=os.path.join(OUT, "capture-%s.png" % ("sombre" if dark else "clair")), full_page=True)
+        pg.locator(".sheet .btn.pri").click(); a.wait(600)
+        tx = a.js("return Object.values(D.A().tx).filter(t => t.account === arg && t.date >= '2026-11-27').map(t => [t.name, t.amount, t.date, t.vdate || null, t.st, t.splits[0].cat || null]);", cp)
+        check(a.js("return Object.keys(D.A().tx).length;") == n0 + 5, "opérations ajoutées : %s" % (a.js("return Object.keys(D.A().tx).length;") - n0))
+        check(a.js("return D.A().tx.tx_cap2.st;") == "pointee", "l'opération créée n'a pas été validée")
+        taxi = [t for t in tx if t[0] == "Taxi"]
+        check(taxi and taxi[0][3] and taxi[0][3] > "2026-11-30", "achat du 30 nov. sur le débit de janvier sans date de débit : %s" % taxi)
+        check(any(t[0] == "Loto" and t[5] == cat for t in tx), "mémoire du libellé non reprise : %s" % tx)
+        mem = a.js("return D.S().capMap || {};")
+        check(mem.get("fournil martin", {}).get("name") == "Fournil", "choix non retenu : %s" % mem)
+        # une seconde capture identique : tout est déjà là
+        qk_open(a); qk_type(a, CAP_TXT); a.wait(400); pg.select_option("#cap-acc", cp); a.wait(300)
+        acts = pg.locator(".sheet .cap-act").all_inner_texts()
+        check(all(x == "Déjà saisie" for x in acts), "seconde capture : %s" % acts)
+        a.no_errors("capture" + (" sombre" if dark else ""))
+        a.close()
+
+
 @test
 def saisie_propositions(br, url):
     """v97 (maquette A « la barre propose la suite ») : dans le champ du +, une barre propose dès la 1re lettre les mots déjà utilisés

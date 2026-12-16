@@ -16,6 +16,7 @@ function SheetHost({s, close}) {
     case "accActions": return html`<${AccActions} ...${p} />`;
     case "reconcile": return html`<${Reconcile} ...${p} />`;
     case "import": return html`<${ImportSheet} ...${p} />`;
+    case "capture": return html`<${CaptureSheet} ...${p} />`;
     case "bdg": return p.id ? html`<${BdgSheet} ...${p} />` : html`<${BdgWizard} ...${p} />`;
     case "bdgActions": return html`<${BdgActions} ...${p} />`;
     case "line": return html`<${LineSheet} ...${p} />`;

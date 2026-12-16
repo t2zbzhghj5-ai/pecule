@@ -1,9 +1,9 @@
 /* Pécule : fonctionnement hors connexion. Les données ne passent jamais par ici (elles sont dans le stockage de l'appareil). */
-const CACHE = "pecule-v129";
+const CACHE = "pecule-v130";
 /* L'app est découpée en plusieurs fichiers (js/ et css/), demandés avec ?v=<version> : une nouvelle version a de nouvelles adresses,
    jamais un mélange d'ancien et de nouveau code. Ajouter ici tout nouveau fichier de js/. */
 const V = CACHE.slice(CACHE.lastIndexOf("v") + 1);
-const JS = ["saisie", "partage", "donnees", "calculs", "composants", "accueil", "operations", "budgets", "reglages", "app"];
+const JS = ["saisie", "partage", "donnees", "calculs", "composants", "accueil", "operations", "capture", "budgets", "reglages", "app"];
 const SHELL = ["./", "./index.html", "./vendor/htm-preact.js", "./manifest.webmanifest", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png",
   "./css/pecule.css?v=" + V, ...JS.map(f => "./js/" + f + ".js?v=" + V)];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
