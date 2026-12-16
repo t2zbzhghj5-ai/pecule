@@ -268,7 +268,7 @@ def check_cards(a, n=None):
     a.pg.click(".accpill")
     t = a.pg.inner_text(".sheet")
     for c in cards:
-        check(("%.2f" % c["nx"]).replace(".", ",") in t.replace(" ", "").replace(" ", ""), "%s : montant absent du choix du compte" % c["name"])
+        check(("%.2f" % abs(c["val"])).replace(".", ",") in re.sub(r"[\s\u202f\xa0]", "", t), "%s : solde validé absent du choix du compte (v132)" % c["name"])
     a.pg.keyboard.press("Escape")
     a.js("try { D.SHEET.close(); } catch (e) {}")
     a.no_errors("cartes")
@@ -2306,13 +2306,22 @@ def accueil_debit_cartes(br, url):
     norm = lambda x: x.replace("\u202f", " ").replace("\xa0", " ")
     a.pick("Joint")
     j = a.acc_id("Joint")
-    want = a.js("return D.kidsOf(D.accList(), arg).filter(c => c.type === 'carte').map(c => [c.name, (D.cardNext(c) || {}).amt || 0, (D.cardNext(c) || {}).date]);", j)
+    # v132 (Nicolas) : la tuile montre le solde validé de la carte (l'encours de la banque), plus le prochain débit prévu
+    want = a.js("return D.kidsOf(D.accList(), arg).filter(c => c.type === 'carte').map(c => [c.name, D.balance(c.id, {cleared: true}), (D.cardNext(c) || {}).amt || 0, D.cardPending(c.id).n]);", j)
     tiles = pg.locator("button.ktile")
     check(tiles.count() == len(want) == 2, "tuiles de cartes du Joint : %d (attendu %d)" % (tiles.count(), len(want)))
-    for i, (nm, amt, d) in enumerate(want):
+    for i, (nm, val, nxt, npend) in enumerate(want):
         t = norm(tiles.nth(i).inner_text())
-        sv = "−" + "{:,.2f}".format(amt).replace(",", " ").replace(".", ",")
-        check(sv in t and "débit le" in t and nm in t, "tuile %s : %r (attendu %s)" % (nm, t, sv))
+        f = lambda x: ("−" if x < 0 else "") + "{:,.2f}".format(abs(x)).replace(",", " ").replace(".", ",")
+        check(f(val) in t and "débit le" in t and nm in t and "à valider" not in t, "tuile %s : %r (attendu %s validé)" % (nm, t, f(val)))
+        if abs(nxt + val) > 0.005:
+            check(f(-nxt) not in t, "tuile %s : prochain débit affiché %r" % (nm, t))
+    # liste « Choisir un compte » : la date du débit seulement sous la carte, le solde validé à droite
+    pg.locator(".gh-pill, .accpill").first.click(); a.wait(400)
+    sh = norm(pg.inner_text(".sheet"))
+    check("débit de " not in sh and "débit le " in sh, "Choisir un compte : %r" % sh[:300])
+    pg.keyboard.press("Escape"); a.wait(300)
+    if pg.locator(".sheet").count(): pg.locator(".sheet .link").filter(has_text="Annuler").first.click(); a.wait(300)
     check("Solde validé" in pg.inner_text("main section") and "rentrée" not in pg.inner_text("main section").lower(), "solde validé absent ou rentrée affichée")
     cc = a.acc_id("Carte Claire")
     a.js("D.Store.put({...D.A().acc[arg], name: 'CB 1234'});", cc)
@@ -2874,28 +2883,18 @@ def soldes_courants_ordre(br, url):
 
 @test
 def accueil_a_valider_lien(br, url):
-    """v124 (maquette A « accueil sans opérations ») : plus de liste d'opérations sur l'accueil ; « N à valider › » sous le solde validé = « À valider » de la page du compte, et y mène ; rien quand tout est validé."""
+    """v124 : plus de liste d'opérations sur l'accueil. v132 (Nicolas) : plus de « N à valider › » sous le solde validé, même avec des opérations à valider."""
     a = App(br, url)
     a.import_ic(FICTIF)
     pg = a.pg
     a.pick("Joint")
     j = a.acc_id("Joint")
     a.js("""const t = D.today();
-      D.Store.put({k: 'tx', id: 'tx_t_av1', account: arg, date: D.addDays(t, -6), name: 'Cantine test', amount: -45, splits: [{amount: -45, cat: null}], st: 'saisie'});
-      D.Store.put({k: 'tx', id: 'tx_t_av2', account: arg, date: D.addDays(t, -2), name: 'Boulangerie test', amount: -12.5, splits: [{amount: -12.5, cat: null}], st: 'saisie'});""", j)
+      D.Store.put({k: 'tx', id: 'tx_t_av1', account: arg, date: D.addDays(t, -6), name: 'Cantine test', amount: -45, splits: [{amount: -45, cat: null}], st: 'saisie'});""", j)
     a.wait(600)
     check(pg.locator("main .dops").count() == 0 and pg.locator("main", has_text="Ce qui arrive").count() == 0, "liste « Ce qui arrive » encore sur l'accueil")
-    n = a.js("return D.accBuckets(D.A().acc[arg]).pend.length;", j)
-    lien = pg.locator("main .kval")
-    check(n >= 2 and lien.count() == 1 and lien.inner_text().strip() == "%d à valider ›" % n, "lien à valider : %r (attendu %d)" % (lien.inner_text() if lien.count() else None, n))
-    lien.click(); a.wait(500)
-    check(pg.locator("main .sec-h h2", has_text="À valider").count() == 1, "le lien n'ouvre pas la page du compte")
-    a.js("D.NAV.tab('comptes')"); a.wait(300)
-    a.js("""const ids = D.accBuckets(D.A().acc[arg]).pend.filter(o => !o.virtual).map(o => o.id);
-      return D.Store.bulk(ids.map(id => ['put', {...D.A().tx[id], st: 'pointee'}]));""", j); a.wait(400)
-    if a.js("return D.accBuckets(D.A().acc[arg]).pend.length;", j) == 0:
-        check(pg.locator("main .kval").count() == 0, "lien encore là alors que tout est validé")
-    a.no_errors("accueil, lien à valider")
+    check(pg.locator("main .kval").count() == 0 and "à valider" not in pg.inner_text("main section"), "« à valider » encore sur l'accueil")
+    a.no_errors("accueil, sans à valider")
     a.close()
 
 

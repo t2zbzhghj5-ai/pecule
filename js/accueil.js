@@ -1232,7 +1232,7 @@ const GUIDE = [
   {id: "acc", icon: "home", title: "L'accueil", hint: "Ce que tu peux dépenser, d'un coup d'œil", min: 2, steps: [
     ["Choisis un compte", "Touche le nom du compte en haut. Les cartes à débit différé sont rangées sous leur compte, avec leur date de débit.", [["pill", "Compte courant ⌄"]]],
     ["Lis le restant", "« Tu peux encore dépenser » : ce qu'il te restera à la date choisie, une fois passées les opérations prévues et le reste des budgets. Touche « jusqu'au … » pour changer la date.", [["small", "Tu peux encore dépenser"], ["big", "50,41 €"], ["small", "jusqu'au 24 nov."]]],
-    ["Surveille ce qui reste à valider", "Sous « Solde validé », « 3 à valider › » apparaît quand des opérations ne sont pas encore pointées. Touche-le : la page du compte s'ouvre, « À valider » en haut. Touche le petit rond pour valider.", [["small", "3 à valider ›"], ["row", "4|Pharmacie|−18,60 €"]]],
+    ["Valide tes opérations", "« Solde validé » est le solde de ta banque. Les opérations pas encore pointées sont sur la page du compte (onglet Comptes), « À valider » en haut. Touche le petit rond pour valider.", [["row", "4|Pharmacie|−18,60 €"]]],
     ["Tes budgets d'un coup d'œil", "Dessous, une vignette par budget : ce qui reste et le mois. Touche-en une pour l'ouvrir ; « Tout voir » mène à l'onglet Budgets. Les opérations à venir sont sur la page du compte.", [["bar", "Cash / Retrait|84|24,31 €"]]]]},
   {id: "add", icon: "plus", title: "Saisir", hint: "Le gros bouton +, tout sur une page", min: 2, steps: [
     ["Touche le gros +", "Au centre du menu. En haut, choisis Dépense, Revenu ou Virement.", [["chips", "Dépense|Revenu|Virement"]]],
@@ -1332,7 +1332,7 @@ function Glance() {
   /* Débit différé des cartes du compte (maquette F) : à la place de l'ancienne « Prochaine rentrée » */
   const cards = kidsOf(accList(), id).filter(c => c.type === "carte");
   /* v124 (maquette A « accueil sans opérations ») : les opérations restent sur la page du compte ; l'accueil dit seulement combien attendent */
-  const nPend = accBuckets(a).pend.length;
+  /* v132 (demande de Nicolas) : plus de « n à valider › » sous le solde validé ; les opérations à valider sont sur la page du compte */
   /* Maquette K : une tuile par carte, à côté du solde validé, avec le nom exact de la carte */
   /* Maquette R : le restant dans un bloc jaune (rose s'il passe sous zéro), puis des tuiles pastel */
   /* v126 (maquette C « le trio ») : cercle de 192 px, solde et cartes en pilules égales sur une ligne (3 par ligne au plus)
@@ -1350,10 +1350,14 @@ function Glance() {
       </div>
     </div>
     <div class=${"ktiles kpills n" + Math.min(3, 1 + cards.length)}>
-      <div class="tile ktile pc p-sky"><div class="l">Solde validé</div><div class="v" style=${g.b < 0 ? "color:var(--neg)" : ""}>${fmt(g.b)}</div>${nPend > 0 ? html`<button class="kval" onClick=${() => NAV.push({v: "acc", id})} aria-label=${nPend + (nPend > 1 ? " opérations" : " opération") + " à valider, ouvrir le compte"}>${nPend} à valider ›</button>` : html`<div class="s">à la banque</div>`}</div>
-      ${cards.map((c, i) => { const n = cardNext(c);
-        return html`<button class=${"tile ktile dtile pc p-" + cardFam(cards, i)} onClick=${() => Store.put({...S(), k: "set", id: "set_main", mainAcc: c.id})} aria-label=${c.name + " : " + (n ? "débit de " + fmt(n.amt) + " le " + dayShort(n.date) : "rien à débiter") + ". Ouvrir la carte"}>
-          <div class="l kname">${c.name}</div><div class="v">${n ? fmt(-n.amt) : "—"}</div><div class="s">${n ? "débit le " + dayShort(n.date) : "rien à débiter"}</div></button>`; })}
+      <div class="tile ktile pc p-sky"><div class="l">Solde validé</div><div class="v" style=${g.b < 0 ? "color:var(--neg)" : ""}>${fmt(g.b)}</div><div class="s">à la banque</div></div>
+      ${cards.map((c, i) => {
+        /* v132 (demande de Nicolas) : sur l'accueil, hors restant, les montants sont ceux de la banque : la tuile d'une carte montre son solde validé
+           (l'« Encours » de l'app de la banque), plus le prochain débit prévu ; dessous, la date du débit seulement (pas de « n à valider », demande de Nicolas) */
+        const v = balance(c.id, {cleared: true}), d = isImm(c) ? null : nextDebit(c);
+        const sub = isImm(c) ? "débit immédiat" : d ? "débit le " + dayShort(d) : "";
+        return html`<button class=${"tile ktile dtile pc p-" + cardFam(cards, i)} onClick=${() => Store.put({...S(), k: "set", id: "set_main", mainAcc: c.id})} aria-label=${c.name + " : solde validé " + fmt(v) + (sub ? ", " + sub : "") + ". Ouvrir la carte"}>
+          <div class="l kname">${c.name}</div><div class="v">${fmt(v)}</div><div class="s">${sub}</div></button>`; })}
     </div>
   </section>`;
 }
@@ -1408,7 +1412,7 @@ function AccPickSheet({close, cur, onPick, allLbl, keep}) {
       <span class="grow"><div class="t1">${a.name}</div></span><span class="muted" style="font-size:14px">${fmt(a.type === "pret" ? -shownBal(a) : shownBal(a))}</span>
       <span style="width:22px;color:var(--accent);font-weight:700;text-align:center">${a.id === main ? "✓" : ""}</span></button>
       ${kidsOf(all, a.id).length > 0 && html`<div class="nest">${kidsOf(all, a.id).map(c => html`<button class="row" style="border-top:0" onClick=${() => pick(c.id)} aria-current=${c.id === main ? "true" : null} aria-label=${c.name + ", carte débitée sur " + a.name + (isImm(c) ? ", débit immédiat" : " le " + dayShort(nextDebit(c)))}>
-        <span class="grow"><div class="t1" style="font-size:15px">${c.name}</div><div class="t2">${isImm(c) ? "débit immédiat" : (n => n ? "débit de " + fmt(n.amt) + " le " + dayShort(n.date) : "rien à débiter")(cardNext(c))}</div></span><span class="muted" style="font-size:14px" aria-label=${"Solde validé " + fmt(balance(c.id, {cleared: true}))}>${fmt(balance(c.id, {cleared: true}))}</span>
+        <span class="grow"><div class="t1" style="font-size:15px">${c.name}</div><div class="t2">${isImm(c) ? "débit immédiat" : "débit le " + dayShort(nextDebit(c))}</div></span><span class="muted" style="font-size:14px" aria-label=${"Solde validé " + fmt(balance(c.id, {cleared: true}))}>${fmt(balance(c.id, {cleared: true}))}</span>
         <span style="width:22px;color:var(--accent);font-weight:700;text-align:center">${c.id === main ? "✓" : ""}</span></button>`)}</div>`}`)}</div>
     ${!allLbl && html`<button class="btn" style="margin-top:14px;width:100%" onClick=${() => { close(); NAV.tab("mes"); }}>Cartes, prêt et tous les comptes</button>`}
   </${Sheet}>`;
