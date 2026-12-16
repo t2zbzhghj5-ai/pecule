@@ -48,7 +48,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 130;
+const APP_VERSION = 131;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -124,6 +124,7 @@ const NEWS = {
   124: ["Accueil plus simple : le restant, ton solde et tes cartes, puis tous tes budgets en grille, sans avoir à faire défiler.", "Les opérations ne sont plus en bas de l'accueil : elles sont sur la page du compte. Sous « Solde validé », « 3 à valider › » t'y emmène quand des opérations attendent d'être pointées."],
   125: ["Accueil tout en rond : le restant dans un grand cercle, dont l'anneau montre les jours qui restent ; ton solde et tes cartes en pilules ; chaque budget dans une bulle qui se vide à mesure que tu dépenses."],
   126: ["Accueil plus harmonieux : le cercle du restant est un peu plus petit, et ton solde et tes cartes sont des pilules de même taille, côte à côte sur une ligne."],
+  131: ["« Rattraper plusieurs jours » : un cadre pour coller le texte à la main (appui long, Coller) quand le bouton Coller ne marche pas. Le compte choisi pour la dernière capture est repris."],
   130: ["Nouveau dans le + : « Rattraper plusieurs jours ». Copie le texte d'une capture de la liste des opérations de ta banque (dans Photos, appui long sur le texte, Tout sélectionner, Copier) et colle-le : Pécule liste les opérations, repère celles déjà saisies et celles à valider, propose nom et catégorie, et retient tes choix. La saisie habituelle ne change pas."],
   129: ["Couleurs plus faciles à distinguer : chaque budget, compte et carte garde sa propre couleur (fond teinté, anneau et barre de la couleur vive), même quand deux couleurs sont proches."],
   128: ["Sur l'accueil, la bulle du restant n'affiche plus que la date (« jusqu'au … »), sans le nombre de jours."],

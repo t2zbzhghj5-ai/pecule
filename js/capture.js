@@ -113,7 +113,7 @@ function capAnalyse(rows, accId) {
 
 /* compte proposé : avec des titres « Débit différé », la carte à débit différé la plus utilisée ces 60 derniers jours */
 function capAccount(rows) {
-  const def = mainAcc(), cards = accList().filter(a => a.type === "carte" && !a.imm && !a.hidden);
+  const last = S().capAcc, def = last && A().acc[last] && !A().acc[last].hidden ? last : mainAcc(), cards = accList().filter(a => a.type === "carte" && !a.imm && !a.hidden);
   if (!rows.some(r => r.vdebit) || !cards.length) return def;
   const from = addDays(today(), -60), n = c => (idx()[c.id] || []).filter(([x]) => x.date >= from).length;
   return cards.slice().sort((a, b) => n(b) - n(a))[0].id;
@@ -138,10 +138,21 @@ function CaptureSheet({text, close}) {
   const cycle = (r, i) => { const o = r.m ? [r.act, "new", "ign"] : ["new", "ign"]; const c = actOf(r, i); setOver({...over, [i]: o[(o.indexOf(c) + 1) % o.length]}); };
   /* un nom ou une catégorie changés valent pour toutes les lignes du même libellé de la banque */
   const setEdI = (i, p) => { const k = capKey(an[i].label), n = {...ed}; an.forEach((r, j) => { if (capKey(r.label) === k) n[j] = {...(n[j] || {}), ...p}; }); setEd(n); };
-  const more = async () => { let v = ""; try { v = await navigator.clipboard.readText(); } catch {}
-    const add = parseCapture(v); if (!add.length) return toast("Rien de lisible dans le texte copié");
+  /* v131 (Nicolas : « impossible de coller ») : l'iPhone peut refuser le bouton Coller (presse-papiers) ; un cadre permet toujours
+     de coller à la main (appui long › Coller), et le texte collé y est lu tout de suite */
+  const [pOpen, setPOpen] = useState(!rows.length), pRef = useRef(null);
+  const addText = v => { const add = parseCapture(v); if (!add.length) { if (String(v || "").trim()) toast("Pécule n'a pas trouvé d'opérations dans ce texte"); return false; }
     const key = r => r.date + "|" + r.amount + "|" + capKey(r.label), have = new Set(rows.map(key)), nw = add.filter(r => !have.has(key(r)));
-    setRows([...rows, ...nw].sort((a, b) => b.date.localeCompare(a.date))); toast(nw.length ? nWord(nw.length, "opération") + " de plus" : "Déjà toutes dans la liste"); };
+    if (!rows.length) setAcc(capAccount(add));
+    setRows([...rows, ...nw].sort((a, b) => b.date.localeCompare(a.date))); setPOpen(false);
+    if (rows.length) toast(nw.length ? nWord(nw.length, "opération") + " de plus" : "Déjà toutes dans la liste"); return true; };
+  const more = async () => { let v = null; try { v = await navigator.clipboard.readText(); } catch {}
+    if (v && addText(v)) return;
+    setPOpen(true); setTimeout(() => pRef.current && pRef.current.focus(), 50);
+    if (v == null) toast("Appuie longuement dans le cadre, puis Coller"); };
+  const pasteBox = html`<div class="cap-pbox"><textarea ref=${pRef} class="cap-paste" rows="3" aria-label="Colle ici le texte de la capture" placeholder="Appuie longuement ici, puis « Coller »"
+      onInput=${e => { if (addText(e.target.value)) e.target.value = ""; }}></textarea>
+    <button type="button" class="qk-pst" onClick=${more}><${Ic} n="copy" s=${15} />Coller</button></div>`;
   const cnt = a => an.filter((r, i) => actOf(r, i) === a).length;
   const go = async () => {
     const ops = [], mem = {...(S().capMap || {})}, c = A().acc[accId];
@@ -154,14 +165,13 @@ function CaptureSheet({text, close}) {
         mem[capKey(r.label)] = {name, cat: t.splits[0].cat || null}; }
       else if (a === "match") ops.push(["put", setSide(r.m, accId, "pointee")]); });
     if (!ops.length) return close();
-    ops.push(["put", {...S(), k: "set", id: "set_main", capMap: mem}]);
+    ops.push(["put", {...S(), k: "set", id: "set_main", capMap: mem, capAcc: accId}]);
     setBusy(true); await Store.bulk(ops); close();
     toast(nWord(cnt("new"), "opération") + " ajoutée" + (cnt("new") > 1 ? "s" : "") + (cnt("match") ? " · " + cnt("match") + " validée" + (cnt("match") > 1 ? "s" : "") : ""));
   };
   if (!rows.length) return html`<${Sheet} title="Rattraper avec une capture" close=${close}>
-    <div class="cap-empty"><p>Pécule n'a pas trouvé d'opérations dans ce texte.</p>
-    <p class="help">Dans l'app de ta banque, fais une capture de la liste des opérations. Ouvre-la dans Photos, appuie longuement sur le texte, « Tout sélectionner », puis « Copier ». Reviens ici et touche « Coller ».</p></div>
-    <button class="btn pri" onClick=${more}>Coller</button></${Sheet}>`;
+    <div class="cap-empty"><p class="help">Dans l'app de ta banque, fais une capture de la liste des opérations. Ouvre-la dans Photos, appuie longuement sur le texte, « Tout sélectionner », puis « Copier ». Reviens ici et colle le texte dans le cadre.</p></div>
+    ${pasteBox}</${Sheet}>`;
   const groups = []; an.forEach((r, i) => { const k = r.vdebit || ""; let g = groups.find(x => x.k === k); if (!g) groups.push(g = {k, l: []}); g.l.push([r, i]); });
   return html`<${Sheet} title="Rattraper avec une capture" close=${close}>
     <div class="cap-top">
@@ -178,7 +188,7 @@ function CaptureSheet({text, close}) {
           : html`<div class="cap-l2 t2">${a === "ign" ? "Ne sera pas ajoutée" : "« " + r.m.name + " » du " + dayShort(r.m.date) + (a === "match" ? ", sera validée" : "")}</div>`}
         <div class="cap-l3"><span class="t2">${dayLabel(r.date)}</span><button type="button" class=${"cap-act " + a} onClick=${() => cycle(r, i)}>${CAP_ACT[a]}</button></div>
       </div>`; })}</div>`)}
-    <button type="button" class="link cap-more" onClick=${more}>+ Coller une autre capture</button>
+    ${pOpen ? pasteBox : html`<button type="button" class="link cap-more" onClick=${more}>+ Coller une autre capture</button>`}
     <button class="btn pri" disabled=${busy || !(cnt("new") + cnt("match"))} onClick=${go}>${cnt("new") + cnt("match") ? "Ajouter " + (cnt("new") ? nWord(cnt("new"), "opération") : "") + (cnt("new") && cnt("match") ? " et valider " + cnt("match") : cnt("match") ? "Valider " + cnt("match") : "") : "Rien à ajouter"}</button>
   </${Sheet}>`;
 }

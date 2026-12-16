@@ -592,6 +592,20 @@ def capture_rattraper(br, url):
         check(any(t[0] == "Loto" and t[5] == cat for t in tx), "mémoire du libellé non reprise : %s" % tx)
         mem = a.js("return D.S().capMap || {};")
         check(mem.get("fournil martin", {}).get("name") == "Fournil", "choix non retenu : %s" % mem)
+        # v131 : collé à la main dans le cadre de « Rattraper plusieurs jours » (le bouton Coller peut être refusé par l'iPhone),
+        # texte copié en colonnes comme chez Nicolas (libellés et jours, puis montants, avec des « > » entre), sans titre de débit
+        qk_open(a); pg.locator(".wiz .qk-cap").click(); a.wait(400)
+        check(pg.locator(".sheet .cap-paste").count() == 1, "pas de cadre pour coller")
+        pg.screenshot(path=os.path.join(OUT, "capture-coller-%s.png" % ("sombre" if dark else "clair")), full_page=True)
+        pg.locator(".sheet .qk-pst").click(); a.wait(300)
+        check(pg.locator(".sheet .cap-paste").count() == 1, "le cadre disparaît quand le presse-papiers est refusé")
+        colx = "\n".join([l for l in left if not re.match(r"^(\d|Madame|Encours|Historique|Gérer|Débit)", l)] + right[:2] + [">"] + right[2:5] + [">"] + right[5:])
+        pg.locator(".sheet .cap-paste").fill(colx); a.wait(400)
+        check(pg.locator(".sheet .cap-row").count() == 7 and pg.locator(".sheet .cap-paste").count() == 0, "collé à la main : %d lignes" % pg.locator(".sheet .cap-row").count())
+        check(pg.input_value("#cap-acc") == cp, "compte de la dernière capture non repris : %s" % pg.input_value("#cap-acc"))
+        acts = pg.locator(".sheet .cap-act").all_inner_texts()
+        check(all(x == "Déjà saisie" for x in acts), "collé à la main, déjà là : %s" % acts)
+        pg.locator(".sheet .link").filter(has_text="Annuler").first.click(); a.wait(300)
         # une seconde capture identique : tout est déjà là
         qk_open(a); qk_type(a, CAP_TXT); a.wait(400); pg.select_option("#cap-acc", cp); a.wait(300)
         acts = pg.locator(".sheet .cap-act").all_inner_texts()
