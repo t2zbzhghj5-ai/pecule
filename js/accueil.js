@@ -1131,6 +1131,14 @@ function BudgetCursors({id, cardIds, card}) {
       const tot = r2(fut.filter(l => l.start === st).map(l => lineAt(l, st)).filter(Boolean).reduce((s2, x) => s2 + x.bud, 0));
       return {bd, ls: [], tot, act: 0, el: 0, col: budColor(bd), soon: st};
     }
+    /* v133 (demande de Nicolas, maquette « accueil du LDDS ») : un budget à plusieurs enveloppes (Vacances : Hiver, Printemps, Été) ne montre
+       sur l'accueil que la prochaine à partir (date de dépense à venir la plus proche, sinon celle qui finit le plus tôt) ; l'écran du budget garde toutes les enveloppes */
+    if (card && ls.length > 1 && (new Set(ls.map(x => x.pe)).size > 1 || ls.some(x => x.l.first))) {
+      const due = x => x.l.first ? dueDay(x.l, x.pe) : null;
+      const nx = ls.filter(x => due(x) && due(x) >= t).sort((p, q) => due(p).localeCompare(due(q)))[0] || ls.slice().sort((p, q) => p.pe.localeCompare(q.pe))[0];
+      const el1 = Math.min(1, Math.max(0, (daysBetween(nx.ps, t) + 1) / (daysBetween(nx.ps, nx.pe) + 1)));
+      return {bd, ls: [nx], tot: r2(nx.bud), act: r2(nx.act), el: el1, col: budColor(bd), env: capF(lineName(nx.l)), envDue: due(nx) || nx.pe};
+    }
     const tot = r2(ls.reduce((s2, x) => s2 + x.bud, 0)), act = r2(ls.reduce((s2, x) => s2 + x.act, 0));
     const el = ls.reduce((s2, x) => s2 + x.bud * Math.min(1, Math.max(0, (daysBetween(x.ps, t) + 1) / (daysBetween(x.ps, x.pe) + 1))), 0) / tot;
     return {bd, ls, tot, act, el, col: budColor(bd)};
@@ -1149,7 +1157,7 @@ function BudgetCursors({id, cardIds, card}) {
   const rest = r2(rows.filter(r => !r.soon).reduce((s2, r) => s2 + Math.max(0, r.tot - r.act), 0));
   if (card) return html`<section><div class="sec-h" style="align-items:center"><h2 style="display:flex;align-items:center;gap:8px">Budgets</h2><button class="link" style="font-size:14px" onClick=${() => NAV.tab("budgets")}>Tout voir</button></div>
     <div class="bgrid2 bbubs">${rows.map(r => { const over = r.act > r.tot, left = r2(r.tot - r.act), done = !over && !r.soon && left < 0.005;
-      const when = r.soon ? "" : bdgWhen(r.ls, over ? "over" : done ? "done" : ""), BC = 2 * Math.PI * 40, frac = r.soon || done ? 0 : over ? 1 : Math.max(0, left / r.tot);
+      const when = r.soon ? "" : r.env ? r.env + " · " + dayShort1(r.envDue).replace(/\s/g, "\u00a0") : bdgWhen(r.ls, over ? "over" : done ? "done" : ""), BC = 2 * Math.PI * 40, frac = r.soon || done ? 0 : over ? 1 : Math.max(0, left / r.tot);
       /* v125 (maquette A « les bulles ») : une bulle par budget, l'anneau se vide à mesure qu'on dépense ; v127 : dépassé = la bulle garde sa couleur, seul le montant passe en rouge */
       return html`<button class=${"bpill pc p-" + pfam(r.col) + (over ? " over" : "")} onClick=${() => NAV.push({v: "budget", id: r.bd.id})} aria-label=${r.bd.name + " : " + (r.soon ? "commence le " + dayShort(r.soon) + ", " + fmt0(r.tot) : (over ? "dépassé de " + fmt(-left) : done ? "épuisé" : "reste " + fmt(left)) + (when ? ", " + when : ""))}>
         <span class="bb-c" aria-hidden="true"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="46" class="bb-bg" /><circle cx="48" cy="48" r="40" class="bb-tr" /><circle cx="48" cy="48" r="40" class="bb-on" stroke-dasharray=${(BC * frac).toFixed(1) + " " + BC.toFixed(1)} transform="rotate(-90 48 48)" /></svg>

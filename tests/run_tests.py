@@ -2574,6 +2574,35 @@ def accueil_bulles(br, url):
 
 
 @test
+def accueil_enveloppe_prochaine(br, url):
+    """v133 (maquette « accueil du LDDS ») : sur l'accueil, un budget à plusieurs enveloppes datées (Vacances : Hiver, Été) n'a qu'une bulle, qui montre la prochaine enveloppe à partir (son reste, son nom et sa date) ; l'écran Budgets garde toutes les enveloppes."""
+    a = App(br, url)
+    a.import_ic(FICTIF)
+    pg = a.pg
+    liv = a.acc_id("Livret")
+    norm = lambda x: x.replace("\u202f", " ").replace("\xa0", " ")
+    a.js("""const t = D.today(), d1 = D.addDays(t, 60), d2 = D.addDays(t, 200), ops = [['put', {k: 'bdg', id: 'bdg_e_v', name: 'Séjours test', accounts: [arg], remaining: true, remAcc: arg, hidden: false, order: 40}]];
+      for (const [id, n, amt, d] of [['a', 'Neige test', 500, d1], ['b', 'Plage test', 900, d2]]) {
+        ops.push(['put', {k: 'cat', id: 'cat_e_' + id, name: n, type: 'dep', parent: null}]);
+        ops.push(['put', {k: 'bud', id: 'bud_e_' + id, budget: 'bdg_e_v', cat: 'cat_e_' + id, amount: amt, income: false, first: d, once: false, start: D.dueStart(d, false), end: null, dur: {n: 1, u: 'y'}, carry: false, hist: []}]); }
+      ops.push(['put', {k: 'tx', id: 'tx_e_a', account: arg, date: t, name: 'Forfait test', amount: -120, splits: [{amount: -120, cat: 'cat_e_a'}], st: 'pointee', pay: 'cb'}]);
+      return D.Store.bulk(ops);""", liv); a.wait(500)
+    a.pick("Livret"); a.wait(500)
+    bub = pg.locator("main .bbubs .bpill", has_text="Séjours test")
+    check(bub.count() == 1, "une seule bulle attendue pour le budget à deux enveloppes : %s" % bub.count())
+    txt = norm(bub.inner_text())
+    d1 = norm(a.js("return D.dayShort1(D.addDays(D.today(), 60));"))
+    check("380 €" in txt and "Neige test · " + d1 in txt, "bulle : prochaine enveloppe attendue (380 €, Neige test · %s) : %r" % (d1, txt))
+    check("Plage" not in txt and "1 280" not in txt, "la bulle ne doit pas additionner les enveloppes : %r" % txt)
+    pg.screenshot(path=os.path.join(OUT, "accueil-enveloppe-prochaine.png"), full_page=True)
+    a.js("D.Store.put({...D.S(), k: 'set', id: 'set_main', bdgAcc: arg}); D.NAV.tab('budgets')", liv); a.wait(600)
+    mt = norm(pg.locator("main").inner_text())
+    check("Neige test" in mt and "Plage test" in mt, "l'écran Budgets doit garder les deux enveloppes : %r" % mt[:400])
+    a.no_errors("accueil enveloppe prochaine")
+    a.close()
+
+
+@test
 def enveloppe_datee(br, url):
     """Enveloppe datée (option A) : une ligne passée en « Date de dépense » ; ce qui reste est retiré à cette date dans les prévisions, une dépense rattachée s'en déduit (les 500 € ne comptent qu'une fois) ; une fois la période finie, le reste est réservé et Pécule demande quoi en faire : garder pour l'an prochain, mettre sur une autre enveloppe."""
     a = App(br, url)
@@ -4529,7 +4558,7 @@ def real_test(path):
 @test
 def accueil_mois_vignettes(br, url):
     """v116 (maquette A « le mois sous les vignettes ») : sous le montant d'une vignette de l'accueil, « reste / dépassé en <mois> » (budget mensuel),
-    « en <mois> » s'il est épuisé, « pour le … » (enveloppe datée), « prochaine le … » (plusieurs enveloppes datées), « jusqu'au … » (annuel sans date)."""
+    « en <mois> » s'il est épuisé, « pour le … » (enveloppe datée), « Enveloppe · date » (plusieurs enveloppes datées : la prochaine seulement, v133), « jusqu'au … » (annuel sans date)."""
     a = App(br, url)
     a.import_ic(FICTIF)
     pg = a.pg
@@ -4554,7 +4583,7 @@ def accueil_mois_vignettes(br, url):
     d1, d2, pe = a.js("return [D.addDays(D.today(), 40), D.addDays(D.today(), 70), D.lineAt(D.lineById('bud_v_a0'), D.today()).pe];")
     when = lambda n: (lambda v: norm(v.inner_text()) if v.count() else None)(pg.locator("main .bpill", has_text=n).first.locator(".bwhen"))
     want = {"Mensuel test": "reste en " + mois, "Dépassé test": "dépassé en " + mois, "Épuisé test": "en " + mois,
-            "Annuel test": "jusqu'au " + day(pe), "Daté test": "pour le " + day(d1), "Plusieurs test": "prochaine le " + day(d1)}
+            "Annuel test": "jusqu'au " + day(pe), "Daté test": "pour le " + day(d1), "Plusieurs test": "Plusieurs test cat 1 · " + day(d1)}
     for n, w in want.items():
         check(when(n) == w, "%s : « %s » au lieu de « %s »" % (n, when(n), w))
     lab = pg.locator("main .bpill", has_text="Dépassé test").first.get_attribute("aria-label")
