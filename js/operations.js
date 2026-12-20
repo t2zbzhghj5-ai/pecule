@@ -160,20 +160,56 @@ function JointCard() {
   const pm = prOn() ? prMonth(ym(today())) : null, nm = (PR()?.name || "").trim() || "l'autre personne";
   return html`<button class="card pad" style="border:0;text-align:left;width:100%;display:flex;gap:12px;align-items:center" onClick=${() => NAV.push({v: "joint"})}><span class="ic" style="background:var(--surface2);color:var(--accent)"><${Ic} n="users" s=${20} /></span><span class="grow"><div class="t1">Partage au prorata</div><div class="t2" style="white-space:normal">${pm ? `Ce mois-ci : toi ${fmt(pm.mine)} · ${nm} ${fmt(pm.hers)} (${Math.round(pm.r * 100)} / ${100 - Math.round(pm.r * 100)})` : "Partager les charges cochées au prorata de vos salaires"}</div></span><span class="muted">›</span></button>`;
 }
-function AccSections({a, B, open}) {
-  const id = a.id, N = 8, {end, from, run, runV} = B, {pend, up, done} = B.show;
+/* v135 (maquette B « mois par mois ») : la suite des listes s'ouvre sur place, dans le même ordre que le début (avant : une autre page, dans l'ordre inverse).
+   Prévu du compte à partir d'aujourd'hui, jusqu'à une date, la plus proche d'abord ; mêmes règles que « À venir » de accBuckets */
+function accAhead(a, until) {
+  const id = a.id, t = today(), isVal = x => ["pointee", "verrouillee"].includes(sideSt(x, id)), eD = x => grpD(x, id);
+  const all = (idx()[id] || []).map(([x]) => x).filter(x => sideSt(x, id) !== "annulee");
+  const pl = S().hidePlanned ? [] : occurrences(until).filter(o => o.date <= until && sides(o).some(([x]) => x === id));
+  const l = [...pl, ...all.filter(x => x.date <= until && !isVal(x))].filter(x => eD(x) >= t);
+  return grpFold(sortTx([...l, ...grpPull(l, all, id, isVal)], "dd", id).reverse(), id, false);
+}
+const ACC_N = 8, dayOf = (x, id) => x.grp ? x.date : grpD(x, id);
+const moisNom = k => { const [y, m] = k.split("-").map(Number), [ty, tm] = today().split("-").map(Number); return MOIS[m - 1] + (Math.abs((y - ty) * 12 + m - tm) > 11 ? " " + y : ""); };
+/* ce qui est montré d'une liste (le début, puis les mois ouverts) et le mois suivant à ouvrir ; dir 1 : vers l'avenir, -1 : vers le passé */
+function monthCut(l, n0, to, dir, id) {
+  const k = x => ym(dayOf(x, id)), n = to ? Math.max(n0, l.filter(x => dir > 0 ? k(x) <= to : k(x) >= to).length) : n0;
+  const groups = []; l.slice(0, n).forEach(x => { const g = groups[groups.length - 1]; g && g.k === k(x) ? g.l.push(x) : groups.push({k: k(x), l: [x]}); });
+  const nk = l[n] ? k(l[n]) : null, last = groups[groups.length - 1];
+  groups.forEach(g => { g.full = g.k !== nk; });
+  const nom = nk && moisNom(nk);
+  return {groups, next: nk && {k: nk, n: l.filter(x => k(x) === nk).length - (last && last.k === nk ? last.l.length : 0),
+    txt: last && last.k === nk ? "Voir la suite " + (/^[ao]/.test(nom) ? "d'" : "de ") + nom : "Voir " + nom}};
+}
+function AccSections({a, B}) {
+  const id = a.id, {end, from, run, runV} = B, {pend} = B.show;
+  const [allP, setAllP] = useState(false), [upTo, setUpTo] = useState(null), [back, setBack] = useState(null);
   const rows = (l, rv) => l.map(x => html`<${ListLine} key=${x.id} t=${x} a=${id} dateCol="m" run=${rv ? rv[(x.last || x).id] ?? null : null} />`);
-  const more = (l, f, txt) => l.length > N && html`<button class="link amore" onClick=${() => open(f)}>${txt} <span aria-hidden="true">›</span></button>`;
+  const btns = (txt, n, go, fold) => (txt || fold) && html`<div class="amo">${txt && html`<button type="button" class="amo-n" onClick=${go}><span>${txt}${n ? " · " + n : ""}</span><span class="amo-v" aria-hidden="true"></span></button>`}
+    ${fold && html`<button type="button" class="amo-r" onClick=${e => { const s = e.currentTarget.closest("section"); fold(); setTimeout(() => s.scrollIntoView({block: "start"}), 30); }}>Réduire<span class="amo-v up" aria-hidden="true"></span></button>`}</div>`;
+  /* À venir : on regarde au moins 3 mois plus loin que ce qui est ouvert (puis 12, puis 36) pour trouver le mois suivant qui a du prévu */
+  let up = null, hz = end; const base = upTo && eom(upTo) > end ? upTo : ym(end);
+  for (const m of [3, 12, 36]) { hz = eom(ymAdd(base, m)); const l = accAhead(a, hz);
+    up = monthCut(l, Math.min(ACC_N, l.filter(x => dayOf(x, id) <= end).length), upTo, 1, id); if (up.next) break; }
+  const runU = run ? runBal(id, hz) : null, upEnd = upTo && eom(upTo) > end ? eom(upTo) : end;
+  /* Validées : le début comme avant (la période, ou les 5 dernières), puis les mois d'avant */
+  const isVal = x => ["pointee", "verrouillee"].includes(sideSt(x, id)), wait = new Set(pend.concat(...up.groups.map(g => g.l)).flatMap(x => x.grp ? x.items.map(y => y.id) : [x.id]));
+  const val = grpFold(sortTx((idx()[id] || []).map(([x]) => x).filter(x => isVal(x) && x.date <= today() && !wait.has(x.id)), "dd", id), id, true);
+  const nP = val.filter(x => dayOf(x, id) >= from).length, dn = monthCut(val, nP < 3 ? Math.min(5, val.length) : Math.min(ACC_N, nP), back, -1, id);
+  const lastD = dn.groups.length ? dn.groups[dn.groups.length - 1].l.slice(-1)[0].date : null;
+  const mh = (k, b) => html`<div class="amh"><b>${moisNom(k)}</b>${b != null && html`<span>fin du mois : ${fmt(b)}</span>`}</div>`;
   return html`
     <section><div class="sec-h"><h2>À valider</h2>${B.pend.length > 0 && html`<span class="muted">${B.pend.length} ${B.pend.length > 1 ? "opérations" : "opération"}</span>`}</div>
-      <div class="card">${pend.length ? rows(pend.slice(0, N), runV) : html`<div class="aok"><${Ic} n="check" s=${20} w=${2.6} />Tout est validé jusqu'à aujourd'hui.</div>`}</div>
-      ${more(pend, "nonpointe", "Toutes les opérations à valider")}</section>
-    <section><div class="sec-h"><h2>À venir</h2><span class="muted">jusqu'au ${dayShort(end)}</span></div>
-      <div class="card">${up.length ? rows(up.slice(0, N), run) : html`<div class="empty" style="padding:16px">Rien de prévu d'ici le ${dayShort(end)}.</div>`}</div>
-      ${more(up, "prevu", "Tout le prévu")}</section>
-    <section><div class="sec-h"><h2>Validées</h2><span class="muted">${done.length && done[done.length - 1].date >= from ? "depuis le " + dayShort1(from) : "les dernières"}</span></div>
-      <div class="card">${done.length ? rows(done.slice(0, N), run) : html`<div class="empty" style="padding:16px">Aucune opération validée pour l'instant.</div>`}</div>
-      <button class="link amore" onClick=${() => open("tout")}>Toutes les opérations <span aria-hidden="true">›</span></button></section>`;
+      <div class="card">${pend.length ? rows(allP ? pend : pend.slice(0, ACC_N), runV) : html`<div class="aok"><${Ic} n="check" s=${20} w=${2.6} />Tout est validé jusqu'à aujourd'hui.</div>`}</div>
+      ${pend.length > ACC_N && btns(allP ? "" : "Voir la suite", pend.length - ACC_N, () => setAllP(true), allP && (() => setAllP(false)))}</section>
+    <section class="a-up"><div class="sec-h"><h2>À venir</h2><span class="muted">jusqu'au ${dayShort(upEnd)}</span></div>
+      ${up.groups.length ? up.groups.map(g => html`<div key=${g.k}>${mh(g.k, runU && g.full ? runU[(g.l[g.l.length - 1].last || g.l[g.l.length - 1]).id] ?? null : null)}<div class="card">${rows(g.l, runU)}</div></div>`)
+        : html`<div class="card"><div class="empty" style="padding:16px">Rien de prévu d'ici le ${dayShort(upEnd)}.</div></div>`}
+      ${btns(up.next && up.next.txt, up.next && up.next.n, () => setUpTo(up.next.k), upTo && (() => setUpTo(null)))}</section>
+    <section class="a-val"><div class="sec-h"><h2>Validées</h2><span class="muted">${back ? "depuis " + moisNom(back) : lastD && lastD >= from ? "depuis le " + dayShort1(from) : "les dernières"}</span></div>
+      ${dn.groups.length ? dn.groups.map(g => html`<div key=${g.k}>${(back || dn.groups.length > 1) && mh(g.k, null)}<div class="card">${rows(g.l, run)}</div></div>`)
+        : html`<div class="card"><div class="empty" style="padding:16px">Aucune opération validée pour l'instant.</div></div>`}
+      ${btns(dn.next && dn.next.txt, dn.next && dn.next.n, () => setBack(dn.next.k), back && (() => setBack(null)))}</section>`;
 }
 function cardCycle(a, d) {
   const close = a.closeDay ? Number(a.closeDay) : 0, k = ym(d);
@@ -275,7 +311,7 @@ function AccountView({id}) {
       ${!search && isJoint(id) && html`<${JointCard} />`}
       ${!search && a.type === "pret" && html`<${LoanDash} a=${a} />`}
       ${!search && a.type === "epargne" && html`<${SavingsDash} a=${a} />`}
-      ${!search ? html`<${AccSections} a=${a} B=${B} open=${f => { setFlt(f); setSearch(true); appTop(); }} />` : html`
+      ${!search ? html`<${AccSections} key=${id} a=${a} B=${B} />` : html`
       <div style="display:flex;flex-direction:column;gap:10px">
         <div style="display:flex;gap:6px;align-items:center"><div class="searchbox grow" style="min-height:40px"><${Ic} n="search" s=${17} /><input type="search" style="min-height:38px;font-size:15px" placeholder="Libellé, montant…" value=${q} onInput=${e => setQ(e.target.value)} aria-label="Rechercher" /></div><${PlanSpan} /></div>
         <div style="display:flex;gap:6px;align-items:center"><div class="grow" style="display:flex;gap:4px;min-width:0">${[["tout","Toutes"],["nonpointe","À valider"],["prevu","Prévues"]].map(([k, l]) => html`<button class=${"chip" + (flt === k ? " on" : "")} style="min-height:30px;padding:3px 10px;font-size:12.5px;white-space:nowrap" onClick=${() => setFlt(k)}>${l}</button>`)}</div>

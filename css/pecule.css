@@ -593,6 +593,11 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .fchips{display:flex;flex-wrap:wrap;gap:6px}.fchips .chip-s:not(.on){background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}.flink-s{display:block;font-size:12.5px;font-weight:500;color:var(--muted);margin-top:2px}
 .accp .row .t1{white-space:normal}.accp .sec-h .muted{font-size:13px}
 .aok{display:flex;align-items:center;gap:10px;padding:14px 16px;color:var(--muted);font-size:15px}.aok svg{color:var(--pos);flex:none}
+/* v135 : suite des listes d'un compte, mois par mois */
+.amh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:10px 4px 6px;font-size:14px;color:var(--muted)}.amh b{font-weight:600;color:var(--ink)}.amh b::first-letter{text-transform:uppercase}
+.amo{display:flex;gap:8px;margin-top:8px}.amo button{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 18px;border:0;border-radius:16px;font:inherit;font-size:16px;font-weight:600;cursor:pointer}
+.amo-n{flex:1;justify-content:space-between;text-align:left;background:var(--p-butter);color:var(--pi-butter)}.amo-r{background:var(--card);color:var(--ink);margin-left:auto}
+.amo-v{flex:none;width:8px;height:8px;border-right:2.4px solid currentColor;border-bottom:2.4px solid currentColor;transform:translateY(-2px) rotate(45deg)}.amo-v.up{transform:translateY(2px) rotate(225deg)}
 .amore{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:42px;font-size:15px}
 /* v82 : échéancier (maquette A « le mois jour par jour ») */
 .accpill.tinted{background:var(--pb)}.accpill.tinted .ini{background:var(--pc,var(--aov));color:var(--pcon,var(--pi))}

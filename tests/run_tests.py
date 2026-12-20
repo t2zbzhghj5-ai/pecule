@@ -3052,6 +3052,58 @@ def comptes_poches(br, url):
 
 
 @test
+def page_compte_mois_par_mois(br, url):
+    """v135 (maquette B) : la suite de « À venir » et de « Validées » s'ouvre sur place, un mois à la fois, dans le même ordre ; soldes « puis »
+    et fin de mois justes ; « Réduire » referme ; « À valider » à plus de 8 lignes se déplie aussi, échéances en retard comprises."""
+    for dark in (False, True):
+        a = App(br, url, dark=dark)
+        a.import_ic(FICTIF)
+        pg, c = a.pg, a.acc_id("Courant")
+        a.js("""D.Store.bulk([...Array(10)].map((_, i) => ["put", {k: "tx", id: "tx_old" + i, account: arg, date: D.addDays(D.today(), -40 - i * 5), name: "Ancien " + i, amount: -1, splits: [{cat: null, amount: -1}], st: "pointee"}]));""", c)
+        a.js("""D.Store.bulk([...Array(9)].map((_, i) => ["put", {k: "tx", id: "tx_att" + i, account: arg, date: D.addDays(D.today(), -1), name: "Attente " + i, amount: -2, splits: [{cat: null, amount: -2}], st: "saisie"}]));""", c)
+        a.js("D.NAV.push({v: 'acc', id: arg});", c); a.wait(600)
+        up, val, pend = pg.locator("section.a-up"), pg.locator("section.a-val"), pg.locator("main section", has=pg.locator("h2", has_text="À valider")).last
+        read = lambda s: s.evaluate("""s => [...s.querySelectorAll('.row')].map(r => r.innerText.replace(/[\\u202f\\u00a0]/g, ' ').split('\\n').filter(Boolean))""")
+        check(pg.locator("main .amore").count() == 0 and "Toutes les opérations" not in pg.inner_text("main"), "les anciens liens sont encore là")
+        r0 = read(up); n0 = len(r0)
+        mois = []
+        for _ in range(3):
+            b = up.locator(".amo-n"); lab = b.inner_text(); k = int(lab.split("·")[1]); n = up.locator(".row").count()
+            b.click(); a.wait(300)
+            check(up.locator(".row").count() == n + k, "%s : %d lignes au lieu de %d" % (lab, up.locator(".row").count(), n + k))
+            mois.append(lab)
+        r1 = read(up)
+        check(r1[:n0] == r0, "le début de la liste a changé : %s / %s" % (r0, r1[:n0]))
+        check(mois[0].startswith("Voir décembre") and mois[1].startswith("Voir janvier") and mois[2].startswith("Voir février"), "mois : %s" % mois)
+        num = lambda s: round(float(re.sub(r"[^0-9,−-]", "", s).replace("−", "-").replace(",", ".")), 2)
+        sol = [(num([x for x in l if "€" in x and "puis" not in x][0]), num([x for x in l if "puis" in x][0])) for l in r1]
+        check(all(abs(sol[i - 1][1] + sol[i][0] - sol[i][1]) < .006 for i in range(1, len(sol))), "les « puis » ne se suivent pas : %s" % sol)
+        fins = up.locator(".amh span").all_inner_texts()
+        dern = up.evaluate("s => [...s.querySelectorAll('.card')].map(c => [...c.querySelectorAll('.row')].pop().innerText)")
+        check(len(fins) == len(dern) == 4 and all(num(f) == num(re.search(r"puis (.*€)", d).group(1)) for f, d in zip(fins, dern)), "fins de mois : %s" % fins)
+        pg.locator("#app").screenshot(path=os.path.join(OUT, "compte-mois-%s.png" % ("sombre" if dark else "clair")))
+        up.locator(".amo-r").click(); a.wait(400)
+        check(read(up) == r0 and up.locator(".amo-r").count() == 0, "Réduire ne referme pas")
+        check(0 <= up.bounding_box()["y"] + 2 and up.bounding_box()["y"] < 500, "après Réduire, la partie n'est plus à l'écran : %s" % up.bounding_box())
+        # validées : vers le passé, les plus récentes d'abord
+        n = val.locator(".row").count(); tot = 0
+        while val.locator(".amo-n").count():
+            val.locator(".amo-n").click(); a.wait(200); tot += 1
+            check(tot < 40, "« Voir » sans fin")
+        att = a.js("const t = D.today(); return Object.values(D.A().tx).filter(x => x.account === arg && x.st === 'pointee' && x.date <= t).length;", c)
+        check(val.locator(".row").count() >= att and tot >= 1 and val.locator(".row").count() > n, "validées : %d lignes, %d attendues" % (val.locator(".row").count(), att))
+        txt = val.inner_text(); pos = [txt.index("Ancien %d" % i) for i in range(10)]
+        check(pos == sorted(pos), "validées pas des plus récentes aux plus anciennes")
+        # à valider
+        check(pend.locator(".row").count() == 8, "à valider : %d" % pend.locator(".row").count())
+        pend.locator(".amo-n").click(); a.wait(300)
+        check(pend.locator(".row").count() == 10 and "Frais bancaires" in pend.inner_text(), "à valider déplié : %d" % pend.locator(".row").count())
+        check(pg.evaluate("document.querySelector('#app').scrollWidth <= innerWidth"), "débordement en largeur")
+        a.no_errors("page d'un compte, mois par mois")
+        a.close()
+
+
+@test
 def page_compte(br, url):
     """v81 (maquette A « tout sur une page ») : en-tête à la couleur du compte ; À valider, À venir (avec « puis »), Validées ; la loupe ouvre la liste complète ; carte : débit et cycle dans l'en-tête ; joint : partage au prorata ; le + du bas saisit sur le compte ouvert."""
     a = App(br, url)
