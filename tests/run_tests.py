@@ -536,6 +536,62 @@ FOURNIL MARTIN −4,10 €
 Ven. 27 nov. - NANTES"""
 
 
+CAP_HEURE = """HOTEL DU LAC AB1CD2EF
+Ven. 11 déc. à 15h18 - Annecy, Haute-Savoie
+−120,40 €
+>
+• En cours
+SUMUP ATELIER BOIS
+Ven. 11 déc. à 14h02
+−18,50 €"""
+
+
+@test
+def capture_heure_en_cours(br, url):
+    """v134 : jour suivi de l'heure, ligne « • En cours » (opération ajoutée en « créée », les autres en « validée »), textes copiés dans un
+    autre ordre, une seule opération collée dans le +, et un montant manquant signalé au lieu d'être pris à une autre. Données fictives."""
+    a = App(br, url, now=dt.datetime(2026, 12, 13, 10, 0))
+    a.import_ic(FICTIF)
+    pg, cp = a.pg, a.acc_id("Courant")
+    rd = lambda t: a.js("const r = parseCapture(arg); return [r.map(x => [x.label, x.amount, x.date, x.pend]), r.miss];", t)
+    H, S = ["HOTEL DU LAC AB1CD2EF", -120.4, "2026-12-11", True], ["SUMUP ATELIER BOIS", -18.5, "2026-12-11", False]
+    h, s_ = "HOTEL DU LAC AB1CD2EF\nVen. 11 déc. à 15h18 - Annecy, Haute-Savoie\n", "SUMUP ATELIER BOIS\nVen. 11 déc. à 14h02\n"
+    for nom, t in (("ligne par ligne", CAP_HEURE), ("en colonnes", h + "• En cours\n" + s_ + "−120,40 €\n>\n−18,50 €"),
+                   ("en cours après le montant, colonnes", h + s_ + "−120,40 €\n>\n• En cours\n−18,50 €"),
+                   ("ville coupée", CAP_HEURE.replace("Annecy, Haute", "Annecy,\nHaute")),
+                   ("ville coupée sans virgule", CAP_HEURE.replace("Haute-Savoie", "Haute\nSavoie"))):
+        check(rd(t) == [[H, S], []], "%s : %s" % (nom, rd(t)))
+    r = rd("LIBRAIRIE −9,00 €\nMer. 9 déc. - LYON\n" + h + s_ + "−120,40 €\n−18,50 €\nTAXI\nMar. 8 déc.\n−12,00 €")
+    check([x[1] for x in r[0]] == [-9, -120.4, -18.5, -12] and not r[1], "mélangé : %s" % r)
+    r = rd(h + s_ + "TAXI\nMar. 8 déc.\n−120,40 €\n−18,50 €")
+    check(r[0] == [] and len(r[1]) == 3, "montant manquant en colonnes : %s" % r)
+    r = rd(h + s_ + "−18,50 €\nTAXI\nMar. 8 déc.\n−12,00 €")
+    check([x[0] for x in r[0]] == ["TAXI"] and len(r[1]) == 2, "montant manquant, la suite reste lue : %s" % r)
+    # collé dans le +
+    qk_open(a); qk_type(a, CAP_HEURE); a.wait(400)
+    check(pg.locator(".sheet .cap-row").count() == 2 and pg.locator(".sheet .cap-miss").count() == 0, "liste du + : %d" % pg.locator(".sheet .cap-row").count())
+    pg.select_option("#cap-acc", cp); a.wait(300)
+    pg.screenshot(path=os.path.join(OUT, "capture-en-cours.png"), full_page=True)
+    pg.locator(".sheet .btn.pri").click(); a.wait(600)
+    tx = a.js("return Object.values(D.A().tx).filter(t => t.date === '2026-12-11' && [-120.4, -18.5].includes(t.amount)).map(t => [t.amount, t.st]).sort((x, y) => x[0] - y[0]);")
+    check(tx == [[-120.4, "saisie"], [-18.5, "pointee"]], "statuts : %s" % tx)
+    # encore en cours : rien à faire ; passée à la banque : à valider
+    for t, att in ((CAP_HEURE, ["Déjà saisie", "Déjà saisie"]), (CAP_HEURE.replace("• En cours\n", ""), ["Déjà saisie", "À valider"])):
+        qk_open(a); qk_type(a, t); a.wait(400)
+        acts = pg.locator(".sheet .cap-act").all_inner_texts()
+        check(sorted(acts) == sorted(att), "nouvelle capture : %s" % acts)
+        pg.locator(".sheet .link").filter(has_text="Annuler").first.click(); a.wait(300)
+    # une seule opération, puis un texte incomplet
+    qk_open(a); qk_type(a, "TAXI\nMar. 8 déc. à 9h05\n−12,00 €"); a.wait(400)
+    check(pg.locator(".sheet .cap-row").count() == 1, "une seule opération collée : liste non ouverte")
+    pg.locator(".sheet .link").filter(has_text="Annuler").first.click(); a.wait(300)
+    qk_open(a); qk_type(a, h + s_ + "−18,50 €\nTAXI\nMar. 8 déc.\n−12,00 €"); a.wait(400)
+    check(pg.locator(".sheet .cap-row").count() == 1 and "HOTEL DU LAC" in pg.locator(".sheet .cap-miss").inner_text(), "opérations laissées de côté non signalées")
+    pg.screenshot(path=os.path.join(OUT, "capture-incomplet.png"), full_page=True)
+    a.no_errors("capture heure")
+    a.close()
+
+
 @test
 def capture_rattraper(br, url):
     """v130 (Nicolas : rattraper une semaine oubliée) : le texte copié d'une capture de la liste des opérations de la banque, collé dans le +,

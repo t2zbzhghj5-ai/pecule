@@ -6,7 +6,8 @@
      Débit différé au 04 janvier            ← titre de groupe = date du débit de la carte
      FNAC                    −9,00 €        ← libellé (et souvent le montant sur la même ligne)
      Mer. 9 déc. - PARIS 9                  ← jour (sans année), parfois la ville
-   Le texte copié peut aussi venir colonne par colonne (tous les libellés, puis tous les montants) : les deux lectures sont essayées. */
+   Le texte copié peut aussi venir colonne par colonne (tous les libellés, puis tous les montants) : les deux sont lues.
+   v134 : l'heure peut suivre le jour (« Ven. 11 déc. à 15h18 - VILLE ») et une ligne « • En cours » signale une opération pas encore passée. */
 
 const CAP_MOIS = {janv: 1, janvier: 1, jan: 1, fevr: 2, fevrier: 2, fev: 2, mars: 3, avr: 4, avril: 4, mai: 5, juin: 6, juil: 7, juillet: 7, aout: 8, sept: 9, septembre: 9, sep: 9, oct: 10, octobre: 10, nov: 11, novembre: 11, dec: 12, decembre: 12};
 const CAP_MRE = "(janvier|janv|jan|fevrier|fevr|fev|mars|avril|avr|mai|juin|juillet|juil|aout|septembre|sept|sep|octobre|oct|novembre|nov|decembre|dec)";
@@ -28,24 +29,25 @@ function capLine(l) {
   let m = new RegExp(`^d?e?bit(?:e|ee)?\\s+(?:differe\\s+)?(?:prevu\\s+)?(?:au|le|du)\\s+(\\d{1,2})(?:er)?\\s+${CAP_MRE}\\.?(?:\\s+(\\d{4}))?`).exec(n.replace(/^debite?\b/, "debit"));
   if (/^(debit|debite)\b/.test(n) && m) return {k: "S", vdebit: capYear(Number(m[1]), CAP_MOIS[m[2]], m[3], true)};
   if (/^(debit|debite)\b/.test(n)) return {k: "S", vdebit: null};
-  m = new RegExp(`^(?:(?:lun|mar|mer|jeu|ven|sam|dim)[a-z]*\\.?,?\\s+)?(\\d{1,2})(?:er)?\\s+${CAP_MRE}\\.?(?:\\s+(\\d{4}))?\\s*(?:[-–—,]\\s*(.*))?$`).exec(n);
+  m = new RegExp(`^(?:(?:lun|mar|mer|jeu|ven|sam|dim)[a-z]*\\.?,?\\s+)?(\\d{1,2})(?:er)?\\s+${CAP_MRE}\\.?(?:\\s+(\\d{4}))?(?:,?\\s*a?\\s*\\d{1,2}\\s*[h:]\\s*\\d{2})?\\s*(?:[-–—,]\\s*(.*))?$`).exec(n);
   if (m) return {k: "D", date: capYear(Number(m[1]), CAP_MOIS[m[2]], m[3]), place: orig(m[4])};
   m = /^(?:(?:lun|mar|mer|jeu|ven|sam|dim)[a-z]*\.?\s+)?(\d{1,2})[/.](\d{1,2})(?:[/.](\d{2,4}))?\s*(?:[-–—]\s*(.*))?$/.exec(n);
   if (m && Number(m[2]) <= 12) return {k: "D", date: capYear(Number(m[1]), Number(m[2]), m[3]), place: orig(m[4])};
   m = /^(aujourd'hui|hier)\b\s*(?:[-–—]\s*(.*))?$/.exec(n);
   if (m) return {k: "D", date: m[1] === "hier" ? addDays(today(), -1) : today(), place: orig(m[2])};
+  if (/^[^a-z0-9]*(en cours|en attente)( de traitement)?[^a-z0-9]*$/.test(n)) return {k: "P"};
   if (CAP_NOISE.test(n) || !/[a-z0-9]/.test(n)) return {k: "N"};
   return {k: "T", text: l.trim()};
 }
 
-/* un texte → une suite de morceaux : libellé (T), montant (A), jour (D), titre de groupe (S), bruit (N) */
+/* un texte → une suite de morceaux : libellé (T), montant (A), jour (D), titre de groupe (S), « en cours » (P), bruit (N) */
 function capTokens(text) {
   const out = [];
   for (let l of String(text || "").replace(/[   ]/g, " ").replace(/[−–]/g, "-").split(/\r?\n/)) {
     l = l.trim(); if (!l) continue;
     const a = CAP_AMT.exec(l);
     if (a) { const rest = l.slice(0, a.index).trim(), v = Number(a[2].replace(/[ .]/g, "") + "." + a[3]) * (a[1] === "+" ? 1 : -1);
-      if (rest) { const c = capLine(rest); if (c.k !== "N" || /encours|solde/.test(norm(rest))) out.push(c); }
+      if (rest) { const c = capLine(rest); if (c.k !== "N") out.push(c); }
       out.push({k: "A", v, sign: !!a[1], head: /encours|solde/.test(norm(rest))}); continue; }
     out.push(capLine(l));
   }
@@ -59,29 +61,51 @@ function capClean(s) {
     .replace(/\s{2,}/g, " ").replace(/[\s.,;:\-]+$/, "").trim();
 }
 
+/* v134 : une seule lecture, par paquets. Un paquet = des opérations (libellé et jour) et leurs montants, dans l'ordre où ils arrivent : une
+   ligne après l'autre (un paquet par opération) ou en colonnes (un seul paquet). Le 1er montant va à la 1re opération, etc.
+   Un paquet où il manque un montant ou un jour n'est jamais deviné : ses opérations sont laissées de côté et signalées (`miss` sur la liste). */
 function parseCapture(text) {
-  const tk = capTokens(text);
-  /* lecture 1 : ligne après ligne */
-  const A1 = []; let sec = null, cur = null;
-  const fresh = () => ({names: [], amount: null, date: null, place: "", vdebit: sec});
-  const done = () => { if (cur && cur.names.length && cur.amount != null && cur.date) A1.push(cur); cur = fresh(); };
-  cur = fresh();
+  const tk = capTokens(text), packs = []; let p = null, it = null, sec = null, last = null;
+  const open = () => { packs.push(p = {items: [], am: []}); it = null; };
+  const item = () => { p.items.push(it = {names: [], date: null, place: "", vdebit: sec, inl: null, pend: false}); return it; };
+  open();
   for (const t of tk) {
-    if (t.k === "S") { done(); sec = t.vdebit; cur.vdebit = sec; }
-    else if (t.k === "T") { if (cur.date) done(); else if (cur.amount != null) cur = fresh(); cur.names.push(t.text); }
-    else if (t.k === "A") { if (t.head) { cur = fresh(); continue; } if (cur.amount == null) cur.amount = t.v; else if (cur.date) { done(); cur.amount = t.v; } }
-    else if (t.k === "D") { if (cur.date) done(); cur.date = t.date; cur.place = t.place; }
+    if (t.k === "N") continue;
+    if (t.k === "S") { sec = t.vdebit; if (it && !it.date && it.inl == null) { p.items.pop(); it = null; } }
+    else if (t.k === "T") {
+      if (it && it.date && !p.am.length && /[,-]$/.test(it.place)) { it.place += " " + t.text; continue; }
+      if (p.am.length) open();
+      if (!it || it.date) item();
+      it.names.push(t.text); }
+    else if (t.k === "D") { if (!it || it.date) { if (p.am.length >= p.items.length && p.items.length) open(); item(); } it.date = t.date; it.place = t.place; }
+    else if (t.k === "A") {
+      if (t.head) { if (it && !it.date) { p.items.pop(); it = null; } continue; }
+      if (!p.items.length) continue;
+      p.am.push({v: t.v, pend: false}); if (it && !it.date) it.inl = t.v; }
+    else if (t.k === "P") { if (last === "A" && p.am.length) p.am[p.am.length - 1].pend = true; else if (it) it.pend = true; }
+    last = t.k;
   }
-  done();
-  /* lecture 2 : colonne par colonne (libellés et jours d'abord, montants ensuite) */
-  const A2 = []; const pairs = []; sec = null; let nm = [];
-  tk.forEach((t, i) => { if (t.k === "S") { sec = t.vdebit; nm = []; } else if (t.k === "T") nm.push(t.text); else if (t.k === "D") { if (nm.length) pairs.push({names: nm, date: t.date, place: t.place, vdebit: sec, i}); nm = []; } });
-  if (pairs.length) { const amts = tk.filter((t, i) => t.k === "A" && !t.head && i > pairs[0].i);
-    if (amts.length === pairs.length) pairs.forEach((p, j) => A2.push({...p, amount: amts[j].v})); }
-  const best = A2.length > A1.length ? A2 : A1;
-  return best.map(o => { const raw = o.names.join(" ").replace(/\s+/g, " ").trim();
-    return {raw, label: capClean(raw) || raw, amount: r2(o.amount), date: o.date, place: o.place, vdebit: o.vdebit || null}; })
-    .filter(o => o.amount && o.date && o.label);
+  const out = [], miss = []; let seen = false;
+  const lab = o => { const raw = o.names.join(" ").replace(/\s+/g, " ").trim(); return {raw, label: capClean(raw) || raw}; };
+  for (const q of packs) {
+    let l = q.items;
+    /* la ville coupée en deux lignes : un morceau sans jour juste après une opération datée */
+    if (l.length === q.am.length + 1) { const k = l.findIndex((o, n) => n && !o.date && l[n - 1].date); if (k > 0) { l[k - 1].place += " " + l[k].names.join(" "); l.splice(k, 1); } }
+    /* haut de la capture coupé : un jour seul, sans libellé ni montant */
+    if (l.length === q.am.length + 1 && !l[0].names.length) l.shift();
+    const whole = l.length === q.am.length && l.every(o => o.date);
+    l.forEach((o, n) => { const {raw, label} = lab(o);
+      if (whole && label && q.am[n].v) { seen = true; out.push({raw, label, amount: r2(q.am[n].v), date: o.date, place: o.place.trim(), vdebit: o.vdebit || null, pend: o.pend || q.am[n].pend}); }
+      else if (o.date || (q.am.length && seen)) { seen = true; miss.push(label || "Opération du " + dayShort(o.date)); } });
+  }
+  out.miss = miss;
+  return out;
+}
+
+/* texte collé dans le + : une liste d'au moins 2 opérations, ou une seule copiée de la banque (jour de la semaine abrégé sur sa ligne) */
+function capReady(v) {
+  const r = parseCapture(v), n = r.length + r.miss.length;
+  return n >= 2 || (n === 1 && /^\s*(lun|mar|mer|jeu|ven|sam|dim)\.\s+\d{1,2}/im.test(v) && v.trim().split(/\n/).length >= 2);
 }
 
 /* nom et catégorie proposés : d'abord ce que tu as choisi pour ce libellé lors d'une capture, puis le même libellé déjà saisi,
@@ -99,14 +123,15 @@ function capGuess(label) {
   return {name: pretty, cat: null, why: ""};
 }
 
-/* déjà là ? une opération du compte du même montant à 4 jours près : validée = déjà saisie ; créée ou importée = à valider (rapprochée) */
+/* déjà là ? une opération du compte du même montant à 4 jours près : validée = déjà saisie ; créée ou importée = à valider (rapprochée),
+   sauf si la banque la dit encore « en cours » : rien à faire */
 function capAnalyse(rows, accId) {
   const ex = (idx()[accId] || []).map(([x]) => x).filter(x => x.st !== "annulee"), used = new Set();
   return rows.map(r => {
     const near = ex.filter(x => !used.has(x.id) && Math.abs(amtFor(x, accId) - r.amount) < 0.005 && Math.abs(daysBetween(x.date, r.date)) <= 4)
       .sort((a, b) => Math.abs(daysBetween(a.date, r.date)) - Math.abs(daysBetween(b.date, r.date)));
     const m = near[0];
-    if (m) { used.add(m.id); return {...r, act: ["saisie", "importee"].includes(sideSt(m, accId)) ? "match" : "dup", m}; }
+    if (m) { used.add(m.id); return {...r, act: !r.pend && ["saisie", "importee"].includes(sideSt(m, accId)) ? "match" : "dup", m}; }
     return {...r, act: "new"};
   });
 }
@@ -129,7 +154,7 @@ function capVdate(c, r) {
 
 const CAP_ACT = {new: "Nouvelle", match: "À valider", dup: "Déjà saisie", ign: "Ignorée"};
 function CaptureSheet({text, close}) {
-  const [rows, setRows] = useState(() => parseCapture(text || ""));
+  const [rows, setRows] = useState(() => parseCapture(text || "")), [miss, setMiss] = useState(() => parseCapture(text || "").miss);
   const [accId, setAcc] = useState(() => capAccount(parseCapture(text || "")));
   const [over, setOver] = useState({}), [ed, setEd] = useState({}), [catAt, setCatAt] = useState(null), [busy, setBusy] = useState(false);
   const an = useMemo(() => capAnalyse(rows, accId).map(r => ({...r, g: capGuess(r.label)})), [rows, accId, Store.v]);
@@ -141,7 +166,7 @@ function CaptureSheet({text, close}) {
   /* v131 (Nicolas : « impossible de coller ») : l'iPhone peut refuser le bouton Coller (presse-papiers) ; un cadre permet toujours
      de coller à la main (appui long › Coller), et le texte collé y est lu tout de suite */
   const [pOpen, setPOpen] = useState(!rows.length), pRef = useRef(null);
-  const addText = v => { const add = parseCapture(v); if (!add.length) { if (String(v || "").trim()) toast("Pécule n'a pas trouvé d'opérations dans ce texte"); return false; }
+  const addText = v => { const add = parseCapture(v); setMiss(add.miss); if (!add.length) { if (String(v || "").trim() && !add.miss.length) toast("Pécule n'a pas trouvé d'opérations dans ce texte"); return false; }
     const key = r => r.date + "|" + r.amount + "|" + capKey(r.label), have = new Set(rows.map(key)), nw = add.filter(r => !have.has(key(r)));
     if (!rows.length) setAcc(capAccount(add));
     setRows([...rows, ...nw].sort((a, b) => b.date.localeCompare(a.date))); setPOpen(false);
@@ -153,12 +178,14 @@ function CaptureSheet({text, close}) {
   const pasteBox = html`<div class="cap-pbox"><textarea ref=${pRef} class="cap-paste" rows="3" aria-label="Colle ici le texte de la capture" placeholder="Appuie longuement ici, puis « Coller »"
       onInput=${e => { if (addText(e.target.value)) e.target.value = ""; }}></textarea>
     <button type="button" class="qk-pst" onClick=${more}><${Ic} n="copy" s=${15} />Coller</button></div>`;
+  const missBox = miss.length ? html`<div class="cap-miss" role="status"><b>${miss.length > 1 ? miss.length + " opérations laissées de côté" : "Une opération laissée de côté"}</b>
+    <span>${miss.join(", ")}</span><span>Il manque un montant, un nom ou une date dans le texte copié. Recopie ${miss.length > 1 ? "ces lignes" : "cette ligne"}, ou saisis-${miss.length > 1 ? "les" : "la"} à la main.</span></div>` : "";
   const cnt = a => an.filter((r, i) => actOf(r, i) === a).length;
   const go = async () => {
     const ops = [], mem = {...(S().capMap || {})}, c = A().acc[accId];
     an.forEach((r, i) => { const a = actOf(r, i);
       if (a === "new") { const name = (nameOf(r, i) || r.label).trim(), cat = catOf(r, i);
-        let t = {k: "tx", id: uid("tx"), account: accId, date: r.date, name, amount: r.amount, splits: [{cat, amount: r.amount}], st: "pointee", pay: c && c.type === "carte" ? "cb" : guessPay(r.raw)};
+        let t = {k: "tx", id: uid("tx"), account: accId, date: r.date, name, amount: r.amount, splits: [{cat, amount: r.amount}], st: r.pend ? "saisie" : "pointee", pay: c && c.type === "carte" ? "cb" : guessPay(r.raw)};
         const vd = capVdate(c, r); if (vd) t.vdate = vd;
         if (!cat) { t = applyRules(t, {isNew: true}); }
         ops.push(["put", t]);
@@ -171,13 +198,14 @@ function CaptureSheet({text, close}) {
   };
   if (!rows.length) return html`<${Sheet} title="Rattraper avec une capture" close=${close}>
     <div class="cap-empty"><p class="help">Dans l'app de ta banque, fais une capture de la liste des opérations. Ouvre-la dans Photos, appuie longuement sur le texte, « Tout sélectionner », puis « Copier ». Reviens ici et colle le texte dans le cadre.</p></div>
-    ${pasteBox}</${Sheet}>`;
+    ${missBox}${pasteBox}</${Sheet}>`;
   const groups = []; an.forEach((r, i) => { const k = r.vdebit || ""; let g = groups.find(x => x.k === k); if (!g) groups.push(g = {k, l: []}); g.l.push([r, i]); });
   return html`<${Sheet} title="Rattraper avec une capture" close=${close}>
     <div class="cap-top">
       <${Field} label="Sur le compte" id="cap-acc"><${AccSelect} id="cap-acc" v=${accId} set=${v => { setAcc(v); setOver({}); }} /></${Field}>
       <div class="chips"><span class="pill ok">${cnt("new")} nouvelle${cnt("new") > 1 ? "s" : ""}</span>${cnt("match") ? html`<span class="pill acc">${cnt("match")} à valider</span>` : ""}${cnt("dup") ? html`<span class="pill">${cnt("dup")} déjà saisie${cnt("dup") > 1 ? "s" : ""}</span>` : ""}</div>
       <div class="help">Touche l'étiquette d'une ligne pour l'ignorer ou la créer quand même. Pécule retient le nom et la catégorie que tu choisis pour chaque libellé de la banque.</div>
+      ${missBox}
     </div>
     ${groups.map(g => html`${g.k && html`<div class="cap-sec">Débit le ${dayShort(g.k)}</div>`}<div class="cap-list">${g.l.map(([r, i]) => { const a = actOf(r, i), off = a === "dup" || a === "ign";
       return html`<div class=${"cap-row" + (off ? " off" : "")}>
@@ -186,7 +214,7 @@ function CaptureSheet({text, close}) {
             <button type="button" class=${"cap-cat" + (catOf(r, i) ? "" : " none")} onClick=${() => setCatAt(catAt === i ? null : i)}>${catOf(r, i) ? html`<${CatGlyph} id=${catOf(r, i)} box=${20} s=${12} /> ${catName(catOf(r, i))}` : "+ Catégorie"}</button></div>
           ${catAt === i && html`<div class="cap-grid"><${CatGrid} v=${catOf(r, i)} income=${r.amount > 0} onPick=${c => { setEdI(i, {cat: c}); setCatAt(null); }} /></div>`}`
           : html`<div class="cap-l2 t2">${a === "ign" ? "Ne sera pas ajoutée" : "« " + r.m.name + " » du " + dayShort(r.m.date) + (a === "match" ? ", sera validée" : "")}</div>`}
-        <div class="cap-l3"><span class="t2">${dayLabel(r.date)}</span><button type="button" class=${"cap-act " + a} onClick=${() => cycle(r, i)}>${CAP_ACT[a]}</button></div>
+        <div class="cap-l3"><span class="t2">${dayLabel(r.date)}${r.pend ? (a === "new" ? " · en cours, « créée »" : " · en cours") : ""}</span><button type="button" class=${"cap-act " + a} onClick=${() => cycle(r, i)}>${CAP_ACT[a]}</button></div>
       </div>`; })}</div>`)}
     ${pOpen ? pasteBox : html`<button type="button" class="link cap-more" onClick=${more}>+ Coller une autre capture</button>`}
     <button class="btn pri" disabled=${busy || !(cnt("new") + cnt("match"))} onClick=${go}>${cnt("new") + cnt("match") ? "Ajouter " + (cnt("new") ? nWord(cnt("new"), "opération") : "") + (cnt("new") && cnt("match") ? " et valider " + cnt("match") : cnt("match") ? "Valider " + cnt("match") : "") : "Rien à ajouter"}</button>

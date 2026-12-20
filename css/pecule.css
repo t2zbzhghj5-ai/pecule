@@ -844,6 +844,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .cap-act.dup,.cap-act.ign{background:var(--surface2);color:var(--muted)}
 .cap-grid{background:var(--bg);border-radius:12px;padding:8px}
 .cap-more{display:block;margin:14px auto 10px}
+.cap-miss{display:flex;flex-direction:column;gap:4px;background:var(--p-peach);color:var(--pi-peach);border-radius:14px;padding:12px 14px;font-size:14px}
 .cap-empty p{margin:0 0 10px}
 .cap-pbox{display:flex;flex-direction:column;gap:10px;margin:12px 0}
 .cap-paste{width:100%;box-sizing:border-box;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px dashed var(--muted);border-radius:14px;padding:12px;resize:none;min-height:96px}

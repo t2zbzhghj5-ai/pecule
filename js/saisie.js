@@ -368,7 +368,7 @@ function QuickSheet({acc, close}) {
   useEffect(() => { const el = taRef.current; if (el) { el.style.height = "auto"; el.style.height = Math.max(el.scrollHeight, 84) + "px"; } }, [txt]);
   /* v130 : une liste d'opérations copiée d'une capture (libellé, montant, jour sur sa ligne) ouvre la liste à vérifier */
   const capRef = useRef(false);
-  const toCap = v => { if (capRef.current || typeof parseCapture !== "function" || parseCapture(v).length < 2) return false;
+  const toCap = v => { if (capRef.current || typeof parseCapture !== "function" || !capReady(v)) return false;
     capRef.current = true; close(); setTimeout(() => SHEET.open({type: "capture", text: v}), 40); return true; };
   const onTxt = v => { setTxt(v); if (v.length > txt.length + 20 && toCap(v)) return; if (!v.trim()) { setOv({}); setEd(null); setHint(null); setAllC(false); setOth(false); } };
   const caret = e => setPos(e.target.selectionStart);
