@@ -35,7 +35,7 @@ import fixture_icompta  # noqa: E402
 
 # ---------------------------------------------------------------- serveur (avec accès de test aux calculs)
 HOOK = ('window.__dbg = {A, S, Store, Hist, NAV, SHEET, occurrences, quickParse, balance, amtFor, accList, today, budgets, lineAt, cardNext, cardPending, '
-        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest, SIM, sims, simStale, simResult, simView, withView, simHyps, SIMPG, mainAcc, loanMonthly, prRatio, simSeries, fmt0, addMonths, simPoints, simStopDay, dayShort, dayShort1, fmt, SIMED, ETSI, etsiSet, etsiRow, simKey, prevPoints, lineName, normLine, periodsOf, dueDay, vacSeq, vacNext, datedLine, prMonth, supAt, PR_IDS, ymAdd, lineBudget, accBuckets};\n')
+        'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest, SIM, sims, simStale, simResult, simView, withView, simHyps, SIMPG, mainAcc, loanMonthly, prRatio, simSeries, fmt0, addMonths, simPoints, simStopDay, dayShort, dayShort1, fmt, SIMED, ETSI, etsiSet, etsiRow, simKey, prevPoints, lineName, normLine, periodsOf, dueDay, vacSeq, vacNext, datedLine, prMonth, supAt, PR_IDS, ymAdd, lineBudget, accBuckets, halfPlan, prTxMonth};\n')
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -1200,6 +1200,106 @@ def cinquante_cinquante(br, url):
     check(h50(a, "2026-12")[0] is None and h50(a, "2026-12")[1][4] == "pointee", "dépense supprimée : %s" % h50(a, "2026-12"))
     check(h50(a, "2026-12_c1")[1][3] == -25 and "(retirée)" in nparts("tx_h50m_2026-12_c1")[0][0], "complément après suppression : %s" % nparts("tx_h50m_2026-12_c1"))
     a.no_errors("50/50")
+    a.close()
+
+
+@test
+def cinquante_cinquante_rentree(br, url):
+    """v136 : une rentrée du joint cochée 50/50 vient en moins dans la paire du mois ; si elle dépasse les dépenses, rien n'est créé pour ce mois
+    et le reste est reporté sur le mois suivant qui a des opérations 50/50 (« report de novembre ») ; message adapté."""
+    a = App(br, url)
+    a.import_ic(FICTIF)
+    j = a.acc_id("Joint")
+    put = lambda i, d, v: a.js("const [j, i, d, v] = arg; D.Store.put({k: 'tx', id: i, account: j, date: d, name: 'Op ' + i.slice(-1), amount: v, splits: [{amount: v, cat: null}], st: 'saisie', half: true});", [j, i, d, v])
+    nparts = lambda lid: a.js("return (D.A().tx[arg]?.splits || []).map(s => [s.memo, s.amount]);", lid)
+    put("tx_r_a", "2026-11-12", -40)
+    put("tx_r_b", "2026-11-15", 20)
+    a.wait(700)
+    check([x[3] for x in h50(a, "2026-11")] == [-10, 10], "rentrée en moins : %s" % h50(a, "2026-11"))
+    check(nparts("tx_h50m_2026-11") == [["Op a · 12 nov.", 20], ["Op b · 15 nov.", -10]], "parts de Claire : %s" % nparts("tx_h50m_2026-11"))
+    h = a.js("const h = D.half50('2026-11'); return [h.half, h.total, h.items.map(x => [x.name, x.half, x.paid, !!x.inc])];")
+    check(h == [10, 10, [["Op a", 20, 40, False], ["Op b", -10, 20, True]]], "half50 : %s" % h)
+    # fiche de la rentrée : « Partage 50/50 »
+    a.js("D.SHEET.open({type: 'op', kind: 'tx', src: D.A().tx.tx_r_b});")
+    a.wait(500)
+    txt = a.pg.inner_text(".sheet")
+    check("Partage 50/50" in txt and "vient en moins" in txt, "interrupteur sur la rentrée : %r" % txt[:400])
+    a.js("D.SHEET.close();")
+    # la rentrée dépasse : pas de paire en novembre, le reste attend (pas de mois suivant)
+    a.js("D.Store.put({...D.A().tx.tx_r_b, amount: 100, splits: [{amount: 100, cat: null}]});")
+    a.wait(700)
+    check(h50(a, "2026-11") == [None, None], "pas de paire quand la rentrée dépasse : %s" % h50(a, "2026-11"))
+    p = a.js("const p = D.halfPlan(); return [p.out['2026-11'], p.held && p.held.amount];")
+    check(p == [{"to": None, "amount": -30}, -30], "report en attente : %s" % p)
+    m = a.js("const h = D.half50('2026-11'); return [h.total, D.half50Msg(h)];")
+    check(m[0] == 0 and "Pas de virement de novembre" in m[1] and "30,00" in m[1] and "le mois prochain" in m[1], "message du report : %r" % m)
+    # décembre : la dépense absorbe le report
+    put("tx_r_c", "2026-12-05", -100)
+    a.wait(700)
+    check([x[3] for x in h50(a, "2026-12")] == [-20, 20], "décembre avec le report : %s" % h50(a, "2026-12"))
+    np = nparts("tx_h50m_2026-12")
+    check(sorted(np) == sorted([["Op c · 5 déc.", 50], ["Op a · 12 nov. · report de novembre", 20], ["Op b · 15 nov. · report de novembre", -50]]), "parts de décembre : %s" % np)
+    bm = a.js("return D.A().tx['tx_h50m_2026-12'].splits.map(s => s.bm || 0);")
+    check(sorted(bm) == [-1, -1, 0], "budgets : mois d'origine (%s)" % bm)
+    h = a.js("const h = D.half50('2026-12'); return [h.half, h.total, h.items[0].name, h.items[0].half];")
+    check(h == [20, 20, "Report de novembre", -30], "half50 de décembre : %s" % h)
+    m = a.js("const h = D.half50('2026-11'); return D.half50Msg(h);")
+    check("en décembre" in m, "message de novembre : %r" % m)
+    # la rentrée couvre exactement : aucune ligne à 0 €
+    a.js("D.Store.put({...D.A().tx.tx_r_b, amount: 40, splits: [{amount: 40, cat: null}]}); D.Store.del(D.A().tx.tx_r_c);")
+    a.wait(700)
+    check(h50(a, "2026-11") == [None, None] and h50(a, "2026-12") == [None, None], "lignes à 0 € : %s %s" % (h50(a, "2026-11"), h50(a, "2026-12")))
+    # saisie rapide : « 50/50 » sur une rentrée du joint
+    a.no_errors("50/50 rentrée")
+    a.close()
+
+
+@test
+def prorata_ponctuel(br, url):
+    """v136 : une opération ponctuelle du joint cochée « Au prorata » compte une fois, dans le virement au prorata qui suit sa date ;
+    une rentrée qui dépasse les charges du mois est reportée sur le mois suivant."""
+    a = App(br, url)
+    a.import_ic(FICTIF)
+    j, cour = a.acc_id("Joint"), a.acc_id("Courant")
+    a.js("""const [j, cour] = arg; D.Store.put({...D.S(), k: 'set', id: 'set_main', prorata: {from: cour, name: 'Claire', day: 1, since: '2026-11', incomes: [{from: '2026-11', me: 3000, partner: 2000}]}});
+      D.Store.put({k: 'sch', id: 'sch_t_ch', account: j, name: 'Charges', amount: -300, splits: [{amount: -300, cat: null}], freq: {n: 1, u: 'm'}, next: '2026-12-10', anchor: 10, start: '2026-12-10', prorata: true});""", [j, cour])
+    a.wait(600)
+    check(a.js("return [D.prTxMonth('2026-12-01'), D.prTxMonth('2026-12-02'), D.prTxMonth('2026-11-15')];") == ["2026-12", "2027-01", "2026-12"], "mois du virement qui suit")
+    # par la fiche : une dépense ponctuelle du joint
+    a.js("D.SHEET.open({type: 'op', kind: 'tx', acc: arg});", j)
+    a.wait(500)
+    a.pg.fill("#op-amt", "100")
+    a.pg.fill("#op-name", "Plombier")
+    a.pg.fill("#op-date", "2026-11-15")
+    sw = a.pg.locator('.sheet [role=switch]:has-text("Au prorata des salaires")')
+    check(sw.count() == 1, "pas de case prorata sur une opération ponctuelle du joint")
+    sw.click()
+    a.wait(200)
+    check("Une fois" in a.pg.inner_text(".sheet") and "de décembre" in a.pg.inner_text(".sheet"), "texte de la case : %r" % a.pg.inner_text(".sheet")[:600])
+    a.pg.locator('.sheet button:has-text("Enregistrer")').last.click()
+    a.wait(600)
+    t = a.js("return Object.values(D.A().tx).find(t => t.name === 'Plombier');")
+    check(t and t.get("prorata") is True, "case prorata non enregistrée : %s" % t)
+    m = a.js("const m = D.prMonth('2026-12'); return [m.N, m.mine, m.hers, m.items.map(x => [x.kind, x.name, x.v])];")
+    check(m[:3] == [400, 240, 160] and ["tx", "Plombier", 100] in m[3], "décembre avec la dépense : %s" % m)
+    check(a.js("return D.prMonth('2026-11').N;") == 0, "la dépense compte aussi en novembre")
+    # une rentrée ponctuelle qui dépasse : report sur janvier
+    a.js("D.Store.put({k: 'tx', id: 'tx_t_rem', account: arg, date: '2026-11-20', name: 'Remboursement assurance', amount: 600, splits: [{amount: 600, cat: null}], st: 'saisie', prorata: true});", j)
+    a.wait(600)
+    m = a.js("const m = D.prMonth('2026-12'); return [m.N, m.mine, m.hers, m.carry];")
+    check(m == [-200, 0, 0, -200], "décembre en excédent : %s" % m)
+    m = a.js("const m = D.prMonth('2027-01'); return [m.N, m.mine, m.hers, m.carry, m.items.filter(x => x.kind === 'rep').map(x => [x.name, x.v])];")
+    check(m == [100, 60, 40, 0, [["Report de décembre", -200]]], "janvier avec le report : %s" % m)
+    her = a.js("const s = D.A().sch[D.PR_IDS.her]; return [s.next, s.amount, s.ov?.['2027-01-01']?.amount ?? null];")
+    check(her[0] == "2026-12-01" and her[1] == 0 and her[2] == 40, "ligne de Claire : %s" % her)
+    # écran du partage
+    a.js("D.NAV.push({v: 'joint'});")
+    a.wait(500)
+    a.pg.locator('button[aria-label="Mois suivant"]').click()
+    a.wait(300)
+    txt = a.pg.inner_text("main")
+    check("Remboursement assurance" in txt and "reportés sur janvier" in txt and "une fois" in txt, "écran du partage : %r" % txt[:800])
+    a.no_errors("prorata ponctuel")
     a.close()
 
 

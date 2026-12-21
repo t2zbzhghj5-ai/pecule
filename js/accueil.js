@@ -214,7 +214,7 @@ function Half50Banner() {
   const d = half50Diff(h), diff = d.before != null ? r2(h.half - d.before) : null, mo = deN(MOIS[Number(h.k.slice(5)) - 1]);
   return html`<button class="card h50b" onClick=${() => SHEET.open({type: "half50", k: h.k})}>
     <span class="h50i"><${Ic} n="users" s=${19} /></span>
-    <span class="grow" style="min-width:0"><div class="t1">${halfName()} · 50/50 ${mo} : ${fmt(h.half)}</div><div class="t2">${[...(diff != null && Math.abs(diff) > .004 ? [fmt(diff, true)] : []), half50Sum(d)].join(" · ")}</div></span>
+    <span class="grow" style="min-width:0"><div class="t1">${halfName()} · 50/50 ${mo} : ${h.rep ? "rien à virer" : fmt(h.half)}</div><div class="t2">${[...(diff != null && Math.abs(diff) > .004 ? [fmt(diff, true)] : []), half50Sum(d)].join(" · ")}</div></span>
     <span class="muted" aria-hidden="true">›</span></button>`;
 }
 function Half50Sheet({k, close}) {
@@ -237,13 +237,14 @@ function Half50Sheet({k, close}) {
       <div class="card on"><span class="t2">${capF(mois)}${diff != null && Math.abs(diff) > .004 ? " · " + fmt(diff, true) : ""}</span><b>${fmt(h.half)}</b></div>
     </div>
     <div class="card">
-      <div class="t2" style="padding:12px 16px 4px;font-weight:600">Dépenses partagées ${deN(mois)}</div>
+      <div class="t2" style="padding:12px 16px 4px;font-weight:600">${h.items.some(x => x.inc || x.rep) ? "Partagé" : "Dépenses partagées"} ${deN(mois)}</div>
       ${[...d.rows, ...d.gone].map(x => html`<div class=${"row" + (x.st === "del" ? " cancel" : "")} style="min-height:56px">
-        <span class="grow" style="min-width:0"><div class="t1">${x.name}${tag(x)}</div><div class="t2">${x.date ? dayShort(x.date) + " · " : ""}${x.st === "del" ? "plus partagée" : fmt0(x.paid) + " payés"}${x.st === "mod" ? " · avant " + h50Eur(x.was) : ""}</div></span>
+        <span class="grow" style="min-width:0"><div class="t1">${x.name}${tag(x)}</div><div class="t2">${x.date ? dayShort(x.date) + " · " : ""}${x.st === "del" ? "plus partagée" : x.rep ? "reste d'un mois précédent" : fmt0(x.paid) + (x.inc ? " reçus" : " payés")}${x.st === "mod" ? " · avant " + h50Eur(x.was) : ""}</div></span>
         <span style="text-align:right;flex:none"><div class="t1" style=${x.st === "del" ? "text-decoration:line-through" : ""}>${h50Eur(x.half)}</div><div class="t2">pour ${nm}</div></span></div>`)}
       ${!d.rows.length && !d.gone.length && html`<div class="empty" style="padding:14px 16px">Aucune dépense partagée ce mois-ci.</div>`}
       ${Math.abs(h.fixed) > .004 && html`<div class="row"><span class="grow t2">Autres montants de la ligne</span><span class="t1">${fmt(h.fixed)}</span></div>`}
-      <div class="row"><span class="grow t2">Virement de ${nm}, le ${dayShort(h.date)}</span><span class="t1" style="white-space:nowrap">${fmt(h.total)}</span></div>
+      ${h.rep ? html`<div class="row"><span class="grow t2" style="white-space:normal">Pas de virement${h.rep.amount < 0 ? " : reporté " + (h.rep.to ? "en " + MOIS[Number(h.rep.to.slice(5)) - 1] : "sur le prochain mois partagé") : " : les rentrées couvrent les dépenses"}</span><span class="t1" style="white-space:nowrap">${fmt(h.rep.amount)}</span></div>`
+        : html`<div class="row"><span class="grow t2">Virement de ${nm}, le ${dayShort(h.date)}</span><span class="t1" style="white-space:nowrap">${fmt(h.total)}</span></div>`}
     </div>
     <label class="lb" for="h50m">Message (tu peux le modifier)</label>
     <textarea id="h50m" ref=${ta} rows=${Math.min(8, txt.split("\n").length + 1)} value=${txt} onInput=${e => setTxt(e.target.value)} style="font:inherit;font-size:15px;line-height:1.5;resize:none"></textarea>
@@ -428,9 +429,10 @@ function JointView() {
         <div class="hint" style="margin-top:10px">Deux lignes le ${(Number(p.day) || 1) === 1 ? "1er" : Number(p.day)} du mois : ton virement depuis le ${accName(p.from)}, et « ${nm} (prorata) » sur le ${accName(j)}.</div>
       </section>
       <section class="card"><div class="sec-h" style="margin:12px 16px 4px"><h2>Ce qui est coché</h2><span class="muted" style="font-size:13px">${m.items.length} élément${m.items.length > 1 ? "s" : ""}</span></div>
-        ${m.items.map(x => html`<button class="row" onClick=${() => x.kind === "sch" ? SHEET.open({type: "op", kind: "sch", src: A().sch[x.id]}) : NAV.push({v: "line", id: x.id})}><span class="grow"><div class="t1">${x.name}</div><div class="t2">${x.kind === "sch" ? accName(x.acc) + " · échéance" : "enveloppe du mois"}${x.smooth ? " · lissée sur le mois" : ""}</div></span><span class=${"amt" + (x.v < 0 ? " pos" : "")}>${fmt(-x.v, true)}</span></button>`)}
+        ${m.items.map(x => html`<button class="row" disabled=${x.kind === "rep"} onClick=${() => x.kind === "sch" ? SHEET.open({type: "op", kind: "sch", src: A().sch[x.id]}) : x.kind === "tx" ? SHEET.open({type: "op", kind: "tx", src: A().tx[x.id]}) : x.kind === "rep" ? null : NAV.push({v: "line", id: x.id})}><span class="grow"><div class="t1">${x.name}</div><div class="t2">${x.kind === "sch" ? accName(x.acc) + " · échéance" : x.kind === "tx" ? accName(x.acc) + " · " + dayShort(x.date) + " · une fois" : x.kind === "rep" ? "ce qui dépassait le mois précédent" : "enveloppe du mois"}${x.smooth ? " · lissée sur le mois" : ""}</div></span><span class=${"amt" + (x.v < 0 ? " pos" : "")}>${fmt(-x.v, true)}</span></button>`)}
+        ${m.carry < 0 && html`<div class="row"><span class="grow t2" style="white-space:normal">Les rentrées dépassent les charges : ${fmt(-m.carry)} reportés sur ${MOIS[Number(ymAdd(k, 1).slice(5)) - 1]}.</span></div>`}
         ${!m.items.length && html`<div class="empty">Rien n'est coché pour l'instant.</div>`}</section>
-      <p class="help">Pour ajouter un élément : ouvre une échéance du ${accName(j)} ou d'une de ses cartes, ou une ligne d'un budget du ${accName(j)}, et active « Au prorata des salaires ». Une rentrée cochée réduit le total. Le remboursement 50/50 reste à part.</p>
+      <p class="help">Pour ajouter un élément : ouvre une échéance du ${accName(j)} ou d'une de ses cartes, une ligne d'un budget du ${accName(j)}, ou une opération ponctuelle, et active « Au prorata des salaires ». Une rentrée cochée réduit le total ; ce qui dépasse est reporté sur le mois suivant. Une opération ponctuelle compte dans le virement qui suit sa date. Le remboursement 50/50 reste à part.</p>
     </main>`;
 }
 function JointSetup({close}) {

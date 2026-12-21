@@ -758,32 +758,33 @@ function SplitOpts({o, set, income}) {
    la ligne du dessous ouvre la dépense d'origine par-dessus. */
 function HalfBlock({parts, date, onCat}) {
   const D = A(), mine = parts.some(p => p.to), j = halfJoint(), mm = Number((date || today()).slice(5, 7)) - 1, [open, setOpen] = useState(null);
-  const tot = r2(parts.reduce((a, p) => a + Math.abs(p.amount || 0), 0));
+  /* v136 : une moitié de rentrée (ou un report) vient en moins : montants signés vus comme « à virer » */
+  const due = p => mine ? -(p.amount || 0) : (p.amount || 0), tot = r2(parts.reduce((a, p) => a + due(p), 0));
   return html`<div class="fhalf" role="group" aria-label="50/50 calculé par Pécule">
-    <div class="fhalf-h"><${Ic} n="lock" s=${16} /><span class="grow">50/50 · calculé par Pécule</span><b class="amt">${fmt(tot)}</b></div>
-    <span class="fhalf-s">${mine ? "Ta moitié" : "La moitié de " + halfName()} des dépenses partagées du ${accName(j)} en ${MOIS_L[mm] || ""}, une part par dépense. Elles suivent les dépenses tant que l'opération n'est pas validée.</span>
+    <div class="fhalf-h"><${Ic} n="lock" s=${16} /><span class="grow">50/50 · calculé par Pécule</span><b class="amt">${tot < 0 ? "−" : ""}${fmt(Math.abs(tot))}</b></div>
+    <span class="fhalf-s">${mine ? "Ta moitié" : "La moitié de " + halfName()} ${parts.some(p => due(p) < 0) ? "des dépenses et rentrées partagées" : "des dépenses partagées"} du ${accName(j)} en ${MOIS_L[mm] || ""}, une part par opération. Elles suivent les dépenses tant que l'opération n'est pas validée.</span>
     ${parts.map((p, n) => { const t = p.hf && p.hf !== "adj" ? D.tx[p.hf] : null, key = p.hf + ":" + p.hi + ":" + n, op = open === key, can = !!t && p.hi !== undefined;
       const src = t ? (t.splits || [])[p.hi] : null, ecat = src && src.cat ? src.cat : null;
-      const paid = src ? r2(-(src.amount || 0)) : 0, pick = c => { setOpen(null); onCat && onCat(p, c); };
+      const paid = src ? r2(Math.abs(src.amount || 0)) : 0, inc = !!src && (src.amount || 0) > 0, pick = c => { setOpen(null); onCat && onCat(p, c); };
       const chip = can ? html`<button type="button" class=${"fpchip" + (p.cat ? "" : " none") + (op ? " on" : "")} aria-expanded=${op ? "true" : "false"} aria-label=${p.cat ? "Catégorie de la moitié : " + catName(p.cat) : "Choisir la catégorie de cette moitié"} onClick=${() => setOpen(op ? null : key)}>${p.cat ? html`<${CatGlyph} id=${p.cat} box=${26} s=${14} /><span class="fpchip-t">${catName(p.cat)}</span>` : html`<${Ic} n="plus" s=${14} /><span class="fpchip-t">Catégorie</span>`}<span class="fpchip-c" aria-hidden="true">›</span></button>`
         : html`<span class="fhalf-n"><b>${p.cat ? catName(p.cat) : "Sans catégorie"}</b></span>`;
       return html`<div class="fhalf-r">
-        <div class="fhalf-l">${chip}<b class="amt">${fmt(Math.abs(p.amount || 0))}</b></div>
-        ${t ? html`<button type="button" class="fhalf-o" aria-label=${"Ouvrir la dépense " + t.name} onClick=${() => SHEET.open({type: "op", kind: "tx", src: t})}><span class="grow">${p.memo || t.name}${paid > 0 ? " · payé " + h50Eur(paid) : ""}</span><span aria-hidden="true">›</span></button>` : html`<span class="fhalf-o">${p.memo || ""}</span>`}
-        ${op && html`<div class="fpgrid">${ecat && ecat !== p.cat && html`<button type="button" class="link" style="align-self:flex-start;font-size:14px" onClick=${() => pick(ecat)}>Comme la dépense : ${catName(ecat)}</button>`}<${CatGrid} v=${p.cat} income=${!mine} onPick=${pick} /></div>`}
+        <div class="fhalf-l">${chip}<b class="amt">${due(p) < 0 ? "−" : ""}${fmt(Math.abs(p.amount || 0))}</b></div>
+        ${t ? html`<button type="button" class="fhalf-o" aria-label=${(inc ? "Ouvrir la rentrée " : "Ouvrir la dépense ") + t.name} onClick=${() => SHEET.open({type: "op", kind: "tx", src: t})}><span class="grow">${p.memo || t.name}${paid > 0 ? (inc ? " · reçu " : " · payé ") + h50Eur(paid) : ""}</span><span aria-hidden="true">›</span></button>` : html`<span class="fhalf-o">${p.memo || ""}</span>`}
+        ${op && html`<div class="fpgrid">${ecat && ecat !== p.cat && html`<button type="button" class="link" style="align-self:flex-start;font-size:14px" onClick=${() => pick(ecat)}>Comme la dépense : ${catName(ecat)}</button>`}<${CatGrid} v=${p.cat} income=${inc ? mine : !mine} onPick=${pick} /></div>`}
       </div>`; })}
     <span class="fhalf-s">Pécule calcule les montants ; la catégorie de chaque moitié, c'est toi qui la choisis. Touche une dépense pour l'ouvrir.</span>
   </div>`;
 }
 /* v74 : dans la dépense cochée 50/50, la catégorie de chaque moitié (ta moitié, celle de la partenaire), vide d'office ; même choix que les pastilles des lignes 50/50 */
-function HalfCatPick({parts, hc, set}) {
+function HalfCatPick({parts, hc, set, inc}) {
   const [open, setOpen] = useState(null);
   const pick = (side, i, c) => { const n = JSON.parse(JSON.stringify(hc || {})); (n[side] ||= {})[i] = c || null; set(n); setOpen(null); };
   return html`<div class="fhcat">${parts.map(p => html`<div class="fhcat-p">
     ${parts.length > 1 && html`<span class="fhcat-l">${p.label}</span>`}
     ${[["me", "Ta moitié"], ["her", "Moitié de " + halfName()]].map(([side, lbl]) => { const key = side + ":" + p.i, c = hc?.[side]?.[p.i] || null, op = open === key;
       return html`<div class="fhcat-r"><span class="fhcat-k">${lbl}</span><button type="button" class=${"fpchip" + (c ? "" : " none") + (op ? " on" : "")} aria-expanded=${op ? "true" : "false"} aria-label=${lbl + " : " + (c ? catName(c) : "choisir une catégorie")} onClick=${() => setOpen(op ? null : key)}>${c ? html`<${CatGlyph} id=${c} box=${26} s=${14} /><span class="fpchip-t">${catName(c)}</span>` : html`<${Ic} n="plus" s=${14} /><span class="fpchip-t">Catégorie</span>`}<span class="fpchip-c" aria-hidden="true">›</span></button></div>
-      ${op && html`<div class="fpgrid">${p.cat && p.cat !== c && html`<button type="button" class="link" style="align-self:flex-start;font-size:14px" onClick=${() => pick(side, p.i, p.cat)}>Comme la dépense : ${catName(p.cat)}</button>`}<${CatGrid} v=${c} income=${side === "her"} onPick=${x => pick(side, p.i, x)} /></div>`}`; })}
+      ${op && html`<div class="fpgrid">${p.cat && p.cat !== c && html`<button type="button" class="link" style="align-self:flex-start;font-size:14px" onClick=${() => pick(side, p.i, p.cat)}>${inc ? "Comme la rentrée" : "Comme la dépense"} : ${catName(p.cat)}</button>`}<${CatGrid} v=${c} income=${inc ? side === "me" : side === "her"} onPick=${x => pick(side, p.i, x)} /></div>`}`; })}
   </div>`)}<span class="help" style="margin:0">Pécule calcule les montants ; la catégorie de chaque moitié, c'est toi qui la choisis.</span></div>`;
 }
 /* ============ v99 : nouvelle échéance pas à pas (maquette A) ============
@@ -1020,7 +1021,7 @@ function OpSheet({kind, src, occ, acc, preset, close}) {
     }
     if (f.rep && !base && !occ) {
       if (mode !== "transfer" && !f.split && !f.cat) { const r = applyRules({k: "tx", ...common, date: f.date}, {isNew: true}); common.splits = r.splits || common.splits; }
-      Store.put({k: "sch", id: uid("sch"), ...common, freq: {n: Math.max(1, Number(f.freq.n) || 1), u: f.freq.u}, next: f.date, anchor: Number(f.date.slice(8)), start: f.date, end: f.end || null, left: null, auto: false});
+      Store.put({k: "sch", id: uid("sch"), ...common, freq: {n: Math.max(1, Number(f.freq.n) || 1), u: f.freq.u}, next: f.date, anchor: Number(f.date.slice(8)), start: f.date, end: f.end || null, left: null, auto: false, ...(f.prorata && prSchOk(f.account, mode === "transfer" ? f.to : null) ? {prorata: true} : {})});
       close(); toast(f.date > today() ? "Prévue à l'échéancier, 1re le " + dayShort(f.date) : "Prévue à l'échéancier, à valider dès aujourd'hui"); return;
     }
     if (f.vdate && f.vdate !== f.date) common.vdate = f.vdate; else common.vdate = null;
@@ -1028,11 +1029,13 @@ function OpSheet({kind, src, occ, acc, preset, close}) {
     let t = {...(base && !base.virtual ? base : {}), k: "tx", id: base?.id || uid("tx"), ...common, date: f.date, st: f.st, num: f.pay === "cheque" ? f.num || null : null, repay: f.repay || null};
     if (!isImm(A().acc[f.account])) delete t.viaCard; /* v98 : plus « sur la carte » si tu choisis un autre compte */
     if (mode === "transfer") t.st2 = f.st2; else delete t.st2;
-    if (!isSch && mode === "expense" && isJointAcc(f.account) && f.half) { t.half = true;
+    if (!isSch && mode !== "transfer" && isJointAcc(f.account) && f.half) { t.half = true;
       /* v74 : choix des catégories des moitiés, rattachés aux parts enregistrées (index de t.splits) */
       const idx = []; if (f.split) { let n = 0; for (const x of f.splits) { idx.push(calc(x.amt) ? n : null); if (calc(x.amt)) n++; } } else idx.push(0);
       const hc = {}; for (const side of ["me", "her"]) for (const [i, c] of Object.entries(f.hc?.[side] || {})) { const k = idx[Number(i)]; if (c && k != null) (hc[side] ||= {})[k] = c; }
       if (Object.keys(hc).length) t.halfCat = hc; else delete t.halfCat; } else delete t.half;
+    /* v136 : prorata sur une opération ponctuelle (pas une occurrence d'échéance ni une ligne calculée par Pécule) */
+    if (!occ && !t.kind && !t.sch && !t.h50k) { if (f.prorata && prSchOk(f.account, mode === "transfer" ? f.to : null) && !f.rep) t.prorata = true; else delete t.prorata; }
     if (occ) { t.kind = occ.kind; if (occ.sch) t.sch = occ.sch; if (occ.card) t.card = occ.card; if (occ.loanId) t.loanId = occ.loanId; }
     delete t.virtual; delete t.odate; delete t.edited;
     if (!base && mode !== "transfer" && !f.split && !f.cat) t = applyRules(t, {isNew: true});
@@ -1156,8 +1159,9 @@ function OpSheet({kind, src, occ, acc, preset, close}) {
       </div>`}`
     : html`
       ${!occ && html`<${Toggle} on=${f.st === "pointee" || f.st === "verrouillee"} set=${v => set("st", v ? "pointee" : "saisie")} label="Déjà passée à la banque" sub=${f.st === "pointee" || f.st === "verrouillee" ? "Comptée dans le solde validé" : f.st === "prevue" ? "Prévue : rien n'est encore débité" : "Comptée dans le solde validé une fois cochée"} />`}
-      ${!isSch && !occ && mode === "expense" && isJointAcc(f.account) && html`<${Toggle} on=${!!f.half} set=${v => set("half", v)} label="Remboursement 50/50" sub=${f.half ? `Sa part s'ajoute à « Virement au ${accName(halfJoint())} (50/50) » depuis ton ${accName(halfFrom())} et à « ${halfLine()} », le ${dayShort1(halfDate(ym(f.date))).replace(/\.$/, "")}.` : null} />
-        ${f.half && html`<${HalfCatPick} hc=${f.hc} set=${v => set("hc", v)} parts=${f.split ? f.splits.map((x, i) => ({i, cat: x.cat || null, tr: x.tr, v: calc(x.amt) || 0, label: (x.cat ? catName(x.cat) : "Part " + (i + 1)) + " · " + fmt(calc(x.amt) || 0)})).filter(x => !x.tr && x.v > 0) : [{i: 0, cat: f.cat || null}]} />`}`}
+      ${!isSch && !occ && mode !== "transfer" && isJointAcc(f.account) && html`<${Toggle} on=${!!f.half} set=${v => set("half", v)} label=${mode === "income" ? "Partage 50/50" : "Remboursement 50/50"} sub=${f.half ? (mode === "income" ? `Chaque moitié vient en moins : dans « Virement au ${accName(halfJoint())} (50/50) » depuis ton ${accName(halfFrom())} et dans « ${halfLine()} », le ${dayShort1(halfDate(ym(f.date))).replace(/\.$/, "")}. Si c'est plus que les dépenses du mois, le reste est reporté sur le mois suivant.` : `Sa part s'ajoute à « Virement au ${accName(halfJoint())} (50/50) » depuis ton ${accName(halfFrom())} et à « ${halfLine()} », le ${dayShort1(halfDate(ym(f.date))).replace(/\.$/, "")}.`) : null} />
+        ${f.half && html`<${HalfCatPick} inc=${mode === "income"} hc=${f.hc} set=${v => set("hc", v)} parts=${f.split ? f.splits.map((x, i) => ({i, cat: x.cat || null, tr: x.tr, v: calc(x.amt) || 0, label: (x.cat ? catName(x.cat) : "Part " + (i + 1)) + " · " + fmt(calc(x.amt) || 0)})).filter(x => !x.tr && x.v > 0) : [{i: 0, cat: f.cat || null}]} />`}`}
+      ${!occ && !(base && (base.kind || base.sch || base.h50k)) && prSchOk(f.account, mode === "transfer" ? f.to : null) && html`<${Toggle} on=${!!f.prorata} set=${v => set("prorata", v)} label="Au prorata des salaires" sub=${f.prorata && f.rep ? "Comptée chaque mois, comme une échéance au prorata." : f.prorata ? `Une fois, dans ton virement au ${accName(halfJoint())} et la ligne ${(PR().name || "").trim() || "de l'autre personne"} ${(k => "de " + MOIS[Number(k.slice(5)) - 1])(prTxMonth(f.date || today()))}${mode === "income" || (mode === "transfer" && prAccs().has(f.to)) ? " : elle réduit le total, ce qui dépasse est reporté sur le mois suivant" : ""}.` : "Partager cette opération au prorata de vos salaires"} />`}
       ${!base && !occ && html`<${Toggle} on=${f.rep} set=${v => set("rep", v)} label="Répéter" sub=${f.rep ? "Devient une échéance prévue, 1re le " + dayShort(f.date) + "." : null} />
         ${f.rep && html`<div class="grid3">
           <${Field} label="Tous les" id="op-rn"><input id="op-rn" type="number" min="1" value=${f.freq.n} onInput=${e => set("freq", {...f.freq, n: e.target.value})} /></${Field}>

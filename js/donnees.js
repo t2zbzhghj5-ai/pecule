@@ -48,7 +48,7 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 135;
+const APP_VERSION = 136;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
@@ -127,6 +127,7 @@ const NEWS = {
   132: ["Accueil : les tuiles des cartes affichent leur solde validé, comme l'encours de ta banque, avec la date du débit. Plus de « à valider » sur l'accueil : les opérations à valider sont sur la page du compte. Même chose dans « Choisir un compte »."],
   133: ["Accueil : un budget à plusieurs enveloppes (par exemple des vacances en hiver, au printemps et en été) montre dans sa bulle la prochaine enveloppe à partir, avec son nom et sa date. Toutes les enveloppes restent dans l'écran du budget."],
   134: ["Coller depuis ta banque : les dates avec l'heure sont lues, et une seule opération suffit.", "Une opération « En cours » à la banque est ajoutée en « créée » : tu la valides quand elle est passée.", "S'il manque un montant ou une date dans le texte copié, Pécule te le dit au lieu de deviner."],
+  136: ["Compte joint : une rentrée ponctuelle peut se partager en 50/50 (« Partage 50/50 » dans sa fiche) : chaque moitié vient en moins dans la paire 50/50 du mois.", "Une opération ponctuelle du joint ou de ses cartes, rentrée ou dépense, peut être « Au prorata des salaires » : elle compte une fois, dans le virement au prorata qui suit sa date.", "Quand ce qu'on a reçu dépasse les dépenses du mois, le reste est reporté sur le mois suivant (« Report de novembre »), en 50/50 comme au prorata."],
   135: ["Page d'un compte : la suite des opérations s'ouvre sur place, un mois à la fois, toujours dans le même ordre (« Voir janvier »). Le solde prévu à la fin de chaque mois est affiché, et « Réduire » referme tout.", "La recherche, les filtres et la sélection restent dans la loupe, en haut."],
   131: ["« Rattraper plusieurs jours » : un cadre pour coller le texte à la main (appui long, Coller) quand le bouton Coller ne marche pas. Le compte choisi pour la dernière capture est repris."],
   130: ["Nouveau dans le + : « Rattraper plusieurs jours ». Copie le texte d'une capture de la liste des opérations de ta banque (dans Photos, appui long sur le texte, Tout sélectionner, Copier) et colle-le : Pécule liste les opérations, repère celles déjà saisies et celles à valider, propose nom et catégorie, et retient tes choix. La saisie habituelle ne change pas."],

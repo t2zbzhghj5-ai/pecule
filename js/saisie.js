@@ -363,7 +363,7 @@ function QuickSheet({acc, close}) {
   const b = ops[0] || {mode: "expense", amount: 0, name: "", cat: null, account: ctx.acc || ctx.def, to: null, date: t, half: false, freq: null, spans: []};
   const w = {...b, ...ov}, mode = w.mode, inc = mode === "income", isTr = mode === "transfer";
   const n = ov.amt != null ? calc(ov.amt) : b.amount, ok = n > 0 && !isNaN(n);
-  const to = isTr && w.to !== w.account ? w.to : null, halfOk = w.half && !isTr && !inc && isJointAcc(w.account);
+  const to = isTr && w.to !== w.account ? w.to : null, halfOk = w.half && !isTr && isJointAcc(w.account);
   const set = p => setOv(o => ({...o, ...p}));
   useEffect(() => { const el = taRef.current; if (el) { el.style.height = "auto"; el.style.height = Math.max(el.scrollHeight, 84) + "px"; } }, [txt]);
   /* v130 : une liste d'opérations copiée d'une capture (libellé, montant, jour sur sa ligne) ouvre la liste à vérifier */
@@ -416,7 +416,7 @@ function QuickSheet({acc, close}) {
     tok("acc", "sky", accName(w.account), html`<${Ic} n=${accIc(w.account)} s=${15} />`, false),
     isTr && tok("to", "sky", to ? "vers " + accName(to) : "Vers quel compte ?", html`<${Ic} n="swap" s=${15} />`, !to),
     tok("date", "lilac", (w.freq ? "" : "") + qkDateLbl(w.date, t), html`<${Ic} n="cal" s=${15} />`, false),
-    w.half && !isTr && !inc && tok("half", "rose", halfOk ? "50/50" : "50/50 : seulement sur le compte joint", html`<${Ic} n="users" s=${15} />`, !halfOk, () => set({half: false})),
+    w.half && !isTr && tok("half", "rose", halfOk ? "50/50" : "50/50 : seulement sur le compte joint", html`<${Ic} n="users" s=${15} />`, !halfOk, () => set({half: false})),
     w.freq && tok("freq", "lilac", qkFreqLbl(w.freq) + " · échéance", html`<${Ic} n="repeat" s=${15} />`, false, () => set({freq: null}))] : [];
   /* la pastille ouverte : de quoi la changer */
   const catChips = (() => { let l = qkCats(inc).filter(id => cat(id)); if (l.length < 5) l = [...l, ...cats().filter(c => !c.parent && !l.includes(c.id)).map(c => c.id)]; l = l.slice(0, 5);
@@ -594,7 +594,7 @@ async function interpret(text, kind, acc) {
 // enregistrement direct
 const FREQ_TXT = f => f.u === "m" ? (f.n === 1 ? "chaque mois" : `tous les ${f.n} mois`) : f.u === "y" ? "chaque année" : f.u === "w" ? (f.n === 1 ? "chaque semaine" : `toutes les ${f.n} semaines`) : "chaque jour";
 function saveItem(kind, d) {
-  if (kind === "tx") { const x = draftTx(d); return [["put", {k: "tx", id: uid("tx"), ...x, ...(d.half && isJointAcc(x.account) && x.amount < 0 && !d.tr ? {half: true} : {}), st: "saisie", st2: "saisie", vdate: null, comment: null, payee: null, project: null}]]; }
+  if (kind === "tx") { const x = draftTx(d); return [["put", {k: "tx", id: uid("tx"), ...x, ...(d.half && isJointAcc(x.account) && x.amount !== 0 && !d.tr ? {half: true} : {}), st: "saisie", st2: "saisie", vdate: null, comment: null, payee: null, project: null}]]; }
   if (kind === "sch") { const x = draftTx(d); return [["put", {k: "sch", id: uid("sch"), ...x, freq: d.freq, next: d.next, anchor: Number(d.next.slice(8)), end: null, left: null, auto: false, paused: false, skips: [], comment: null, payee: null, project: null}]]; }
   if (kind === "bdg") { const id = uid("bdg"); const ops = [["put", {k: "bdg", id, name: d.name, emoji: "🎯", color: d.color, accounts: d.accounts, noCards: false, hidden: false, remaining: true, remAcc: null, order: Object.keys(A().bdg).length, start: d.start, end: d.end || null}]];
     for (const l of d.lines) ops.push(["put", {k: "bud", id: uid("bud"), budget: id, cat: l.cat, amount: Math.abs(l.amount || 0), income: (cat(l.cat)?.type || cat(cat(l.cat)?.parent)?.type) === "rev", carry: !!d.carry, start: d.start, end: d.end || null, dur: {n: 1, u: d.dur}, hist: []}]);
@@ -644,7 +644,7 @@ function ConfirmSheet({kind, items, close}) {
     <div class="help">J'ai compris ${plural ? `${n} ${KIND_TITLE[kind]}s` : `${kind === "bdg" || kind === "acc" ? "ce " + KIND_TITLE[kind] : "cette " + KIND_TITLE[kind]}`}. Vérifie, puis valide. Touche « Modifier » pour corriger un détail.</div>
     ${ds.map((d, i) => html`<div class="card" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
       <${ItemSummary} kind=${kind} d=${d} />
-      ${kind === "tx" && !d.tr && !d.income && isJointAcc(d.account) && html`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="grow" style="font-weight:700;font-size:14px">Remboursement 50/50 ?</span>${[[true, "Oui"], [false, "Non"]].map(([v, l]) => html`<button class=${"chip" + (!!d.half === v ? " on" : "")} onClick=${() => setDs(ds.map((x, j) => j === i ? {...x, half: v} : x))}>${l}</button>`)}</div>`}
+      ${kind === "tx" && !d.tr && isJointAcc(d.account) && html`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="grow" style="font-weight:700;font-size:14px">${d.income ? "Partage 50/50 ?" : "Remboursement 50/50 ?"}</span>${[[true, "Oui"], [false, "Non"]].map(([v, l]) => html`<button class=${"chip" + (!!d.half === v ? " on" : "")} onClick=${() => setDs(ds.map((x, j) => j === i ? {...x, half: v} : x))}>${l}</button>`)}</div>`}
       <div style="display:flex;gap:8px">
         <button class="btn sm" style="flex:1" onClick=${() => edit(i)}>Modifier</button>
         ${plural && html`<button class="btn sm" onClick=${() => setDs(ds.filter((_, j) => j !== i))} aria-label="Retirer">Retirer</button>`}
