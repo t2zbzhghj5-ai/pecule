@@ -124,7 +124,7 @@ button.row:active{background:var(--surface2)}
 /* v90 (maquette B) : une ligne par question, qu'on fait glisser du doigt ; un fondu au bord annonce la suite */
 .qk-line{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px;scroll-padding:0 20px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent)}
 .qk-line::-webkit-scrollbar{display:none}
-.qk-row .chip,.qk-line .chip,.qk-more .chip{flex:none;min-height:42px;border-radius:14px;padding:0 13px;font-size:15px;white-space:nowrap;gap:8px}
+.qk-row .chip,.qk-line .chip{flex:none;min-height:42px;border-radius:14px;padding:0 13px;font-size:15px;white-space:nowrap;gap:8px}
 .qk-row .chip:has(.cic),.qk-line .chip:has(.cic){padding-left:8px}
 .qk-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 2px;font-size:15px;font-weight:700;color:var(--ink)}
 .qk-h>span+span{font-size:14px;font-weight:600;color:var(--muted)}
@@ -169,15 +169,18 @@ button.row:active{background:var(--surface2)}
 .qk-ed{display:flex;flex-direction:column;gap:12px;background:var(--card);border-radius:18px;padding:12px}
 .qk-ed .qk-in{background:var(--surface)}
 .qk-note{font-size:13px;color:var(--muted);padding:0 4px;margin-top:-2px}
-.qk-habs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.qk-hab{display:flex;flex-direction:column;align-items:flex-start;gap:8px;border:0;background:var(--pb);color:var(--pi);border-radius:18px;padding:12px;min-height:92px;text-align:left;font:inherit;min-width:0}
 .qk-hi{width:34px;height:34px;border-radius:11px;background:color-mix(in srgb,var(--surface) 60%,transparent);display:inline-flex;align-items:center;justify-content:center}
-.qk-hn{display:flex;flex-direction:column;min-width:0;width:100%}.qk-hn b{font-size:16px;line-height:1.25}.qk-hn span{font-size:13px;font-weight:600;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qk-kinds{display:flex;flex-direction:column;gap:10px}
+.qk-new{display:flex;justify-content:center;gap:10px;margin-top:auto}
+.qk-new .link{color:var(--muted);min-height:44px;padding:0 14px}
+.qk-cw{display:flex;flex-direction:column;gap:10px}
+.qk-cr{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:48px;border:1.5px solid transparent;border-radius:14px;padding:0 14px;background:var(--pb);color:var(--pi);font:inherit;text-align:left}
+.qk-cr.miss{background:transparent;border:1.5px dashed var(--pi)}
+.qk-cl{font-size:14px;font-weight:600;flex:none}
+.qk-cv{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:700;min-width:0;text-align:right}
+.qk-cr.miss .qk-cv{font-size:14px;font-weight:500}
 .qk-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 2px;margin-top:-4px}
 .qk-foot .link{font-size:15px;font-weight:600;color:var(--ink);padding:6px 0}
-.qk-more{display:flex;gap:12px}
-.qk-mi{display:inline-flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;padding:0;font:inherit;font-size:11px;font-weight:600;color:var(--muted);min-width:44px}
-.qk-mi>span{width:40px;height:40px;border-radius:13px;background:var(--pb);color:var(--pi);display:inline-flex;align-items:center;justify-content:center}
 .qk-multi{display:flex;flex-direction:column;gap:8px}.qk-mr{background:var(--card);border-radius:16px;padding:10px}
 /* v98 : création pas à pas d'un compte et d'un budget (maquette C) : une question par écran, grandes tuiles de couleur, pastilles, aperçu */
 .wz{gap:18px}

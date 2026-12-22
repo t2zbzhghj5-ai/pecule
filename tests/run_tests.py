@@ -344,9 +344,13 @@ def ecrans_mac_sombre(br, url):
     a.close()
 
 
-def qk_open(a):
+def qk_open(a, typ="Dépense"):
+    """v137 : le + demande d'abord le type (typ=None : on reste sur ce choix)."""
     a.pg.click('[aria-label="Saisir"]')
     a.wait(300)
+    if typ:
+        a.pg.locator(".wiz .qk-kinds button", has_text=typ).click()
+        a.wait(300)
 
 
 def qk_type(a, text):
@@ -365,25 +369,28 @@ def qk_tok(a, k):
 
 
 def qk_mode(a, typ):
-    """Dépense, Revenu ou Virement : dans la pastille du montant."""
-    qk_tok(a, "amt")
-    a.pg.locator('.wiz [aria-label="Type d\'opération"] .chip', has_text=typ).click()
+    """v137 : « ‹ Type », puis Dépense, Revenu ou Virement (le texte est gardé entre dépense et revenu)."""
+    a.pg.locator(".wiz .qk-top button", has_text="Type").click()
     a.wait(200)
+    a.pg.locator(".wiz .qk-kinds button", has_text=typ).click()
+    a.wait(300)
 
 
 def wizard(a, typ, amount, cat=None, acc=None, to=None):
     """Bouton + (v96, « Écris, c'est tout ») : le montant écrit, puis le type, le compte, la catégorie ou le compte d'arrivée par les pastilles, puis Enregistrer."""
-    qk_open(a)
+    qk_open(a, typ)
+    if typ == "Virement":
+        a.pg.fill("#qt-amt", amount)
+        a.pg.locator('.wiz [aria-label="Depuis"]').get_by_role("button", name=acc, exact=True).click()
+        a.pg.locator('.wiz [aria-label="Vers"] .chip', has_text=to).first.click()
+        a.wait(200)
+        a.pg.click('.wgo:has-text("Enregistrer")')
+        a.wait(700)
+        return
     qk_type(a, amount)
-    if typ != "Dépense":
-        qk_mode(a, typ)
     if acc:
         qk_acc(a, acc)
-    if to:
-        qk_tok(a, "to")
-        a.pg.locator('.wiz [aria-label="Compte qui reçoit"] .chip', has_text=to).first.click()
-        a.wait(200)
-    elif cat:
+    if cat:
         qk_cat(a, cat)
     a.pg.click('.wgo:has-text("Enregistrer")')
     a.wait(700)
@@ -438,8 +445,8 @@ def saisie_assistant(br, url):
 
 @test
 def saisie_une_page(br, url):
-    """v96 (maquette A « Écris, c'est tout ») : un grand champ ; à l'ouverture « Encore une fois ? » (habitudes) et Enregistrer grisé ;
-    une habitude touchée écrit son nom (v97 : sans montant) et choisit son compte ; les mots compris se colorent ; « Pécule a compris » en pastilles,
+    """v96 (maquette A « Écris, c'est tout ») : un grand champ ; v137 : à l'ouverture le type, puis Enregistrer grisé ;
+    les mots compris se colorent ; « Pécule a compris » en pastilles,
     chacune se change en la touchant ; compte proposé = le premier dans l'ordre des comptes ; virement sans compte d'arrivée grisé ;
     « Plus d'options » reprend la saisie ; un libellé connu tapé sans montant se propose ; deux lignes = deux opérations."""
     a = App(br, url)
@@ -450,23 +457,20 @@ def saisie_une_page(br, url):
       name: 'Primeur test', amount: i ? -8.4 : -11.2, splits: [{cat: arg[1], amount: i ? -8.4 : -11.2}], st: 'saisie', pay: 'cb'}]));""", [cb, cid])
     a.wait(300)
     today = a.js("return D.today();")
-    qk_open(a)
-    check(pg.locator(".wiz .qk-t").inner_text() == "Nouvelle opération" and pg.locator(".wgo").is_disabled(), "Enregistrer actif sans rien d'écrit")
-    check(pg.locator(".wiz .qk-tw textarea").count() == 1 and pg.locator(".wiz .qk-toks").count() == 0, "ouverture : champ absent ou pastilles déjà là")
-    hab = pg.locator('.wiz [aria-label="Habitudes"] .qk-hab', has_text="Primeur test")
-    check(hab.count() == 1 and pg.locator('.wiz [aria-label="Habitudes"] .qk-hab').count() <= 4, "habitude absente : %s" % pg.locator('.wiz [aria-label="Habitudes"]').all_inner_texts())
-    check("€" not in hab.inner_text(), "v97 : une habitude montre un montant : %r" % hab.inner_text())
-    hab.click(); a.wait(400)
+    qk_open(a, None)
+    check(pg.locator(".wiz .qk-t").inner_text() == "Nouvelle opération" and [x.split("\n")[0] for x in pg.locator(".wiz .qk-kinds button").all_inner_texts()] == ["Dépense", "Revenu", "Virement", "Échéance"], "types à l'ouverture : %s" % pg.locator(".wiz").inner_text())
+    pg.locator(".wiz .qk-kinds button", has_text="Dépense").click(); a.wait(300)
+    check(pg.locator(".wgo").is_disabled() and "Encore une fois" not in pg.locator(".wiz").inner_text(), "Enregistrer actif sans rien d'écrit, ou habitudes encore là")
+    check(pg.locator(".wiz .qk-tw textarea").count() == 1 and pg.locator(".wiz .qk-toks").count() == 0, "champ absent ou pastilles déjà là")
     toks = lambda: [x.replace("\u00a0", " ").replace("\u202f", " ").strip() for x in pg.locator(".wiz .qk-toks .qk-tok").all_inner_texts()]
-    got = [pg.input_value(".wiz .qk-tw textarea"), toks()]
-    check(got == ["Primeur test ", []], "v97 : habitude touchée (nom seul ; « Pécule a compris » attend le montant) : %s" % got)
     pg.fill(".wiz .qk-tw textarea", "Primeur test 11,20"); a.wait(300)
     got = toks()
-    check(got[:4] == ["−11,20 €", "Primeur test", "Courses", "Carte Perso"] and got[4] == "Aujourd'hui", "habitude puis montant : %s" % got)
+    check(got[:3] == ["−11,20 €", "Primeur test", "Courses"] and got[4] == "Aujourd'hui", "habitude puis montant : %s" % got)
     marks = pg.locator(".wiz .qk-hl mark").all_inner_texts()
     check("11,20" in marks and "Primeur test" in marks, "mots compris non colorés : %s" % marks)
     qk_tok(a, "amt")
     pg.fill("#qk-amt", "9,90")
+    qk_acc(a, "Carte Perso")
     check("9,90" in pg.locator(".wgo").inner_text(), "montant absent du bouton : %r" % pg.locator(".wgo").inner_text())
     pg.click('.wgo:has-text("Enregistrer")'); a.wait(700)
     t = a.js("return Object.values(D.A().tx).filter(t => t.name === 'Primeur test' && t.amount === -9.9);")
@@ -481,11 +485,12 @@ def saisie_une_page(br, url):
     check(got == order, "comptes du + : %s (attendu %s)" % (got, order))
     # virement : compte d'arrivée à choisir, Enregistrer grisé sans lui
     qk_mode(a, "Virement")
-    check(pg.locator(".wiz .qk-t").inner_text() == "Nouveau virement" and pg.locator('.wiz .qk-tok[data-k="to"].miss').count() == 1 and pg.locator('.wiz .qk-tok[data-k="cat"]').count() == 0, "virement sans « Vers quel compte ? »")
+    pg.fill("#qt-amt", "5"); a.wait(200)
+    check(pg.locator(".wiz .qk-t").inner_text() == "Nouveau virement" and pg.locator(".wiz .qk-cr.miss").count() == 2, "virement sans ses deux catégories facultatives")
     check(pg.locator(".wgo").is_disabled(), "virement enregistrable sans compte d'arrivée")
     # Plus d'options : la fiche complète reprend la saisie
-    qk_type(a, "Fleurs test 20")
     qk_mode(a, "Dépense")
+    qk_type(a, "Fleurs test 20")
     qk_cat(a, "Divers")
     pg.locator(".wiz .qk-foot button", has_text="Plus d'options").click(); a.wait(500)
     sh = pg.locator(".sheet").last
@@ -509,6 +514,88 @@ def saisie_une_page(br, url):
     got = a.js("return Object.values(D.A().tx).filter(t => /test$/.test(t.name) && t.date === D.today() && t.name !== 'Primeur test').map(t => [t.name, t.amount]).sort();")
     check(got == [["Journal test", -2.5], ["Pain test", -1.2]], "deux lignes enregistrées : %s" % got)
     a.no_errors("une page")
+    a.close()
+
+
+@test
+def saisie_type_dabord(br, url):
+    """v137 : le type d'abord. « ‹ Type » garde le texte ; le type choisi prime sur le texte ; virement avec une catégorie facultative de chaque côté
+    (l'arrivée n'est jamais remplie d'office), même chose pour une échéance ; « Partage » seulement sur le compte joint, jamais coché d'avance."""
+    a = App(br, url)
+    a.import_ic(FICTIF)
+    pg = a.pg
+    c, j, l = a.acc_id("Courant"), a.acc_id("Joint"), a.acc_id("Livret")
+    cats = a.js("return Object.fromEntries(D.cats().map(c => [c.name, c.id]));")
+    last = lambda v, k="tx": a.js("return Object.values(D.A()[arg[1]]).find(t => t.amount === arg[0]);", [v, k])
+    def pick(sel, name):
+        pg.click(sel); a.wait(250)
+        pg.locator(".wiz .fpgrid .catbtn", has_text=name).first.click(); a.wait(250)
+    def shot(n):
+        a.wait(2600)  # le message « enregistré » a disparu
+        for th in ("light", "dark"):
+            a.js("document.documentElement.dataset.theme = arg;", th); a.wait(150)
+            pg.screenshot(path=os.path.join(OUT, "type-%s-%s.png" % (n, th)))
+        a.js("document.documentElement.dataset.theme = 'light';")
+    qk_open(a, None); shot("ouverture")
+    pg.locator(".wiz .qk-kinds button", has_text="Dépense").click(); a.wait(300)
+    qk_type(a, "Essai type 31")
+    qk_mode(a, "Revenu")
+    check(pg.input_value(".wiz .qk-tw textarea") == "Essai type 31" and pg.locator(".wiz .qk-t").inner_text() == "Nouveau revenu", "texte perdu en changeant de type")
+    pg.click(".wgo"); a.wait(600)
+    check(last(31) and last(31)["name"] == "Essai type", "revenu enregistré : %s" % last(31))
+    # virement
+    qk_open(a, "Virement")
+    pg.fill("#qt-amt", "61")
+    pg.locator('.wiz [aria-label="Depuis"]').get_by_role("button", name=a.js("return D.A().acc[arg].name;", l), exact=True).click()
+    check(pg.locator(".wgo").is_disabled(), "virement sans arrivée enregistrable")
+    pg.locator('.wiz [aria-label="Vers"]').get_by_role("button", name=a.js("return D.A().acc[arg].name;", c), exact=True).click()
+    pick("#qt-cat", "Loisirs")
+    check("Catégorie ?" in pg.inner_text("#qt-cat2"), "catégorie d'arrivée remplie d'office : %s" % pg.inner_text("#qt-cat2"))
+    pick("#qt-cat2", "Divers"); shot("virement")
+    pg.click(".wgo"); a.wait(600)
+    t = last(-61)
+    check(t and t["account"] == l and t["splits"] == [{"to": c, "amount": -61, "cat": cats["Loisirs"], "cat2": cats["Divers"]}], "virement à deux catégories : %s" % t)
+    # partage : absent hors du joint, jamais coché d'avance
+    qk_open(a); qk_type(a, "Panier test 44"); qk_acc(a, value=l)
+    check(pg.locator('.wiz [aria-label="Partage"]').count() == 0, "partage proposé hors du compte joint")
+    qk_acc(a, value=j)
+    got = pg.locator('.wiz [aria-label="Partage"] .chip.on').all_inner_texts()
+    check(got == ["Aucun"], "partage coché d'avance : %s / %s" % (got, pg.locator('.wiz').inner_text()))
+    pg.locator('.wiz [aria-label="Partage"] .chip', has_text="50/50").click(); a.wait(200); shot("partage")
+    pg.click(".wgo"); a.wait(600)
+    check(last(-44) and last(-44).get("half") and not last(-44).get("prorata"), "50/50 : %s" % last(-44))
+    # prorata activé
+    a.js("D.Store.put({...D.S(), k: 'set', id: 'set_main', prorata: {on: true, from: arg, name: 'Claire', day: 28, since: '2026-11', incomes: [{from: '2026-11', me: 2000, partner: 1000}]}});", c); a.wait(400)
+    check(a.js("return D.prOn();"), "prorata non activé dans le test")
+    for typ, v in (("Dépense", -4501), ("Revenu", 4601)):
+        qk_open(a, typ); qk_type(a, "Prorata test %d" % abs(v)); qk_acc(a, value=j)
+        pg.locator('.wiz [aria-label="Partage"] .chip', has_text="Au prorata").click(); a.wait(200)
+        pg.click(".wgo"); a.wait(600)
+        check(last(v) and last(v).get("prorata") and not last(v).get("half"), "prorata %s : %s" % (typ, last(v)))
+    # « Plus d'options » garde le partage
+    qk_open(a); qk_type(a, "Suite test 47"); qk_acc(a, value=j)
+    pg.locator('.wiz [aria-label="Partage"] .chip', has_text="50/50").click(); a.wait(200)
+    pg.locator(".wiz .qk-foot button").click(); a.wait(500)
+    pg.locator(".sheet .btn.pri").last.click(); a.wait(600)
+    check(last(-47) and last(-47).get("half"), "« Plus d'options » perd le 50/50 : %s" % last(-47))
+    # échéance de virement
+    qk_open(a, "Échéance"); shot("echeance")
+    pg.locator(".wz .qk-top button", has_text="Type").click(); a.wait(400)
+    check(pg.locator(".wiz .qk-kinds").count() == 1, "« ‹ Type » ne revient pas au choix")
+    pg.locator(".wiz .qk-kinds button", has_text="Échéance").click(); a.wait(400)
+    pg.locator(".wz .wz-wide", has_text="Virement").click(); a.wait(300)
+    pg.fill("#sw-amt", "62")
+    pg.locator('.wz [aria-label="Depuis"]').get_by_role("button", name=a.js("return D.A().acc[arg].name;", c), exact=True).click()
+    pg.locator('.wz [aria-label="Vers"]').get_by_role("button", name=a.js("return D.A().acc[arg].name;", j), exact=True).click()
+    pick("#sw-cat", "Loisirs"); pick("#sw-cat2", "Courses")
+    pg.locator('.wz [aria-label="Partage"] .chip', has_text="Au prorata").click(); a.wait(200); shot("echeance-virement")
+    pg.locator(".wz .wgo").click(); a.wait(300)
+    pg.locator('.wz [aria-label="Quel jour"] .chip', has_text="le 15").click()
+    pg.locator(".wz .wgo").click(); a.wait(300)
+    pg.locator(".wz .wgo").click(); a.wait(600)
+    sc = last(-62, "sch")
+    check(sc and sc["splits"] == [{"to": j, "amount": -62, "cat": cats["Loisirs"], "cat2": cats["Courses"]}] and sc.get("prorata"), "échéance de virement : %s" % sc)
+    a.no_errors("type d'abord")
     a.close()
 
 
@@ -624,9 +711,10 @@ def capture_rattraper(br, url):
           ["put", {...D.S(), k: "set", id: "set_main", capMap: {"jeux du coin": {name: "Loto", cat}}}]]);""", [cp, cat])
         a.wait(300)
         n0 = a.js("return Object.keys(D.A().tx).length;")
-        qk_open(a)
+        qk_open(a, None)
         check(pg.locator(".wiz .qk-cap").count() == 1, "pas de « Rattraper plusieurs jours » dans le + vide")
         pg.screenshot(path=os.path.join(OUT, "capture-plus-%s.png" % ("sombre" if dark else "clair")), full_page=True)
+        pg.locator(".wiz .qk-kinds button", has_text="Dépense").click(); a.wait(300)
         qk_type(a, CAP_TXT)
         a.wait(400)
         check(pg.locator(".sheet .cap-row").count() == 7, "liste : %d lignes" % pg.locator(".sheet .cap-row").count())
@@ -650,7 +738,7 @@ def capture_rattraper(br, url):
         check(mem.get("fournil martin", {}).get("name") == "Fournil", "choix non retenu : %s" % mem)
         # v131 : collé à la main dans le cadre de « Rattraper plusieurs jours » (le bouton Coller peut être refusé par l'iPhone),
         # texte copié en colonnes comme chez Nicolas (libellés et jours, puis montants, avec des « > » entre), sans titre de débit
-        qk_open(a); pg.locator(".wiz .qk-cap").click(); a.wait(400)
+        qk_open(a, None); pg.locator(".wiz .qk-cap").click(); a.wait(400)
         check(pg.locator(".sheet .cap-paste").count() == 1, "pas de cadre pour coller")
         pg.screenshot(path=os.path.join(OUT, "capture-coller-%s.png" % ("sombre" if dark else "clair")), full_page=True)
         pg.locator(".sheet .qk-pst").click(); a.wait(300)
@@ -769,8 +857,8 @@ def saisie_texte_comprend(br, url):
     n0 = a.js("return Object.keys(D.A().tx).length;")
     qk_open(a)
     qk_type(a, "Halles test 40 en 50/50 sur le joint")
-    toks = [x.strip() for x in pg.locator(".wiz .qk-toks .qk-tok").all_inner_texts()]
-    check("50/50" in toks, "pastille 50/50 absente : %s" % toks)
+    on = pg.locator('.wiz [aria-label="Partage"] .chip.on').all_inner_texts()
+    check(on == ["50/50"], "partage 50/50 non compris : %s" % on)
     check(a.js("return Object.keys(D.A().tx).length;") == n0, "enregistré sans le bouton")
     pg.click(".wgo"); a.wait(700)
     t = a.js("return Object.values(D.A().tx).find(t => t.name === 'Halles test');")
@@ -1003,7 +1091,7 @@ def fusion_deux_cotes(br, url):
 
 @test
 def saisie_autre_date(br, url):
-    """Bouton + › « Autre date… » dans un autre mois : la date est gardée, même si l'iPhone ne signale pas le changement (champ modifié sans événement) ; pareil pour la 1re date d'une échéance (« Échéance », en bas du +, ouvre sa fiche avec ce qui est tapé)."""
+    """Bouton + › « Autre date… » dans un autre mois : la date est gardée, même si l'iPhone ne signale pas le changement (champ modifié sans événement) ; pareil pour la 1re date d'une échéance (« chaque mois » ouvre l'échéance avec ce qui est tapé)."""
     a = App(br, url)
     a.import_ic(FICTIF)
     pg = a.pg
@@ -1019,9 +1107,9 @@ def saisie_autre_date(br, url):
     check(t and t["date"] == "2026-10-05", "date enregistrée : %s" % (t and t["date"]))
     # échéance : 1re date choisie dans un autre mois, sans événement
     qk_open(a)
-    qk_type(a, "Abonnement test 9")
+    qk_type(a, "Abonnement test 9 chaque mois")
     qk_cat(a, "Divers")
-    pg.locator(".wiz .qk-mi", has_text="Échéance").click(); a.wait(500)
+    pg.click(".wgo"); a.wait(500)
     toks = [x.strip() for x in pg.locator(".wz-rc .qk-tok").all_inner_texts()]
     check("Abonnement test" in toks and "Divers" in toks, "échéance sans le libellé ou la catégorie tapés dans le + : %s" % toks)
     pg.locator('.wz-rc .qk-tok[data-k="date"]').click(); a.wait(300)
@@ -1051,7 +1139,7 @@ def pas_de_zoom_saisie(br, url):
     a.import_ic(FICTIF)
     pg = a.pg
     small = lambda sel: a.js("return [...document.querySelectorAll(arg)].filter(e => e.offsetParent && parseFloat(getComputedStyle(e).fontSize) < 16).map(e => (e.getAttribute('aria-label') || e.tagName) + ' ' + getComputedStyle(e).fontSize);", sel)
-    pg.click('[aria-label="Saisir"]'); a.wait(400)
+    qk_open(a)
     check(pg.locator('.wiz textarea').count() == 1, "champ de saisie par texte absent")
     check(not small(".wiz input, .wiz textarea, .wiz select"), "champs trop petits à l'ouverture du + : %s" % small(".wiz input, .wiz textarea, .wiz select"))
     qk_type(a, "Essai 12")
@@ -1801,19 +1889,19 @@ def sauvegarde_aller_retour(br, url):
 
 @test
 def saisie_echeance(br, url):
-    """Bouton + › « Échéance » (en bas) : la nouvelle échéance pas à pas (v99) reprend le montant et la catégorie tapés ; dépense de 15 €, catégorie Divers,
+    """Bouton + › type « Échéance » (v137) : la nouvelle échéance pas à pas (v99) ; dépense de 15 €, catégorie Divers,
     le 12 de chaque mois à partir de novembre, jusqu'au 12 janv. 2027 (fin refusée si avant la première fois)."""
     a = App(br, url)
     a.import_ic(FICTIF)
     pg = a.pg
     n0 = a.js("return Object.keys(D.A().sch).length;")
-    qk_open(a)
-    qk_type(a, "15")
-    qk_cat(a, "Divers")
-    pg.locator(".wiz .qk-mi", has_text="Échéance").click()
-    a.wait(500)
+    qk_open(a, "Échéance")
+    pg.locator(".wz .wz-wide", has_text="Dépense").click(); a.wait(300)
+    pg.fill("#sw-amt", "15")
+    pg.locator('.wz [aria-label="Catégorie"] button', has_text="Toutes").click(); a.wait(300)
+    pg.locator(".wz .fpgrid .catbtn", has_text="Divers").first.click(); a.wait(300)
     wz = pg.inner_text(".wz")
-    check("Nouvelle échéance" in wz and "C'est quoi ?" in wz and pg.input_value("#sw-amt") == "15" and "Divers" in pg.locator('.wz [aria-label="Catégorie"] .chip.on').inner_text(), "échéance sans la saisie du + : %s" % wz[:300])
+    check("Nouvelle échéance" in wz and "C'est quoi ?" in wz and "Divers" in pg.locator('.wz [aria-label="Catégorie"] .chip.on').inner_text(), "échéance sans la saisie du + : %s" % wz[:300])
     pg.locator(".wz .wgo", has_text="Continuer").click(); a.wait(400)
     pg.locator('.wz [aria-label="Quel jour"] .chip', has_text="Autre").click(); a.wait(150)
     pg.fill("#sw-day", "12"); a.wait(150)
@@ -3243,8 +3331,7 @@ def page_compte(br, url):
     liv = a.acc_id("Livret")
     a.js("D.NAV.push({v: 'acc', id: arg});", liv)
     a.wait(600)
-    pg.click('nav [aria-label="Saisir"]')
-    a.wait(500)
+    qk_open(a)
     qk_type(a, "Essai 5")
     on = pg.locator('.wiz .qk-tok[data-k="acc"]')
     nm = a.js("return D.A().acc[arg].name;", liv)

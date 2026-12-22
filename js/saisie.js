@@ -59,7 +59,8 @@ function qAccAliases() {
   }
   return out.sort((p, q) => q[0].length - p[0].length);
 }
-function parseOne(text, ctxAcc, sharedDate) {
+/* kind (v137) : le type choisi à l'ouverture. Revenu : jamais un virement ni une dépense ; Dépense : un virement seulement si « vers <compte> » est écrit. */
+function parseOne(text, ctxAcc, sharedDate, kind) {
   const t = today(); let s = " " + norm(text).replace(/['’]/g, " ").replace(/\b50\s*\/\s*50\b/g, " ").replace(/\b(moitie moitie|moitie|partage)\b/g, " ") + " ";
   const used = []; const cut = (m) => { s = s.replace(m, " ".repeat(m.length)); };
   let date = null, catX = null;
@@ -102,13 +103,13 @@ function parseOne(text, ctxAcc, sharedDate) {
   if (pick) { amount = Number(pick[1].replace(/[   ]/g, "") + (pick[2] ? "." + pick[2] : "")); cut(pick[0]); }
   // sens
   /* v96 : « 200 vers LDDS » est un virement, même sans le mot « virement » */
-  const isTr = (/\b(virement|vire|transfert|transfere|verse|mets?)\b/.test(raw) || found.some(f => f.vers && f.a.type !== "carte")) && (found.length >= 2 || found.some(f => f.a.id !== ctxAcc && (f.a.type !== "carte")));
-  const income = !isTr && /\b(rembourse|remboursement|recu|recois|touche|salaire|paie|vendu|vente|gagne|credit|rentree)\b/.test(raw) && !/\bje (lui |l )?rembourse\b/.test(raw);
+  const isTr = kind !== "income" && (kind !== "expense" || found.some(f => f.vers && f.a.type !== "carte")) && (/\b(virement|vire|transfert|transfere|verse|mets?)\b/.test(raw) || found.some(f => f.vers && f.a.type !== "carte")) && (found.length >= 2 || found.some(f => f.a.id !== ctxAcc && (f.a.type !== "carte")));
+  const income = kind === "income" || kind !== "expense" && !isTr && /\b(rembourse|remboursement|recu|recois|touche|salaire|paie|vendu|vente|gagne|credit|rentree)\b/.test(raw) && !/\bje (lui |l )?rembourse\b/.test(raw);
   let account = ctxAcc || mainAcc(), to = null;
   if (isTr) {
     const fr = found.find(f => f.from), tt = found.find(f => f.to && f !== fr);
     if (fr && tt) { account = fr.a.id; to = tt.a.id; }
-    else if (found.length >= 2) { account = (fr || found[0]).a.id; to = (tt || found.find(f => f.a.id !== account)).a.id; }
+    else if (found.length >= 2) { account = (fr || found.find(f => f !== tt)).a.id; to = (tt || found.find(f => f.a.id !== account)).a.id; }
     else if (fr) { account = fr.a.id; to = ctxAcc && ctxAcc !== fr.a.id ? ctxAcc : mainAcc(); }
     else { const o = found.find(f => f.a.id !== account); to = o ? o.a.id : null; }
     if (to === account) to = null;
@@ -135,7 +136,7 @@ function parseOne(text, ctxAcc, sharedDate) {
   if (!name) name = isTr ? "Virement vers " + (to ? accName(to) : "…") : catId ? catName(catId).charAt(0).toUpperCase() + catName(catId).slice(1) : "";
   if (A().acc[account]?.type === "carte" && !pay) pay = "cb";
   const half = /\b(50\s*\/\s*50|moitie|moitie moitie|a deux|partage)\b/.test(raw);
-  return {name: name.replace(/\b50\s*\/?\s*50\b/g, "").replace(/\s+/g, " ").trim(), amount, income, date: date || sharedDate || t, account, to, cat: catId, pay: pay || (isTr ? "virement" : "cb"), tr: isTr, half, accX: found.length > 0, fromX: isTr && found.some(f => f.from)};
+  return {name: name.replace(/\b50\s*\/?\s*50\b/g, "").replace(/\s+/g, " ").trim(), amount, income, date: date || sharedDate || t, account, to, cat: catId, pay: pay || (isTr ? "virement" : "cb"), tr: isTr, half, accX: found.length > 0, fromX: isTr && (found.some(f => f.from) || (found.length >= 2 && A().acc[account]?.type !== "carte"))};
 }
 function parseOps(text, ctxAcc) {
   const raw = String(text || "").trim(); if (!raw) return [];
@@ -159,10 +160,11 @@ function quickOne(line, ctx) {
   const t = today(), nl = norm(line).replace(/[’]/g, "'"), ok = id => id && qkOk(id) ? id : null;
   let d = null, bank = false;
   /* v98 : « retrait 50 vers Porte-monnaie » est une phrase à toi (un virement vers un de tes comptes), pas une notification de la banque */
-  if (QK_BANK.test(nl) && line.trim().length > 25) { const b = parseBankText(line)[0], p1 = b ? parseOne(line, ctx.acc || null, null) : null;
+  if (QK_BANK.test(nl) && line.trim().length > 25) { const b = parseBankText(line)[0], p1 = b ? parseOne(line, ctx.acc || null, null, ctx.kind) : null;
     if (b && !(p1.tr && p1.to)) { bank = true; d = {name: b.name || "", amount: Math.abs(b.amount), income: b.amount > 0, date: b.date, account: b.account, accX: !!b.account, to: null, cat: null, tr: false, half: false, pay: b.amount > 0 ? "virement" : "cb"}; } }
-  if (!d) d = parseOne(line, ctx.acc || null, null);
-  if (!bank && /(^|\s)\+\s?\d/.test(line)) d.income = !d.tr;
+  if (!d) d = parseOne(line, ctx.acc || null, null, ctx.kind);
+  if (bank && ctx.kind) d.income = ctx.kind === "income";
+  if (!bank && !ctx.kind && /(^|\s)\+\s?\d/.test(line)) d.income = !d.tr;
   const freq = !bank && QK_FREQ.test(nl) ? qFreq(line) : null;
   /* « le 28 » sans mois, pour une dépense passée : le 28 du mois dernier si le 28 de ce mois est encore à venir */
   if (!freq && !bank && d.date > addDays(t, 2) && /\ble\s+(\d{1,2}|1er)\b/.test(nl) && !new RegExp(`\\b(${QMOIS.join("|")}|demain|prochain)`).test(nl) && !/\d{1,2}[\/.\-]\d{1,2}/.test(nl)) {
@@ -177,9 +179,9 @@ function quickOne(line, ctx) {
   const last = nm ? qkLast(nm) : null;
   let name = (last && !isTransfer(last) ? last.name : nm || "").trim();
   if (!last && name && name === name.toUpperCase() && /[A-Z]{3}/.test(name)) name = name.charAt(0) + name.slice(1).toLowerCase();
-  /* compte : celui écrit, sinon l'habitude touchée, la page ouverte, le compte habituel de ce libellé, le premier compte */
-  const fb = ok(ctx.hint) || ok(ctx.acc) || ok(last && last.account) || ctx.def;
-  const accFrom = d.accX ? "" : ok(ctx.hint) ? "habituelle" : ok(ctx.acc) ? "cette page" : ok(last && last.account) ? "habituelle" : "";
+  /* compte : celui écrit, sinon la page ouverte, le compte habituel de ce libellé, le premier compte */
+  const fb = ok(ctx.acc) || ok(last && last.account) || ctx.def;
+  const accFrom = d.accX ? "" : ok(ctx.acc) ? "cette page" : ok(last && last.account) ? "habituelle" : "";
   let account = d.accX && (!d.tr || d.fromX) ? d.account : fb, to = d.tr ? d.to : null;
   if (d.tr && !d.fromX && account === to) account = accList().find(a => qkOk(a.id) && a.id !== to && a.type !== "carte")?.id || account;
   let cat = d.tr ? null : d.cat;
@@ -275,7 +277,7 @@ function quickParse(text, ctx) {
   const raw = String(text || ""); if (!raw.trim()) return [];
   const lines = []; let off = 0; for (const l of raw.split("\n")) { lines.push({l, off}); off += l.length + 1; }
   const withAmt = lines.filter(x => /\d/.test(x.l) && x.l.replace(/\b\d{1,2}[\/.\-]\d{1,2}(?:[\/.\-]\d{2,4})?\b/g, "").match(/\d/));
-  if (withAmt.length >= 2 && !QK_BANK.test(norm(raw))) return withAmt.map(x => { const o = quickOne(x.l, ctx); o.spans = o.spans.map(p => ({...p, s: p.s + x.off, e: p.e + x.off})); return o; });
+  if (withAmt.length >= 2 && !QK_BANK.test(norm(raw))) return withAmt.map(x => { const o = quickOne(x.l, /(^|\s)\+\s?\d/.test(x.l) ? {...ctx, kind: "income"} : ctx); o.spans = o.spans.map(p => ({...p, s: p.s + x.off, e: p.e + x.off})); return o; });
   return [quickOne(raw.replace(/\n/g, " "), ctx)];
 }
 const draftTx = d => {
@@ -333,54 +335,105 @@ const qkCats = inc => memo("qkc" + (inc ? 1 : 0), () => { const r = {}, y = {}, 
     for (const s of t.splits || []) { const c = s.cat && cat(s.cat); if (!c || s.hf) continue; const k = c.parent && budKids(c.parent).length ? c.parent : c.id;
       y[k] = (y[k] || 0) + 1; if (t.date >= d0) r[k] = (r[k] || 0) + 1; } }
   return Object.keys(y).sort((a, b) => (r[b] || 0) - (r[a] || 0) || y[b] - y[a]); });
-const qkHabits = mode => memo("qkh" + mode, () => { const m = {}, d0 = addDays(today(), -120), t0 = today();
-  for (const t of Object.values(A().tx)) { const k = norm(t.name || "").trim(); if (!k || t.kind || t.h50 || t.date < d0 || t.date > t0 || t.st === "annulee") continue;
-    const tr = isTransfer(t); if (mode === "transfer" ? !tr : tr || (mode === "income" ? t.amount <= 0 : t.amount >= 0)) continue;
-    const e = m[k] || (m[k] = {n: 0, t}); e.n++; if (t.date >= e.t.date) e.t = t; }
-  return Object.values(m).filter(e => e.n >= 2).sort((a, b) => b.n - a.n || b.t.date.localeCompare(a.t.date)).map(e => e.t); });
 const QK_INC = /salaire|pension|allocation|\bcaf\b|rembourse|prime|revenu|dividende|sasu/;
 const QK_T = {expense: ["Dépense", "Nouvelle dépense", "peach"], income: ["Revenu", "Nouveau revenu", "mint"], transfer: ["Virement", "Nouveau virement", "sky"]};
 /* v96 (maquette A « Écris, c'est tout ») : un grand champ où l'on écrit comme on parle ; les mots compris s'y colorent ;
    dessous, ce que Pécule a compris en pastilles de couleur, chacune se touche pour la changer ; Enregistrer ; « Plus d'options » et
-   Échéance / Budget / Compte en petit. À l'ouverture : « Encore une fois ? », 4 habitudes en couleur. Rien n'est enregistré sans le bouton. */
+   v137 (maquette « le type d'abord ») : à l'ouverture, le type (Dépense, Revenu, Virement, Échéance) ; « ‹ Type » y revient, le texte est gardé.
+   Rien n'est enregistré sans le bouton. */
 const QK_KC = {amt: "peach", name: "butter", cat: "mint", acc: "sky", date: "lilac", extra: "rose"};
 const qkDateLbl = (d, t) => d === t ? "Aujourd'hui" : d === addDays(t, -1) ? "Hier, " + dayLabel(d) : d === addDays(t, 1) ? "Demain, " + dayLabel(d) : capF(dayLabel(d)) + (d.slice(0, 4) !== t.slice(0, 4) ? " " + d.slice(0, 4) : "");
 const qkFreqLbl = f => !f ? "" : f.u === "m" ? (f.n === 1 ? "Chaque mois" : f.n === 3 ? "Chaque trimestre" : f.n === 6 ? "Chaque semestre" : `Tous les ${f.n} mois`) : f.u === "y" ? "Chaque année" : f.u === "w" ? (f.n === 1 ? "Chaque semaine" : `Toutes les ${f.n} semaines`) : "Chaque jour";
-/* habitudes de l'ouverture : les libellés les plus fréquents, dépenses, revenus et virements mêlés */
-const qkTop = () => memo("qktop", () => { const l = [...qkHabits("expense"), ...qkHabits("income"), ...qkHabits("transfer")], n = {}, d0 = addDays(today(), -120);
-  for (const t of Object.values(A().tx)) if (!t.kind && t.date >= d0 && t.st !== "annulee") { const k = norm(t.name || "").trim(); n[k] = (n[k] || 0) + 1; }
-  const seen = new Set(); return l.sort((a, b) => (n[norm(b.name).trim()] || 0) - (n[norm(a.name).trim()] || 0) || b.date.localeCompare(a.date))
-    .filter(h => { const k = norm(h.name).trim(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 4); });
-const QK_TILE = ["sky", "mint", "butter", "lilac"];
+/* v137 : le type choisi à l'ouverture du + */
+const QK_KINDS = [["expense", "Dépense", "Un achat, une facture", "up", "peach"], ["income", "Revenu", "Un salaire, un remboursement", "down", "mint"], ["transfer", "Virement", "Entre deux de tes comptes", "swap", "sky"], ["sch", "Échéance", "Ce qui revient : loyer, abonnement", "repeat", "lilac"]];
+/* une catégorie facultative (virements) : en pointillés tant qu'elle n'est pas choisie */
+function QkCat({id, v, set, label}) {
+  const [open, setOpen] = useState(false);
+  return html`<div class="qk-cw"><button type="button" id=${id} class=${"qk-cr p-mint" + (v ? "" : " miss")} aria-label=${label + " : " + (v ? catName(v) : "aucune")} aria-expanded=${open ? "true" : "false"} onClick=${() => setOpen(!open)}>
+      <span class="qk-cl">${v ? "Catégorie" : "Catégorie ?"}</span><span class="qk-cv">${v ? html`<${CatGlyph} id=${v} box=${26} s=${14} />${catName(v)}` : "facultatif"}<${Ic} n="chev" s=${14} w=${2.4} /></span></button>
+    ${open && html`<div class="fpgrid"><${CatGrid} v=${v} income=${false} onPick=${x => { set(x); setOpen(false); }} />${v && html`<button type="button" class="link" style="align-self:flex-start;margin-top:8px" onClick=${() => { set(null); setOpen(false); }}>Retirer la catégorie</button>`}</div>`}</div>`;
+}
+/* « Partage » (v137) : seulement si le compte joint ou une de ses cartes est concerné ; rien n'est coché d'avance */
+const shOpts = (account, to, tr) => { const l = []; if (!tr && isJointAcc(account)) l.push(["half", "50/50"]); if (prSchOk(account, tr ? to : null)) l.push(["pr", "Au prorata"]); return l; };
+function QkShare({account, to, tr, inc, v, set, date, hc, setHc, cat: c}) {
+  const o = shOpts(account, to, tr); if (!o.length) return null;
+  const cur = o.some(x => x[0] === v) ? v : "no", who = (PR()?.name || "").trim() || "l'autre personne";
+  return html`<div class="qk-sec qk-share"><${WzSec} t="Partage"><${WzChips} fam="rose" label="Partage" v=${cur} set=${x => set(x === "no" ? null : x)} opts=${[["no", "Aucun"], ...o]} />
+    ${cur === "half" && html`<p class="wz-help">${inc ? "Chaque moitié vient en moins dans le" : "Chaque moitié s'ajoute au"} 50/50 du ${dayShort1(halfDate(ym(date))).replace(/\.$/, "")}.</p><${HalfCatPick} inc=${inc} hc=${hc} set=${setHc} parts=${[{i: 0, cat: c || null}]} />`}
+    ${cur === "pr" && html`<p class="wz-help">Compté une fois, partagé avec ${who} selon vos salaires.</p>`}</${WzSec}></div>`;
+}
+const shOf = (sh, d) => { const k = shOpts(d.account, d.to, d.tr).some(x => x[0] === sh) ? sh : null; return k === "half" ? {half: true} : k === "pr" ? {prorata: true} : {}; };
+/* ouverture du + : le type d'abord */
+function QkStart({pick, close}) {
+  const to = p => () => { close(); setTimeout(() => SHEET.open(p), 40); };
+  return html`<div class="wiz" role="dialog" aria-modal="true" aria-label="Nouvelle opération"><div class="wiz-in qk">
+    <div class="qk-top"><button type="button" class="link" onClick=${close}>Annuler</button><h2 class="qk-t">Nouvelle opération</h2><span class="qk-sp"></span></div>
+    <h3 class="wiz-q">Qu'est-ce que tu ajoutes ?</h3>
+    <div class="qk-kinds" role="group" aria-label="Type d'opération">${QK_KINDS.map(([k, l, d, ic, fm]) => html`<button type="button" class=${"wz-wide p-" + fm} data-k=${k} onClick=${() => pick(k)}><span class="qk-hi"><${Ic} n=${ic} s=${22} /></span><span><b>${l}</b><span class="s">${d}</span></span></button>`)}</div>
+    <button type="button" class="qk-cap" onClick=${to({type: "capture", text: ""})}><${Ic} n="import" s=${17} /><span><b>Rattraper plusieurs jours</b><span>avec une capture de ta banque</span></span><span class="qk-cap-c">›</span></button>
+    <div class="qk-new"><button type="button" class="link" onClick=${to({type: "bdg"})}>Nouveau budget</button><button type="button" class="link" onClick=${to({type: "acc"})}>Nouveau compte</button></div>
+  </div></div>`;
+}
+/* un virement : montant, depuis, vers, une catégorie facultative de chaque côté, quand */
+function QkTransfer({acc, back, close}) {
+  const t = today(), accs = accList().filter(a => qkOk(a.id) && a.type !== "carte"), dRef = useRef(null);
+  const [f, setF] = useState(() => ({amt: "", from: accs.some(a => a.id === acc) ? acc : accs[0]?.id || "", to: "", cat: null, cat2: null, date: t, oth: false, sh: null}));
+  const set = p => setF(x => ({...x, ...p})), n = calc(f.amt || "0"), ok = n > 0 && !isNaN(n) && f.from && f.to && f.to !== f.from;
+  const chips = (label, v, s, ex) => html`<${WzChips} fam="sky" label=${label} v=${v} set=${s} opts=${accs.filter(a => a.id !== ex).map(a => [a.id, a.name, accGlyph(a)])} />`;
+  const draft = () => { const date = (f.oth && dRef.current?.value) || f.date, v = n > 0 ? -r2(n) : 0;
+    return {account: f.from, date, name: f.to ? "Virement vers " + accName(f.to) : "", amount: v, pay: "virement", splits: [{to: f.to, amount: v, ...(f.cat ? {cat: f.cat} : {}), ...(f.cat2 ? {cat2: f.cat2} : {})}], ...shOf(f.sh, {account: f.from, to: f.to, tr: true})}; };
+  const more = () => { const tx = draft(); close(); setTimeout(() => SHEET.open({type: "op", kind: "tx", acc: f.from, preset: {mode: "transfer", tx}}), 40); };
+  const save = () => { if (!ok) return; const d = draft(), [[, x]] = saveItem("tx", {account: d.account, date: d.date, name: d.name, amount: n, tr: true, to: f.to, pay: "virement"});
+    Store.put({...x, splits: d.splits, ...(d.prorata ? {prorata: true} : {})}); close(); toast("Virement enregistré"); };
+  return html`<div class="wiz" role="dialog" aria-modal="true" aria-label="Nouveau virement"><div class="wiz-in qk">
+    <div class="qk-top"><button type="button" class="link" onClick=${back}>‹ Type</button><h2 class="qk-t">Nouveau virement</h2><span class="qk-sp"></span></div>
+    <${WzAmt} id="qt-amt" fam="sky" label="Montant" sub=${/[+*/]|.-/.test(f.amt) && n > 0 ? "= " + fmt(n) : "un calcul marche : 40 + 2,10"} v=${f.amt} set=${x => set({amt: x})} />
+    ${accs.length < 2 && html`<p class="wz-help">Il faut au moins deux comptes pour un virement.</p>`}
+    <${WzSec} t="Depuis">${chips("Depuis", f.from, x => set({from: x, ...(x === f.to ? {to: ""} : {})}))}<${QkCat} id="qt-cat" label="Catégorie au départ" v=${f.cat} set=${x => set({cat: x})} /></${WzSec}>
+    <${WzSec} t="Vers">${chips("Vers", f.to, x => set({to: x}), f.from)}<${QkCat} id="qt-cat2" label="Catégorie à l'arrivée" v=${f.cat2} set=${x => set({cat2: x})} /></${WzSec}>
+    <${WzSec} t="Quand ?"><${WzChips} fam="lilac" label="Date" v=${f.oth ? "o" : f.date} set=${x => x === "o" ? set({oth: true}) : set({oth: false, date: x})} opts=${[[t, "Aujourd'hui"], [addDays(t, 1), "Demain"], ["o", "Autre date…"]]} />
+      ${f.oth && html`<input type="date" ref=${dRef} class="qk-in" aria-label="Autre date" value=${f.date} onInput=${e => e.target.value && set({date: e.target.value})} onChange=${e => e.target.value && set({date: e.target.value})} />`}</${WzSec}>
+    <${QkShare} account=${f.from} to=${f.to} tr=${true} v=${f.sh} set=${x => set({sh: x})} date=${f.date} />
+    <button type="button" class="wgo" disabled=${!ok} onClick=${save}>Enregistrer${n > 0 ? html`<span class="wgo-s">${fmt(n)}</span>` : ""}</button>
+    <div class="qk-foot"><button type="button" class="link" onClick=${more}>Plus d'options ›</button></div>
+  </div></div>`;
+}
+/* le + : le type, puis sa saisie */
 function QuickSheet({acc, close}) {
+  const [kind, setKind] = useState(null), keep = useRef("");
+  const pick = k => { if (k === "sch") { close(); setTimeout(() => SHEET.open({type: "op", kind: "sch", acc, quick: true}), 40); } else setKind(k); };
+  const back = () => setKind(null);
+  if (!kind) return html`<${QkStart} pick=${pick} close=${close} />`;
+  return kind === "transfer" ? html`<${QkTransfer} acc=${acc} back=${back} close=${close} />` : html`<${QkText} key=${kind} kind=${kind} keep=${keep} acc=${acc} back=${back} close=${close} />`;
+}
+/* une dépense ou un revenu : le texte */
+function QkText({kind, keep, acc, back, close}) {
   const t = today();
   const accOrd = accList().filter(x => qkOk(x.id)).map(x => x.id);
   const defAcc = () => accOrd[0] || mainAcc() || accList()[0]?.id;
-  const [txt, setTxt] = useState(""), [ov, setOv] = useState({}), [ed, setEd] = useState(null), [hint, setHint] = useState(null), [allC, setAllC] = useState(false), [oth, setOth] = useState(false), [pos, setPos] = useState(null);
+  const [txt, setTxt] = useState(keep.current), [ov, setOv] = useState({}), [ed, setEd] = useState(null), [allC, setAllC] = useState(false), [oth, setOth] = useState(false), [pos, setPos] = useState(null);
   const taRef = useRef(null), dRef = useRef(null);
-  const ctx = {acc: acc && qkOk(acc) ? acc : null, def: defAcc(), hint};
+  const ctx = {acc: acc && qkOk(acc) ? acc : null, def: defAcc(), kind};
   const ops = quickParse(txt, ctx), multi = ops.length > 1, has = !!txt.trim();
-  const b = ops[0] || {mode: "expense", amount: 0, name: "", cat: null, account: ctx.acc || ctx.def, to: null, date: t, half: false, freq: null, spans: []};
+  const b = ops[0] || {mode: kind, amount: 0, name: "", cat: null, account: ctx.acc || ctx.def, to: null, date: t, half: false, freq: null, spans: []};
   const w = {...b, ...ov}, mode = w.mode, inc = mode === "income", isTr = mode === "transfer";
   const n = ov.amt != null ? calc(ov.amt) : b.amount, ok = n > 0 && !isNaN(n);
-  const to = isTr && w.to !== w.account ? w.to : null, halfOk = w.half && !isTr && isJointAcc(w.account);
+  const to = isTr && w.to !== w.account ? w.to : null, sh = ov.sh !== undefined ? ov.sh : b.half ? "half" : null, halfOk = sh === "half" && !isTr && isJointAcc(w.account);
   const set = p => setOv(o => ({...o, ...p}));
   useEffect(() => { const el = taRef.current; if (el) { el.style.height = "auto"; el.style.height = Math.max(el.scrollHeight, 84) + "px"; } }, [txt]);
   /* v130 : une liste d'opérations copiée d'une capture (libellé, montant, jour sur sa ligne) ouvre la liste à vérifier */
   const capRef = useRef(false);
   const toCap = v => { if (capRef.current || typeof parseCapture !== "function" || !capReady(v)) return false;
     capRef.current = true; close(); setTimeout(() => SHEET.open({type: "capture", text: v}), 40); return true; };
-  const onTxt = v => { setTxt(v); if (v.length > txt.length + 20 && toCap(v)) return; if (!v.trim()) { setOv({}); setEd(null); setHint(null); setAllC(false); setOth(false); } };
+  const onTxt = v => { setTxt(v); keep.current = v; if (v.length > txt.length + 20 && toCap(v)) return; if (!v.trim()) { setOv({}); setEd(null); setAllC(false); setOth(false); } };
   const caret = e => setPos(e.target.selectionStart);
   /* v97 : la barre de propositions ; un toucher écrit le mot dans le champ, le clavier reste ouvert */
   const sg = qkSuggest(txt, pos == null || pos > txt.length ? txt.length : pos, multi ? null : ops[0], has && !multi);
   const useSg = x => { const el = taRef.current;
     if (x.k === "other") { setEd("date"); setOth(true); return; }
     const rest = txt.slice(x.e).replace(/^\s+/, ""), v = txt.slice(0, x.s) + x.ins + " " + rest, np = x.s + x.ins.length + 1;
-    setTxt(v); setPos(np); if (el) { el.focus(); setTimeout(() => { try { el.setSelectionRange(np, np); } catch {} }, 0); } };
+    setTxt(v); keep.current = v; setPos(np); if (el) { el.focus(); setTimeout(() => { try { el.setSelectionRange(np, np); } catch {} }, 0); } };
   const paste = async () => { try { const v = await navigator.clipboard.readText(); if (v) { onTxt(v); return; } } catch {} toast("Colle le texte avec un appui long dans le champ"); };
-  /* v97 : une habitude touchée écrit seulement son nom (le montant se tape) et choisit son compte */
-  const pickH = h => { onTxt(""); setTimeout(() => { setTxt(h.name + " "); setPos(null); setHint(qkOk(h.account) ? h.account : null); const el = taRef.current; if (el) { el.focus(); try { el.setSelectionRange(9999, 9999); } catch {} } }, 0); };
   /* texte coloré, derrière le champ : mêmes polices, mêmes retours à la ligne */
   const hl = (() => { const sp = ops.flatMap(o => o.spans), out = []; let i = 0;
     for (const p of sp) { if (p.s < i) continue; out.push(txt.slice(i, p.s)); out.push(html`<mark class=${"p-" + QK_KC[p.k]}>${txt.slice(p.s, p.e)}</mark>`); i = p.e; }
@@ -392,7 +445,7 @@ function QuickSheet({acc, close}) {
     cat: o.mode === "transfer" ? null : o.cat, pay: o.mode !== "expense" ? "virement" : "cb", date: o.date, half: !!o.half});
   const cur = () => dOf({...w, amount: n, to, name: (w.name || "").trim() || autoName(), date: curDate()});
   const signed = r2(inc ? n : isTr ? -n : -n);
-  const draft = d => ({account: d.account, date: d.date, name: d.name, amount: ok ? (d.income ? n : -n) : 0, splits: [d.tr ? {to: d.to, amount: ok ? -n : 0} : {cat: d.cat, amount: ok ? (d.income ? n : -n) : 0}]});
+  const draft = d => ({account: d.account, date: d.date, name: d.name, amount: ok ? (d.income ? n : -n) : 0, splits: [d.tr ? {to: d.to, amount: ok ? -n : 0} : {cat: d.cat, amount: ok ? (d.income ? n : -n) : 0}], ...shOf(sh, d), ...(halfOk && ov.hc ? {halfCat: ov.hc} : {})});
   const more = () => { const d = cur(); close(); setTimeout(() => SHEET.open({type: "op", kind: "tx", acc: d.account, preset: {mode, tx: draft(d)}}), 40); };
   /* v99 : la nouvelle échéance pas à pas s'ouvre avec ce qui est écrit (rien d'écrit : à l'étape 1) ; « le 12 » déjà passé ce mois-ci → le 12 du mois suivant */
   const ech = () => { const d = cur(), fq = w.freq || {n: 1, u: "m"}; let next = d.date; if (next < t) { const an = Number(next.slice(8)); let g = 0; while (next < t && g++ < 400) next = step(next, fq, an); }
@@ -404,7 +457,7 @@ function QuickSheet({acc, close}) {
       Store.bulk(l.map(o => ["put", saveOne(dOf(o))])); close(); toast(nWord(l.length, "opération") + " enregistrée" + (l.length > 1 ? "s" : "")); return; }
     if (!ok) return; if (isTr && !to) return toast("Choisis le compte qui reçoit le virement");
     if (w.freq) return ech();
-    Store.put(saveOne({...cur(), half: halfOk})); close(); toast(QK_T[mode][0] + (mode === "expense" ? " enregistrée" : " enregistré"));
+    const d = cur(), k = shOf(sh, d); Store.put({...saveOne({...d, half: !!k.half}), ...(k.prorata ? {prorata: true} : {}), ...(k.half && ov.hc && Object.values(ov.hc).some(x => Object.keys(x || {}).length) ? {halfCat: ov.hc} : {})}); close(); toast(QK_T[mode][0] + (mode === "expense" ? " enregistrée" : " enregistré"));
   };
   /* pastilles : ce que Pécule a compris ; une pastille en pointillés = à choisir */
   const tok = (k, fam, label, icon, miss, onClick) => html`<button type="button" class=${"qk-tok p-" + fam + (miss ? " miss" : "") + (ed === k ? " on" : "")} data-k=${k} aria-expanded=${onClick ? null : ed === k ? "true" : "false"}
@@ -416,7 +469,7 @@ function QuickSheet({acc, close}) {
     tok("acc", "sky", accName(w.account), html`<${Ic} n=${accIc(w.account)} s=${15} />`, false),
     isTr && tok("to", "sky", to ? "vers " + accName(to) : "Vers quel compte ?", html`<${Ic} n="swap" s=${15} />`, !to),
     tok("date", "lilac", (w.freq ? "" : "") + qkDateLbl(w.date, t), html`<${Ic} n="cal" s=${15} />`, false),
-    w.half && !isTr && tok("half", "rose", halfOk ? "50/50" : "50/50 : seulement sur le compte joint", html`<${Ic} n="users" s=${15} />`, !halfOk, () => set({half: false})),
+    sh === "half" && !halfOk && !isTr && tok("half", "rose", "50/50 : seulement sur le compte joint", html`<${Ic} n="users" s=${15} />`, true, () => set({sh: null})),
     w.freq && tok("freq", "lilac", qkFreqLbl(w.freq) + " · échéance", html`<${Ic} n="repeat" s=${15} />`, false, () => set({freq: null}))] : [];
   /* la pastille ouverte : de quoi la changer */
   const catChips = (() => { let l = qkCats(inc).filter(id => cat(id)); if (l.length < 5) l = [...l, ...cats().filter(c => !c.parent && !l.includes(c.id)).map(c => c.id)]; l = l.slice(0, 5);
@@ -425,8 +478,7 @@ function QuickSheet({acc, close}) {
   const done = p => { set(p); setEd(null); setAllC(false); };
   const kidsOf = !isTr && w.cat ? cat(w.cat)?.parent || w.cat : null, ks = kidsOf ? budKids(kidsOf) : [];
   const edPanel = ed && has && !multi && html`<div class="qk-ed">
-    ${ed === "amt" && html`<div class="qk-row" role="group" aria-label="Type d'opération">${Object.entries(QK_T).map(([k, x]) => chip(mode === k, x[0], () => set({mode: k})))}</div>
-      <div class=${"qk-amt p-" + QK_T[mode][2]}><span class="qk-al"><label for="qk-amt">Montant</label><span>${ov.amt != null && /[+*/]|.-/.test(ov.amt) && ok ? "= " + fmt(n) : "un calcul marche : 40 + 2,10"}</span></span>
+    ${ed === "amt" && html`<div class=${"qk-amt p-" + QK_T[mode][2]}><span class="qk-al"><label for="qk-amt">Montant</label><span>${ov.amt != null && /[+*/]|.-/.test(ov.amt) && ok ? "= " + fmt(n) : "un calcul marche : 40 + 2,10"}</span></span>
         <input id="qk-amt" inputmode="decimal" placeholder="0,00" value=${ov.amt ?? (b.amount ? amtStr(b.amount) : "")} onInput=${e => set({amt: e.target.value})} aria-label="Montant en euros" autocomplete="off" /><span class="qk-eur" aria-hidden="true">€</span></div>`}
     ${ed === "name" && html`<input id="qk-name" class="qk-in" aria-label=${inc ? "De qui" : "Chez qui"} value=${w.name || ""} onInput=${e => set({name: e.target.value})} placeholder=${inc ? "Salaire, remboursement…" : "Monoprix, boulangerie…"} autocomplete="off" />`}
     ${ed === "cat" && html`<div class="qk-h"><span>${inc ? "D'où vient cet argent ?" : "Pour quoi ?"}</span><button type="button" class="link" aria-expanded=${allC ? "true" : "false"} onClick=${() => setAllC(!allC)}>${allC ? "Fermer" : "Toutes ›"}</button></div>
@@ -444,24 +496,19 @@ function QuickSheet({acc, close}) {
   </div>`;
   const nOk = multi ? ops.filter(o => o.amount > 0).length : 0;
   const goOff = multi ? !nOk : !ok || (isTr && !to);
-  const title = !has ? "Nouvelle opération" : multi ? nWord(ops.length, "opération") : QK_T[mode][1];
-  const habs = !has ? qkTop() : [];
+  const title = multi ? nWord(ops.length, "opération") : QK_T[mode][1];
   return html`<div class="wiz" role="dialog" aria-modal="true" aria-label=${title}><div class="wiz-in qk">
-    <div class="qk-top"><button type="button" class="link" onClick=${close}>Annuler</button><h2 class="qk-t">${title}</h2><span class="qk-sp"></span></div>
+    <div class="qk-top"><button type="button" class="link" onClick=${back}>‹ Type</button><h2 class="qk-t">${title}</h2><span class="qk-sp"></span></div>
     <div class="qk-txt">
       <div class="qk-tw"><div class="qk-hl" aria-hidden="true">${hl}</div>
-        <textarea ref=${taRef} rows="2" class="big-in" aria-label="Écris ou colle une opération" value=${txt} onInput=${e => { onTxt(e.target.value); caret(e); }} onKeyUp=${caret} onClick=${caret} onSelect=${caret} placeholder="Intermarché 13,60 hier" autocomplete="off" autocapitalize="sentences"></textarea></div>
+        <textarea ref=${taRef} rows="2" class="big-in" aria-label="Écris ou colle une opération" value=${txt} onInput=${e => { onTxt(e.target.value); caret(e); }} onKeyUp=${caret} onClick=${caret} onSelect=${caret} placeholder=${kind === "income" ? "Remboursement 25 hier" : "Intermarché 13,60 hier"} autocomplete="off" autocapitalize="sentences"></textarea></div>
       ${sg ? html`<div class="qk-sgb"><span class="qk-sgl">${sg.l}</span><div class="qk-line" key=${sg.l} aria-label="Propositions">${sg.items.map(x => html`<button type="button" class=${"qk-sg" + (x.k === "other" ? "" : " p-" + QK_KC[x.k])} onMouseDown=${e => e.preventDefault()} onClick=${() => useSg(x)}>
           ${x.k === "name" || x.k === "cat" ? (x.cat ? html`<${CatGlyph} id=${x.cat} box=${22} s=${13} />` : html`<${Ic} n="tag" s=${15} />`) : html`<${Ic} n=${x.ic || "tag"} s=${15} />`}<span>${x.t}</span>${x.sub && html`<span class="qk-sgs">${x.sub}</span>`}</button>`)}</div></div>`
       : html`<div class="qk-tf"><span>${!has ? "Écris comme tu parles, ou colle une notification de ta banque" : !multi && !ok ? "Tape le montant, par exemple 12,50" : "Écris comme tu parles : où, combien, quand, avec quelle carte"}</span>
         <button type="button" class="qk-pst" onClick=${paste}><${Ic} n="copy" s=${15} />Coller</button></div>`}</div>
-    ${!has && habs.length > 0 && html`<div class="qk-sec"><div class="qk-h"><span>Encore une fois ?</span><span>tu taperas le montant</span></div>
-      <div class="qk-habs" aria-label="Habitudes">${habs.map((h, i) => { const tr = isTransfer(h), c = !tr && h.splits?.length === 1 ? h.splits[0].cat : null;
-        return html`<button type="button" class=${"qk-hab p-" + QK_TILE[i % 4]} onClick=${() => pickH(h)}><span class="qk-hi">${tr ? html`<${Ic} n="swap" s=${19} />` : c ? html`<${IcSvg} k=${catIc(c)} s=${19} />` : html`<${Ic} n="tag" s=${19} />`}</span>
-          <span class="qk-hn"><b>${h.name}</b><span>${tr ? "Virement" : c ? catName(c) : h.amount > 0 ? "Revenu" : "Dépense"}</span></span></button>`; })}</div></div>`}
-    ${!has && html`<button type="button" class="qk-cap" onClick=${() => { close(); setTimeout(() => SHEET.open({type: "capture", text: ""}), 40); }}><${Ic} n="import" s=${17} /><span><b>Rattraper plusieurs jours</b><span>avec une capture de ta banque</span></span><span class="qk-cap-c">›</span></button>`}
     ${has && !multi && (ok || ov.amt != null || ed) && html`<div class="qk-sec"><div class="qk-h"><span>Pécule a compris</span><span>touche pour changer</span></div>
       <div class="qk-toks" aria-label="Pécule a compris">${toks.filter(Boolean)}</div>${edPanel}
+      ${!w.freq && html`<${QkShare} account=${w.account} to=${to} tr=${isTr} inc=${inc} v=${sh} set=${x => set({sh: x})} date=${w.date} hc=${ov.hc || {}} setHc=${x => set({hc: x})} cat=${w.cat} />`}
       <div class="qk-note">Rien n'est enregistré tant que tu n'as pas touché ${w.freq ? "« Préparer l'échéance »" : "Enregistrer"}.</div></div>`}
     ${multi && html`<div class="qk-sec"><div class="qk-h"><span>Une ligne = une opération</span><button type="button" class="link" onClick=${() => { const ds = ops.map(o => ({...dOf(o), accX: true})); close(); setTimeout(() => SHEET.open({type: "drafts", drafts: ds}), 40); }}>Vérifier ›</button></div>
       <div class="qk-multi">${ops.map(o => html`<div class="qk-mr"><span class="qk-toks sm">
@@ -471,8 +518,7 @@ function QuickSheet({acc, close}) {
         <span class="qk-tok p-sky">${accName(o.account)}${o.mode === "transfer" && o.to ? " → " + accName(o.to) : ""}</span>
         <span class="qk-tok p-lilac">${qkDateLbl(o.date, t)}</span></span></div>`)}</div></div>`}
     <button type="button" class="wgo" disabled=${goOff} onClick=${save}>${multi ? (nOk > 1 ? "Enregistrer les " + nOk : "Enregistrer") : w.freq && ok ? "Préparer l'échéance" : "Enregistrer"}${!multi && ok && !w.freq ? html`<span class="wgo-s">${isTr ? "" : inc ? "+" : "−"}${fmt(n)}</span>` : ""}</button>
-    <div class="qk-foot"><button type="button" class="link" onClick=${more}>Plus d'options ›</button>
-      <span class="qk-more">${[["Échéance", "repeat", "lilac", ech], ["Budget", "target", "rose", () => { close(); setTimeout(() => SHEET.open({type: "bdg"}), 40); }], ["Compte", "wallet", "butter", () => { close(); setTimeout(() => SHEET.open({type: "acc"}), 40); }]].map(([l, i, p, f]) => html`<button type="button" class=${"qk-mi p-" + p} onClick=${f}><span><${Ic} n=${i} s=${18} /></span>${l}</button>`)}</span></div>
+    <div class="qk-foot"><button type="button" class="link" onClick=${more}>Plus d'options ›</button></div>
   </div></div>`;
 }
 function DraftsSheet({drafts, close}) {

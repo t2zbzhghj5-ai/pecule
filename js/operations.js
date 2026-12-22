@@ -804,14 +804,14 @@ const schCats = inc => memo("schc" + (inc ? 1 : 0), () => { const n = {};
   for (const s of Object.values(A().sch)) { if (inc ? s.amount <= 0 : s.amount >= 0) continue; for (const p of s.splits || []) if (!p.to && p.cat && cat(p.cat)) n[p.cat] = (n[p.cat] || 0) + 1; }
   const l = Object.keys(n).sort((a, b) => n[b] - n[a]); return [...l, ...qkCats(inc).filter(c => !l.includes(c))].slice(0, 6); });
 
-function SchWizard({acc, preset, close}) {
+function SchWizard({acc, preset, quick, close}) {
   const t = today(), k0 = ym(t), k1 = ymAdd(k0, 1), accs = accList().filter(a => a.type !== "pret");
   const P0 = preset?.tx || {}, sp = (P0.splits || [])[0] || {}, fq0 = P0.freq || null, nx0 = preset?.next || null, md0 = preset?.mode || null;
   const fk0 = fq0 ? SW_FREQ.find(x => x[2] && x[2].n === (fq0.n || 1) && x[2].u === fq0.u)?.[0] || "o" : "m1";
   const day0 = nx0 && (fq0?.u || "m") === "m" ? Number(nx0.slice(8)) : null;
   const from0 = [P0.account, acc].find(id => id && A().acc[id] && A().acc[id].type !== "pret") || accs[0]?.id || "";
   const filled = !!(md0 && Math.abs(P0.amount || 0) > 0 && (P0.name || "").trim() && (md0 !== "transfer" || sp.to));
-  const [f, setF] = useState(() => ({mode: md0, name: P0.name || "", amt: P0.amount ? amtStr(Math.abs(P0.amount)) : "", cat: sp.to ? null : sp.cat || null, from: from0, to: sp.to || "", allC: false,
+  const [f, setF] = useState(() => ({mode: md0, name: P0.name || "", amt: P0.amount ? amtStr(Math.abs(P0.amount)) : "", cat: sp.cat || null, cat2: sp.cat2 || null, pr: !!P0.prorata, from: from0, to: sp.to || "", allC: false,
     fk: fk0, on: fq0 && fk0 === "o" ? String(fq0.n || 1) : "2", ou: fq0 && fk0 === "o" ? fq0.u : "w",
     day: day0 ? (SW_DAYS.includes(day0) ? day0 : "o") : null, dayT: day0 ? String(day0) : "", start: day0 ? nx0.slice(0, 7) : null, sOth: !!day0 && ![k0, k1].includes(nx0.slice(0, 7)), date: nx0 && !day0 ? nx0 : t,
     endK: preset?.once ? "count" : "none", end: "", left: preset?.once ? "1" : "", offM: []}));
@@ -831,7 +831,7 @@ function SchWizard({acc, preset, close}) {
   const dayL = d => d === 1 ? "1er" : String(d);
   const whenL = !next ? "" : isM ? (fr.n === 1 ? "Le " + dayL(dayN) + " du mois" : freqLabel(fr) + ", le " + dayL(dayN)) + (offM ? ", sauf en " + monthsList(offM) : "") : fr.u === "y" && fr.n === 1 ? "Chaque année, le " + dayShort(next) : freqLabel(fr);
   const go = st0 => { setErr(""); setSt(st0); wzTop(); };
-  const back = () => { setErr(""); if (st) go(st - 1); else close(); };
+  const back = () => { setErr(""); if (st) go(st - 1); else { close(); if (quick) setTimeout(() => SHEET.open({type: "quick", ...(acc ? {acc} : {})}), 40); } };
   const check = s => {
     if (s >= 1 && !f.mode) return "Choisis le genre d'échéance.";
     if (s >= 2) { if (isNaN(v) || !(vv > 0)) return "Indique le montant."; if (M === "transfer" && (!A().acc[f.to] || f.to === f.from)) return "Choisis le compte qui reçoit le virement."; if (!A().acc[f.from]) return "Choisis le compte."; }
@@ -845,8 +845,8 @@ function SchWizard({acc, preset, close}) {
     if (!Object.keys(o).length) return true; set(o); setTimeout(() => actRef.current[name](), 40); return false; };
   const next1 = () => { if (!synced("next1")) return; const e = check(st + 1); if (e) return setErr(e); go(st + 1); };
   const create = () => { if (!synced("create")) return; const e = check(4); if (e) return setErr(e);
-    const s = {k: "sch", id: uid("sch"), account: f.from, name: nm, amount, splits: [M === "transfer" ? {to: f.to, amount} : {cat: f.cat || null, amount}], pay, payee: null, project: null, comment: null, shares: null,
-      freq: fr, next, anchor: Number(next.slice(8)), offM, start: next, end: sch.end, left: sch.left, auto: false, paused: false};
+    const s = {k: "sch", id: uid("sch"), account: f.from, name: nm, amount, splits: [M === "transfer" ? {to: f.to, amount, ...(f.cat ? {cat: f.cat} : {}), ...(f.cat2 ? {cat2: f.cat2} : {})} : {cat: f.cat || null, amount}], pay, payee: null, project: null, comment: null, shares: null,
+      ...(f.pr && prSchOk(f.from, M === "transfer" ? f.to : null) ? {prorata: true} : {}), freq: fr, next, anchor: Number(next.slice(8)), offM, start: next, end: sch.end, left: sch.left, auto: false, paused: false};
     Store.put(s); close(); toast(next < t ? "Échéance ajoutée, la 1re est à valider" : "Échéance ajoutée, 1re le " + dayShort(next)); };
   actRef.current = {next1, create};
   const errB = err && html`<div class="banner" role="alert" style="background:color-mix(in srgb,var(--neg) 14%,var(--surface))">${err}</div>`;
@@ -854,21 +854,22 @@ function SchWizard({acc, preset, close}) {
   const accChips = (label, v0, setV, ex) => html`<${WzChips} fam="sky" label=${label} v=${v0} set=${setV} opts=${accs.filter(a => a.id !== ex && (M !== "transfer" || a.type !== "carte")).map(a => [a.id, a.name, a.type === "carte" ? "card" : accGlyph(a)])} />`;
   const cats = schCats(M === "income");
   const cIc = c => c ? html`<${CatGlyph} id=${c} box=${22} s=${13} />` : "";
+  /* v137 : « Au prorata » dès la création, seulement pour le compte joint et ses cartes ; jamais coché d'avance */
+  const prShare = prSchOk(f.from, M === "transfer" ? f.to : null) && html`<${WzSec} t="Partage"><${WzChips} fam="rose" label="Partage" v=${f.pr ? "pr" : "no"} set=${x => set({pr: x === "pr"})} opts=${[["no", "Aucun"], ["pr", "Au prorata"]]} />${f.pr && html`<p class="wz-help">Compté à chaque fois dans le partage selon vos salaires.</p>`}</${WzSec}>`;
   let body;
   if (st === 0) body = html`<${WzQ} k="Étape 1" q="Quel genre d'échéance ?" />
-    ${[["expense", "Dépense", "Un prélèvement, un abonnement, une facture qui revient.", "up", "peach"], ["income", "Revenu", "Un salaire, une pension, la CAF…", "down", "mint"], ["transfer", "Virement", "Entre tes comptes, par exemple vers ton livret.", "swap", "sky"]].map(([k, l, s, ic, fm]) => html`<button type="button" class=${"wz-wide p-" + fm + (f.mode === k ? " on" : "")} aria-pressed=${f.mode === k ? "true" : "false"} onClick=${() => { set({mode: k, ...(k === "transfer" ? {cat: null} : {})}); go(1); }}><span class="qk-hi"><${Ic} n=${ic} s=${22} /></span><span><b>${l}</b><span class="s">${s}</span></span></button>`)}
+    ${[["expense", "Dépense", "Un prélèvement, un abonnement, une facture qui revient.", "up", "peach"], ["income", "Revenu", "Un salaire, une pension, la CAF…", "down", "mint"], ["transfer", "Virement", "Entre tes comptes, par exemple vers ton livret.", "swap", "sky"]].map(([k, l, s, ic, fm]) => html`<button type="button" class=${"wz-wide p-" + fm + (f.mode === k ? " on" : "")} aria-pressed=${f.mode === k ? "true" : "false"} onClick=${() => { set({mode: k, ...(k !== f.mode ? {cat: null, cat2: null} : {})}); go(1); }}><span class="qk-hi"><${Ic} n=${ic} s=${22} /></span><span><b>${l}</b><span class="s">${s}</span></span></button>`)}
     <p class="wz-help">4 étapes : le genre, quoi et combien, quand, jusqu'à quand. Tu pourras tout changer ensuite dans sa fiche.</p>`;
   else if (st === 1) body = html`<${WzQ} k="Étape 2" q="C'est quoi ?" />
     <div class="wz-sec"><label class="qk-h" for="sw-name"><span>Son nom</span></label><input id="sw-name" class="qk-in" value=${f.name} placeholder=${M === "transfer" ? "Virement vers…" : M === "income" ? "Salaire" : "Abonnement"} onInput=${e => set({name: e.target.value})} autocomplete="off" /></div>
     <${WzAmt} id="sw-amt" fam=${fam} label="Montant" sub="à chaque fois" v=${f.amt} set=${x => set({amt: x})} />
-    ${M === "transfer" ? html`<${WzSec} t="Depuis">${accChips("Depuis", f.from, x => set({from: x, ...(x === f.to ? {to: ""} : {})}))}</${WzSec}>
-        <${WzSec} t="Vers">${accChips("Vers", f.to, x => set({to: x}), f.from)}</${WzSec}>
-        <p class="wz-help">Un virement n'a pas de catégorie : il passe d'un compte à l'autre.</p>`
+    ${M === "transfer" ? html`<${WzSec} t="Depuis">${accChips("Depuis", f.from, x => set({from: x, ...(x === f.to ? {to: ""} : {})}))}<${QkCat} id="sw-cat" label="Catégorie au départ" v=${f.cat} set=${x => set({cat: x})} /></${WzSec}>
+        <${WzSec} t="Vers">${accChips("Vers", f.to, x => set({to: x}), f.from)}<${QkCat} id="sw-cat2" label="Catégorie à l'arrivée" v=${f.cat2} set=${x => set({cat2: x})} /></${WzSec}>${prShare}`
       : html`<${WzSec} t=${M === "income" ? "D'où vient cet argent ?" : "Pour quoi ?"} r="tes catégories d'échéances"><div class="qk-row wz-o p-mint" role="group" aria-label="Catégorie">${[...cats, ...(f.cat && !cats.includes(f.cat) ? [f.cat] : [])].map(c => html`<button type="button" class=${"chip" + (f.cat === c ? " on" : "")} aria-pressed=${f.cat === c ? "true" : "false"} onClick=${() => set({cat: f.cat === c ? null : c})}>${cIc(c)}${catName(c)}</button>`)}<button type="button" class=${"chip" + (f.allC ? " on" : "")} aria-expanded=${f.allC ? "true" : "false"} onClick=${() => set({allC: !f.allC})}>Toutes ›</button></div>
         ${f.allC && html`<div class="fpgrid"><${CatGrid} v=${f.cat} income=${M === "income"} onPick=${c => set({cat: c || null, allC: false})} /></div>`}</${WzSec}>`}
     ${errB}${btn("Continuer", next1)}`;
   else if (st === 2) body = html`<${WzQ} k="Étape 3" q="Quand ?" />
-    ${M !== "transfer" && html`<${WzSec} t=${M === "income" ? "Reçu sur" : "Payé avec"}>${accChips(M === "income" ? "Reçu sur" : "Payé avec", f.from, x => set({from: x}))}</${WzSec}>`}
+    ${M !== "transfer" && html`<${WzSec} t=${M === "income" ? "Reçu sur" : "Payé avec"}>${accChips(M === "income" ? "Reçu sur" : "Payé avec", f.from, x => set({from: x}))}</${WzSec}>${prShare}`}
     <${WzSec} t="Revient"><${WzChips} fam="lilac" label="Revient" v=${f.fk} set=${x => set({fk: x})} opts=${SW_FREQ.map(([k, l]) => [k, l, k === "m1" ? "repeat" : null])} />
       ${f.fk === "o" && html`<div class="wz-unit"><span>Tous les</span><input id="sw-n" class="qk-in" type="number" min="1" aria-label="Tous les combien" value=${f.on} onInput=${e => set({on: e.target.value})} style="max-width:90px" /><select class="qk-in" aria-label="Unité" value=${f.ou} onChange=${e => set({ou: e.target.value})}><option value="d">jours</option><option value="w">semaines</option><option value="m">mois</option><option value="y">ans</option></select></div>`}</${WzSec}>
     ${isM ? html`<${WzSec} t="Quel jour ?"><${WzPick} id="sw-day" fam="lilac" label="Quel jour" v=${f.day} set=${x => set({day: x})} txt=${f.dayT} setTxt=${x => set({dayT: x})} unit="du mois" ph="Jour" opts=${[...SW_DAYS.map(d => [d, "le " + dayL(d)]), ["o", "Autre…"]]} /></${WzSec}>
@@ -886,12 +887,12 @@ function SchWizard({acc, preset, close}) {
     ${f.endK === "date" && html`<input type="date" id="sw-end" class="qk-in" aria-label="Dernière fois le" value=${f.end} onInput=${e => set({end: e.target.value})} onChange=${e => set({end: e.target.value})} />`}
     ${f.endK === "count" && html`<div class="wz-unit"><input id="sw-left" class="qk-in" type="number" min="1" aria-label="Combien de fois" placeholder="ex. 10" value=${f.left} onInput=${e => set({left: e.target.value})} /><span>fois</span></div>`}
     ${isM && html`<${WzSec} t="Sauf en" r="facultatif, chaque année"><div class="wz-months p-rose" role="group" aria-label="Mois sans prélèvement">${MOIS_C.map((m, i) => { const on = f.offM.includes(i + 1); return html`<button type="button" class=${on ? "on" : ""} aria-pressed=${on ? "true" : "false"} onClick=${() => set({offM: on ? f.offM.filter(x => x !== i + 1) : [...f.offM, i + 1]})}>${m}</button>`; })}</div></${WzSec}>`}
-    <${WzAp} ecran="Échéancier"><div class="apoche p-lilac wz-sch"><span class="wz-schd">${whenL}</span><div class="arow"><span class="aic">${M === "transfer" ? html`<${Ic} n="swap" s=${18} />` : f.cat ? html`<${CatGlyph} id=${f.cat} box=${30} s=${16} />` : html`<${Ic} n="repeat" s=${18} />`}</span><span class="grow"><span class="t1">${nm}</span><span class="t2">${M === "transfer" ? accName(f.from) + " → " + accName(f.to) : (f.cat ? catName(f.cat) : "sans catégorie") + " · " + accName(f.from)}</span></span><span class="amt">${fmt(amount)}</span></div></div></${WzAp}>
+    <${WzAp} ecran="Échéancier"><div class="apoche p-lilac wz-sch"><span class="wz-schd">${whenL}</span><div class="arow"><span class="aic">${M === "transfer" ? html`<${Ic} n="swap" s=${18} />` : f.cat ? html`<${CatGlyph} id=${f.cat} box=${30} s=${16} />` : html`<${Ic} n="repeat" s=${18} />`}</span><span class="grow"><span class="t1">${nm}</span><span class="t2">${M === "transfer" ? accName(f.from) + " → " + accName(f.to) + (f.cat || f.cat2 ? " · " + [f.cat, f.cat2].map(c => c ? catName(c) : "sans catégorie").join(" → ") : "") : (f.cat ? catName(f.cat) : "sans catégorie") + " · " + accName(f.from)}</span></span><span class="amt">${fmt(amount)}</span></div></div></${WzAp}>
     <div class="wz-kv">${ds.length > 0 && html`<div><span>${ds.length > 1 ? "Les " + ds.length + " prochaines" : "La prochaine"}</span><b>${ds.map(dayW).join(" · ")}</b></div>`}
       ${perY > 0 && html`<div><span>Par an</span><b>${fmt(r2(vv * perY))}${Number.isInteger(perY) ? " · " + perY + " " + (word === "fois" || perY === 1 ? word : word + "s") : ""}</b></div>`}</div>
     ${errB}${btn("Créer l'échéance", create)}`; }
   return html`<div class="wiz" role="dialog" aria-modal="true" aria-label="Nouvelle échéance"><div class="wiz-in qk wz">
-    <div class="qk-top"><button type="button" class="link" onClick=${back}>${st ? "Retour" : "Annuler"}</button><h2 class="qk-t">Nouvelle échéance</h2><span class="qk-sp"></span></div>
+    <div class="qk-top"><button type="button" class="link" onClick=${back}>${st ? "Retour" : quick ? "‹ Type" : "Annuler"}</button><h2 class="qk-t">Nouvelle échéance</h2><span class="qk-sp"></span></div>
     <${WzDots} i=${st} n=${4} />
     ${body}
   </div></div>`;

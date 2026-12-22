@@ -1244,11 +1244,11 @@ const GUIDE = [
     ["Lis le restant", "« Tu peux encore dépenser » : ce qu'il te restera à la date choisie, une fois passées les opérations prévues et le reste des budgets. Touche « jusqu'au … » pour changer la date.", [["small", "Tu peux encore dépenser"], ["big", "50,41 €"], ["small", "jusqu'au 24 nov."]]],
     ["Valide tes opérations", "« Solde validé » est le solde de ta banque. Les opérations pas encore pointées sont sur la page du compte (onglet Comptes), « À valider » en haut. Touche le petit rond pour valider.", [["row", "4|Pharmacie|−18,60 €"]]],
     ["Tes budgets d'un coup d'œil", "Dessous, une vignette par budget : ce qui reste et le mois. Touche-en une pour l'ouvrir ; « Tout voir » mène à l'onglet Budgets. Les opérations à venir sont sur la page du compte.", [["bar", "Cash / Retrait|84|24,31 €"]]]]},
-  {id: "add", icon: "plus", title: "Saisir", hint: "Le gros bouton +, tout sur une page", min: 2, steps: [
-    ["Touche le gros +", "Au centre du menu. En haut, choisis Dépense, Revenu ou Virement.", [["chips", "Dépense|Revenu|Virement"]]],
-    ["Tape le montant", "Le montant s'écrit en grand. Tu peux taper un calcul : 40 + 2,10.", [["small", "Montant"], ["big", "12,50 €"]]],
-    ["Touche une habitude", "Sous « Chez qui ? », tes libellés habituels : un toucher remplit la catégorie et le compte, et le montant de la dernière fois s'il est vide.", [["chips", "Boulangerie|Marché|Pharmacie"]]],
-    ["Vérifie et enregistre", "Catégorie, compte et date sont des pastilles : « Toutes › » ouvre toutes les catégories. « Plus d'options » pour ventiler ou ajouter une note ; « Échéance », en bas, pour ce qui revient.", [["btn", "Enregistrer"]]]]},
+  {id: "add", icon: "plus", title: "Saisir", hint: "Le gros bouton +, le type d'abord", min: 2, steps: [
+    ["Touche le gros +", "Au centre du menu. Choisis d'abord le type : Dépense, Revenu, Virement ou Échéance.", [["chips", "Dépense|Revenu|Virement|Échéance"]]],
+    ["Écris ta dépense ou ton revenu", "Comme tu parles : où, combien, quand. Pécule montre ce qu'il a compris en pastilles : touche celle à changer.", [["big", "Boulangerie 4,20 hier"], ["chips", "−4,20 €|Boulangerie|Hier"]]],
+    ["Un virement", "Le montant, le compte de départ et celui d'arrivée. La catégorie de chaque côté est facultative.", [["chips", "Courant|Joint|LDDS"]]],
+    ["Vérifie et enregistre", "Sur le compte joint, « Partage » propose 50/50 ou au prorata. « Plus d'options » pour ventiler ou ajouter une note.", [["btn", "Enregistrer"]]]]},
   {id: "ech", icon: "repeat", title: "L'échéancier", hint: "Ce qui revient, mois après mois", min: 3, steps: [
     ["Ouvre l'échéancier", "Onglet Prévisions, puis « Échéancier ». Choisis le compte avec les pastilles en haut.", [["chips", "Courant|Joint|LDDS"]]],
     ["Une règle, une ligne", "Chaque échéance apparaît une seule fois, à sa prochaine date, rangée en début, milieu ou fin de mois.", [["row", "18|Orange · chaque mois|−20,99 €"]]],
