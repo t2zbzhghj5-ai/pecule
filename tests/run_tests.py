@@ -518,6 +518,31 @@ def saisie_une_page(br, url):
 
 
 @test
+def saisie_sans_flash(br, url):
+    """v138 : en passant d'un écran de saisie à l'autre (type choisi, « ‹ Type »), l'accueil n'apparaît jamais derrière, même une image."""
+    a = App(br, url)
+    a.import_ic(FICTIF)
+    pg = a.pg
+    qk_open(a, None)
+
+    def vu(geste):
+        pg.evaluate("""() => { const N = window.__seen = []; window.__rec = true;
+          const f = () => { if (!window.__rec) return; let t = 1; document.querySelectorAll('.wiz').forEach(e => { t *= 1 - Number(getComputedStyle(e).opacity); });
+            N.push(Math.round(t * 100)); requestAnimationFrame(f); }; requestAnimationFrame(f); }""")
+        a.wait(60); geste(); a.wait(450)
+        return pg.evaluate("() => { window.__rec = false; return window.__seen; }")
+    for typ in ("Dépense", "Revenu", "Virement", "Échéance"):
+        n = vu(lambda: pg.locator(".wiz .qk-kinds button", has_text=typ).click())
+        check(pg.locator(".wiz .qk-kinds").count() == 0, "%s : l'écran ne s'ouvre pas" % typ)
+        check(len(n) > 5 and max(n) == 0, "+ › %s : l'accueil se voit derrière (%s)" % (typ, n))
+        n = vu(lambda: pg.locator(".wiz .qk-top button", has_text="Type").click())
+        check(pg.locator(".wiz .qk-kinds").count() == 1, "%s : « ‹ Type » ne revient pas au choix" % typ)
+        check(len(n) > 5 and max(n) == 0, "%s › « ‹ Type » : l'accueil se voit derrière (%s)" % (typ, n))
+    a.no_errors("saisie sans flash")
+    a.close()
+
+
+@test
 def saisie_type_dabord(br, url):
     """v137 : le type d'abord. « ‹ Type » garde le texte ; le type choisi prime sur le texte ; virement avec une catégorie facultative de chaque côté
     (l'arrivée n'est jamais remplie d'office), même chose pour une échéance ; « Partage » seulement sur le compte joint, jamais coché d'avance."""

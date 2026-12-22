@@ -106,7 +106,7 @@ button.row:active{background:var(--surface2)}
 .tab.on svg{stroke-width:2.2;background:var(--p-butter);border-radius:15px;padding:4px 16px;box-sizing:content-box;margin:-4px 0}
 .tab-plus{display:flex;justify-content:center}
 .tab-plus button:not(.bub){width:56px;height:56px;margin-top:-24px;border-radius:28px;border:4px solid var(--surface);background:var(--accent);color:var(--onacc);display:flex;align-items:center;justify-content:center}
-.wiz{position:fixed;inset:0 0 var(--vvb, 0px) 0;z-index:20;background:var(--surface);display:flex;justify-content:center;animation:fade .15s ease}
+.wiz{position:fixed;inset:0 0 var(--vvb, 0px) 0;z-index:20;background:var(--surface);display:flex;justify-content:center}
 .wiz-in{width:100%;max-width:480px;display:flex;flex-direction:column;gap:14px;padding:calc(14px + env(safe-area-inset-top)) 20px calc(18px + env(safe-area-inset-bottom));overflow-y:auto}
 .wiz-q{font-family:var(--display);font-size:28px;font-weight:700;letter-spacing:-0.02em;margin:0;line-height:1.15}
 .wiz-k{font-size:13px;color:var(--muted);font-weight:500}

@@ -48,9 +48,10 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 137;
+const APP_VERSION = 138;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
+  138: ["Saisie : l'accueil n'apparaît plus un instant quand tu choisis le type d'opération ou que tu reviens en arrière."],
   137: ["Le + demande d'abord le type : Dépense, Revenu, Virement ou Échéance. L'écran s'adapte, et « ‹ Type » permet d'en changer. « Encore une fois ? » est retiré.", "Virement : montant, depuis, vers, avec une catégorie facultative de chaque côté, aussi pour une échéance.", "Compte joint : « Partage » (50/50 ou au prorata) se choisit dès la saisie. Rien n'est coché d'avance."],
   54: ["Mise à jour en un geste, depuis l'accueil ou les Réglages : plus besoin de fermer l'app.", "Le numéro de version est affiché dans Réglages."],
   55: ["Nouvelle échéance : choisis la date de la première fois et, si tu veux, une date de fin.", "La date de fin d'une échéance s'affiche dans l'échéancier."],

@@ -831,7 +831,7 @@ function SchWizard({acc, preset, quick, close}) {
   const dayL = d => d === 1 ? "1er" : String(d);
   const whenL = !next ? "" : isM ? (fr.n === 1 ? "Le " + dayL(dayN) + " du mois" : freqLabel(fr) + ", le " + dayL(dayN)) + (offM ? ", sauf en " + monthsList(offM) : "") : fr.u === "y" && fr.n === 1 ? "Chaque année, le " + dayShort(next) : freqLabel(fr);
   const go = st0 => { setErr(""); setSt(st0); wzTop(); };
-  const back = () => { setErr(""); if (st) go(st - 1); else { close(); if (quick) setTimeout(() => SHEET.open({type: "quick", ...(acc ? {acc} : {})}), 40); } };
+  const back = () => { setErr(""); if (st) go(st - 1); else { close(); if (quick) SHEET.open({type: "quick", ...(acc ? {acc} : {})}); } };
   const check = s => {
     if (s >= 1 && !f.mode) return "Choisis le genre d'échéance.";
     if (s >= 2) { if (isNaN(v) || !(vv > 0)) return "Indique le montant."; if (M === "transfer" && (!A().acc[f.to] || f.to === f.from)) return "Choisis le compte qui reçoit le virement."; if (!A().acc[f.from]) return "Choisis le compte."; }
