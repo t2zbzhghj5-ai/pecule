@@ -40,7 +40,6 @@ function Settings() {
     <div class="card"><${UpdRow} /></div>
     <div class="set-foot">
       <button class="link" onClick=${() => NAV.push({v: "prefs"})}><${Ic} n="gear" s=${17} />Préférences</button>
-      <button class="link" onClick=${() => NAV.push({v: "guide"})}><${Ic} n="info" s=${17} />Guide</button>
     </div>
     <p class="help" style="text-align:center;margin-top:-6px">${STANDALONE ? "Tes données restent sur cet appareil." : "Tes données sont privées : elles sont rangées dans ton espace personnel de Claude et suivent ton compte sur tous tes appareils."}</p>
   </main>`;

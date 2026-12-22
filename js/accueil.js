@@ -1237,94 +1237,6 @@ function MaqChart({pts}) {
     ${dots.map(i => html`<circle cx=${x(i)} cy=${y(vals[i])} r="4.5" fill=${vals[i] < 0 ? "var(--low)" : "var(--accent)"} stroke="var(--surface)" stroke-width="2" />`)}
   </svg>`;
 }
-/* Guide pas à pas de Pécule (6 chapitres) */
-const GUIDE = [
-  {id: "acc", icon: "home", title: "L'accueil", hint: "Ce que tu peux dépenser, d'un coup d'œil", min: 2, steps: [
-    ["Choisis un compte", "Touche le nom du compte en haut. Les cartes à débit différé sont rangées sous leur compte, avec leur date de débit.", [["pill", "Compte courant ⌄"]]],
-    ["Lis le restant", "« Tu peux encore dépenser » : ce qu'il te restera à la date choisie, une fois passées les opérations prévues et le reste des budgets. Touche « jusqu'au … » pour changer la date.", [["small", "Tu peux encore dépenser"], ["big", "50,41 €"], ["small", "jusqu'au 24 nov."]]],
-    ["Valide tes opérations", "« Solde validé » est le solde de ta banque. Les opérations pas encore pointées sont sur la page du compte (onglet Comptes), « À valider » en haut. Touche le petit rond pour valider.", [["row", "4|Pharmacie|−18,60 €"]]],
-    ["Tes budgets d'un coup d'œil", "Dessous, une vignette par budget : ce qui reste et le mois. Touche-en une pour l'ouvrir ; « Tout voir » mène à l'onglet Budgets. Les opérations à venir sont sur la page du compte.", [["bar", "Cash / Retrait|84|24,31 €"]]]]},
-  {id: "add", icon: "plus", title: "Saisir", hint: "Le gros bouton +, le type d'abord", min: 2, steps: [
-    ["Touche le gros +", "Au centre du menu. Choisis d'abord le type : Dépense, Revenu, Virement ou Échéance.", [["chips", "Dépense|Revenu|Virement|Échéance"]]],
-    ["Écris ta dépense ou ton revenu", "Comme tu parles : où, combien, quand. Pécule montre ce qu'il a compris en pastilles : touche celle à changer.", [["big", "Boulangerie 4,20 hier"], ["chips", "−4,20 €|Boulangerie|Hier"]]],
-    ["Un virement", "Le montant, le compte de départ et celui d'arrivée. La catégorie de chaque côté est facultative.", [["chips", "Courant|Joint|LDDS"]]],
-    ["Vérifie et enregistre", "Sur le compte joint, « Partage » propose 50/50 ou au prorata. « Plus d'options » pour ventiler ou ajouter une note.", [["btn", "Enregistrer"]]]]},
-  {id: "ech", icon: "repeat", title: "L'échéancier", hint: "Ce qui revient, mois après mois", min: 3, steps: [
-    ["Ouvre l'échéancier", "Onglet Prévisions, puis « Échéancier ». Choisis le compte avec les pastilles en haut.", [["chips", "Courant|Joint|LDDS"]]],
-    ["Une règle, une ligne", "Chaque échéance apparaît une seule fois, à sa prochaine date, rangée en début, milieu ou fin de mois.", [["row", "18|Orange · chaque mois|−20,99 €"]]],
-    ["Modifier, sauter, supprimer", "Touche une échéance : ses 3 prochaines dates et les boutons Modifier, Sauter la prochaine, Supprimer.", [["btn", "Sauter la prochaine"]]],
-    ["Ce que Pécule calcule seul", "Les débits des cartes, le 50/50 du compte joint et le prêt sont calculés automatiquement : rien à saisir.", [["small", "⚙︎ Débit de la carte · le 4 de chaque mois"]]]]},
-  {id: "bud", icon: "target", title: "Les budgets", hint: "Des enveloppes pour chaque mois", min: 2, steps: [
-    ["Une enveloppe par poste", "Un budget fixe un montant par mois pour une ou plusieurs catégories, sur un compte. Par exemple Courses, 1 000 € sur le compte joint.", [["bar", "Courses|51|512,10 €"]]],
-    ["Le reste se lit en couleur", "Sur l'accueil, chaque carte montre ce qui reste. « Épuisé » quand tout est dépensé, « Dépassé de » au-delà.", [["bar", "Cash / Retrait|84|24,31 €"]]],
-    ["Le reste compte dans le restant", "Ce qui reste dans une enveloppe est déduit du restant : tu ne le dépenses pas deux fois.", [["small", "Restant = solde − prévu − reste des budgets"]]]]},
-  {id: "prev", icon: "trend", title: "Les prévisions", hint: "Ton compte sur 12 mois", min: 1, steps: [
-    ["Une barre par période", "Onglet Prévisions : le restant en fin de chaque période, sur 12 mois. Touche une barre pour lire le montant.", [["bars", "50|-65|-26|67|70|72"]]],
-    ["L'orange, c'est le découvert", "Une barre orange signale une période où le compte passerait sous zéro. À anticiper !", [["small", "Point bas : −65 € en déc."]]]]},
-  {id: "cpt", icon: "wallet", title: "Comptes et réglages", hint: "Cartes, apparence, annuler une erreur", min: 2, steps: [
-    ["Tes comptes et leurs cartes", "Onglet Comptes : chaque carte à débit différé sous son compte. Les débits tombent le 4 du mois suivant.", [["nest", "Compte joint|Carte A · Carte B"]]],
-    ["Jour, nuit ou automatique", "Le bouton rond en haut de Comptes passe d'un mode à l'autre. Automatique suit ton iPhone.", [["chips", "Auto|Jour|Nuit"]]],
-    ["Une erreur ? On annule", "Réglages › « Annuler une modification » : chaque changement peut être défait, même une suppression.", [["btn", "Annuler une modification"]]]]}
-];
-const GUIDE_COL = ["#2F5BEA", "#64748B", "#7C3AED", "#E8604C", "#0E9F6E", "#F59E0B"];
-function GuideIll({k, v}) {
-  if (k === "small") return html`<span style="font-size:13px;color:var(--muted);text-align:center">${v}</span>`;
-  if (k === "big") return html`<span style="font-family:var(--display);font-size:34px;font-weight:700;letter-spacing:-0.02em">${v}</span>`;
-  if (k === "pill") return html`<span class="accpill" style="height:36px">${v}</span>`;
-  if (k === "btn") return html`<span style="height:40px;padding:0 18px;border-radius:12px;background:var(--accent);color:var(--surface);font-size:14px;font-weight:600;display:flex;align-items:center">${v}</span>`;
-  if (k === "row") { const [a, b, c] = v.split("|"); return html`<span style="width:100%;display:flex;align-items:center;gap:10px;background:var(--surface);border-radius:12px;padding:10px 12px"><b style="font-size:16px;width:22px;text-align:center">${a}</b><span style="flex:1;font-size:14px;font-weight:600">${b}</span><span style="font-size:14px;font-weight:600">${c}</span><span style="width:16px;height:16px;border-radius:8px;border:2px solid var(--line)"></span></span>`; }
-  if (k === "switch") return html`<span style="width:100%;display:flex;justify-content:space-between;align-items:center;background:var(--surface);border-radius:12px;padding:10px 12px;font-size:14px">${v}<span class="wsw on" style="width:40px;height:24px;padding:2px"><i style="width:20px;height:20px"></i></span></span>`;
-  if (k === "bar") { const [a, p, r] = v.split("|"); return html`<span style="width:100%;background:var(--surface);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px"><span style="display:flex;justify-content:space-between;font-size:13px;font-weight:600"><span>${a}</span><span>Reste ${r}</span></span><span style="display:block;height:6px;border-radius:3px;background:color-mix(in srgb,var(--accent) 15%,transparent)"><span style=${`display:block;height:6px;border-radius:3px;background:var(--accent);width:${p}%`}></span></span></span>`; }
-  if (k === "bars") { const vals = v.split("|").map(Number), mx = Math.max(...vals.map(Math.abs)); return html`<span style="display:flex;align-items:center;gap:6px;height:70px;width:70%">${vals.map(x => html`<span style=${`flex:1;border-radius:4px;align-self:${x >= 0 ? "flex-start" : "flex-end"};margin-${x >= 0 ? "top" : "bottom"}:${(35 - Math.abs(x) / mx * 33).toFixed(0)}px;height:${(Math.abs(x) / mx * 33).toFixed(0)}px;background:${x < 0 ? "var(--low)" : "var(--accent)"}`}></span>`)}</span>`; }
-  if (k === "nest") { const [a, b] = v.split("|"); return html`<span style="display:flex;flex-direction:column;gap:4px;align-items:flex-start"><span style="padding:8px 12px;border-radius:10px;background:var(--surface);font-size:13px;font-weight:700">${a}</span><span style="margin-left:18px;padding:8px 12px;border-radius:10px;background:var(--surface);font-size:13px;color:var(--muted);border-left:2px solid var(--line)">${b}</span></span>`; }
-  return html`<span style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center">${v.split("|").map((t, i) => html`<span style=${k === "tiles" ? "padding:10px 12px;border-radius:12px;background:var(--surface);font-size:13px;font-weight:600;border:1px solid var(--line)" : "padding:7px 14px;border-radius:16px;font-size:13px;font-weight:600;" + (i === 0 ? "background:var(--ink);color:var(--surface)" : "background:var(--surface);border:1px solid var(--line)")}>${t}</span>`)}</span>`;
-}
-function GuideView() {
-  const [ch, setCh] = useState(null), done = S().guideDone || {}, nDone = GUIDE.filter(c => done[c.id]).length;
-  const mark = id => Store.put({...S(), k: "set", id: "set_main", guideDone: {...done, [id]: true}});
-  useEffect(() => { appTop(); }, [ch]);
-  if (ch == null) return html`<${Top} title="Guide de Pécule" sub="Bien démarrer, en 12 minutes" back />
-    <main class="scr" style="gap:16px">
-      <div class="card" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px">
-        <div style="display:flex;justify-content:space-between;font-size:13px"><span class="muted">Ta progression</span><b>${nDone} sur ${GUIDE.length} chapitres</b></div>
-        <div style="height:6px;border-radius:3px;background:var(--line);overflow:hidden"><div style=${`height:6px;border-radius:3px;background:var(--accent);width:${Math.round(nDone / GUIDE.length * 100)}%`}></div></div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:10px">${GUIDE.map((c, i) => html`<button class="card" style="display:flex;align-items:center;gap:14px;text-align:left;padding:14px 16px;border:0;color:var(--ink)" onClick=${() => setCh(i)}>
-        <span style=${`width:44px;height:44px;border-radius:14px;background:color-mix(in srgb, ${GUIDE_COL[i]} 14%, transparent);color:${GUIDE_COL[i]};display:flex;align-items:center;justify-content:center;flex:none`}><${Ic} n=${c.icon} s=${22} /></span>
-        <span class="grow"><span style="display:block;font-size:16px;font-weight:700">${i + 1}. ${c.title}</span><span style="display:block;font-size:13px" class="muted">${c.hint}</span></span>
-        <span style=${"font-size:12px;font-weight:600;flex:none;color:" + (done[c.id] ? "var(--pos)" : "var(--muted)")}>${done[c.id] ? "✓ Lu" : c.min + " min"}</span></button>`)}</div>
-      <button class="link" style="align-self:center;font-size:14px;padding:8px" onClick=${() => SHEET.open({type: "gloss"})}>Lexique des mots de Pécule</button>
-    </main>`;
-  const c = GUIDE[ch], last = ch === GUIDE.length - 1;
-  return html`<${Top} title=${c.title} sub=${"Chapitre " + (ch + 1) + " sur " + GUIDE.length + " · " + c.min + " min"} left=${html`<button class="ibtn" onClick=${() => setCh(null)} aria-label="Retour au sommaire"><${Ic} n="back" /></button>`} />
-    <main class="scr" style="gap:14px">
-      ${c.steps.map(([t, d, ill], i) => html`<section class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px">
-        <div style="display:flex;gap:12px;align-items:flex-start"><span style="width:28px;height:28px;border-radius:14px;background:var(--accent);color:var(--surface);font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none">${i + 1}</span>
-          <span><span style="display:block;font-size:16px;font-weight:700">${t}</span><span style="display:block;font-size:14px;line-height:1.5;margin-top:4px;color:color-mix(in srgb,var(--ink) 80%,var(--muted))">${d}</span></span></div>
-        <div aria-hidden="true" style="background:color-mix(in srgb,var(--ink) 5%,var(--bg));border-radius:16px;padding:14px;display:flex;flex-direction:column;align-items:center;gap:8px">${ill.map(([k, v]) => html`<${GuideIll} k=${k} v=${v} />`)}</div>
-      </section>`)}
-      <div style="display:flex;gap:10px">
-        ${ch > 0 && html`<button class="btn" style="flex:1" onClick=${() => setCh(ch - 1)}>‹ Précédent</button>`}
-        <button class="btn pri" style="flex:2" onClick=${() => { mark(c.id); setCh(last ? null : ch + 1); }}>${last ? "Terminer le guide" : "Chapitre suivant ›"}</button>
-      </div>
-    </main>`;
-}
-const GLOSSARY = [
-  ["Restant", "Ce qu'il te restera à une date donnée, une fois passées les opérations prévues et le reste des budgets."],
-  ["Solde validé", "Le solde avec seulement les opérations validées : celui de ta banque."],
-  ["Échéance", "Une règle qui revient, par exemple « Orange, 20,99 €, le 18 de chaque mois ». Elle crée les opérations prévues."],
-  ["Prévue, créée, validée", "Prévue : générée par l'échéancier. Créée : saisie ou importée, en attente. Validée : vue sur ton relevé."],
-  ["À valider", "Les opérations passées pas encore pointées sur ton relevé."],
-  ["Débit différé", "Les achats de la carte sont débités en une fois, le 4 du mois suivant, sur le compte rattaché."],
-  ["Budget", "Une enveloppe mensuelle pour des catégories ; ce qui reste est déduit du restant."],
-  ["50/50", "Le remboursement de fin de mois entre ton compte et le compte joint."],
-  ["Annuler une modification", "Réglages › « Annuler une modification » : chaque changement peut être défait, même une suppression."]
-];
-function GlossSheet({close}) {
-  return html`<${Sheet} title="Lexique" close=${close} left=${html`<button class="link" onClick=${close}>Fermer</button>`}>
-    <div class="card" style="padding:4px 16px">${GLOSSARY.map(([t, d], i) => html`<div style=${"padding:12px 0" + (i ? ";border-top:1px solid var(--line)" : "")}><div style="font-size:15px;font-weight:700">${t}</div><div style="font-size:14px;color:var(--muted);line-height:1.5">${d}</div></div>`)}</div>
-  </${Sheet}>`;
-}
 function Glance() {
   const id = mainAcc(); if (!id) return null;
   const g = glanceState(id), t = today(), a = g.a;
@@ -1430,7 +1342,7 @@ function AccPickSheet({close, cur, onPick, allLbl, keep}) {
 function Accounts() {
   const main = mainAcc();
   return html`
-    <header class="top" style="align-items:center;gap:8px"><span style="display:flex;align-items:center;gap:6px;min-width:0;flex:1"><${AccPill} tint /></span><span class="muted" style="font-size:13px;font-weight:500;white-space:nowrap">${(d => d.charAt(0).toUpperCase() + d.slice(1))(P(today()).toLocaleDateString("fr-FR", {weekday: "short", day: "numeric", month: "short"}))}</span><button class="hbtn" style="width:40px;height:40px;font-size:18px;font-weight:700;flex:none" aria-label="Guide de Pécule" onClick=${() => NAV.push({v: "guide"})}>?</button></header>
+    <header class="top" style="align-items:center;gap:8px"><span style="display:flex;align-items:center;gap:6px;min-width:0;flex:1"><${AccPill} tint /></span><span class="muted" style="font-size:13px;font-weight:500;white-space:nowrap">${(d => d.charAt(0).toUpperCase() + d.slice(1))(P(today()).toLocaleDateString("fr-FR", {weekday: "short", day: "numeric", month: "short"}))}</span></header>
     <main class="scr home" style="gap:20px">
       <div><${UpdBanner} /><${BackupNudge} /><${DataNudge} /><${Half50Banner} /><${CloseCard} /><${RestBanners} /></div>
       <${Glance} />

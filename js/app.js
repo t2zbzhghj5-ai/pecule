@@ -9,7 +9,6 @@ function SheetHost({s, close}) {
     case "catpick": return html`<${CatPick} ...${p} />`;
     case "acc": return p.id ? html`<${AccSheet} ...${p} />` : html`<${AccWizard} ...${p} />`;
     case "schDetail": return html`<${SchDetail} ...${p} />`;
-    case "gloss": return html`<${GlossSheet} ...${p} />`;
     case "icImport": return html`<${IcImport} ...${p} />`;
     case "accPick": return html`<${AccPickSheet} ...${p} />`;
     case "half": return html`<${HalfSheet} ...${p} />`;
@@ -86,7 +85,6 @@ function View({v}) {
     case "allTx": return html`<${AllTx} ...${v} />`;
     case "health": return html`<${HealthView} />`;
     case "hist": return html`<${HistView} />`;
-    case "guide": return html`<${GuideView} />`;
     case "joint": return html`<${JointView} />`;
     case "close": return html`<${MonthClose} k=${v.k} />`;
     case "report": return html`<${ReportView} id=${v.id} />`;

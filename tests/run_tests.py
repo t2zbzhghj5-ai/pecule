@@ -295,7 +295,7 @@ def all_screens(a):
         a.wait(600)
         a.no_errors("onglet %s" % tab)
     views = [{"v": "settings"}, {"v": "sim"}, {"v": "cats"}, {"v": "rules"}, {"v": "people"}, {"v": "data"}, {"v": "prefs"}, {"v": "hidden"}, {"v": "accList"},
-             {"v": "health"}, {"v": "hist"}, {"v": "guide"}, {"v": "joint"}, {"v": "close"}, {"v": "acc", "id": ids["acc"]}, {"v": "acc", "id": ids["card"]},
+             {"v": "health"}, {"v": "hist"}, {"v": "joint"}, {"v": "close"}, {"v": "acc", "id": ids["acc"]}, {"v": "acc", "id": ids["card"]},
              {"v": "budget", "id": ids["bdg"]}, {"v": "line", "id": ids["line"]}, {"v": "allTx"}, {"v": "stmts", "id": ids["acc"]},
              {"v": "catTx", "cat": ids["cat"], "k": "2026-11", "months": ["2026-10", "2026-11"]},
              {"v": "repCats"}, {"v": "repMonths"}, {"v": "repMine"}, {"v": "repRanger", "k": "2026-11"}]
@@ -306,7 +306,7 @@ def all_screens(a):
         a.js("D.NAV.pop();")
         a.wait(250)
     sheets = [{"type": "quick"}, {"type": "op", "kind": "tx"}, {"type": "op", "kind": "sch"}, {"type": "op", "kind": "tx", "src": "TX"}, {"type": "op", "kind": "sch", "src": "SCH"},
-              {"type": "accPick"}, {"type": "half"}, {"type": "gloss"}, {"type": "icImport"}, {"type": "import"}, {"type": "acc"}, {"type": "accActions", "id": ids["acc"]},
+              {"type": "accPick"}, {"type": "half"}, {"type": "icImport"}, {"type": "import"}, {"type": "acc"}, {"type": "accActions", "id": ids["acc"]},
               {"type": "reconcile", "id": ids["acc"]}, {"type": "bdg", "id": ids["bdg"]}, {"type": "bdgActions", "id": ids["bdg"]}, {"type": "line", "budget": ids["bdg"]},
               {"type": "line", "id": ids["line"]}, {"type": "lineDates", "budget": ids["bdg"]}, {"type": "amt", "line": ids["line"]}, {"type": "bdgLines", "budget": ids["bdg"]}, {"type": "fillAvg", "budget": ids["bdg"]}, {"type": "cash"}, {"type": "reset", "id": ids["acc"]},
               {"type": "simhyp", "t": "add"}, {"type": "simhyp", "t": "del"}, {"type": "simedit", "kind": "newsch"}, {"type": "simedit", "kind": "newbud"}, {"type": "simhyp", "t": "chg"}, {"type": "simfind", "need": 500, "rec": True, "until": "2027-06-01", "hyps": []}, {"type": "jointSetup"}, {"type": "schedImport"}, {"type": "cat"}, {"type": "cat", "id": ids["cat"]}, {"type": "rule"}, {"type": "per"},
@@ -2539,8 +2539,10 @@ def reglages_clarte(br, url):
     a.js("D.NAV.push({v: 'settings'});")
     a.wait(600)
     main = pg.inner_text("main")
-    for h in ["Organisation", "Partage", "Données", "Compte joint", "Sauvegarde", "Importer", "Préférences", "Guide"]:
+    for h in ["Organisation", "Partage", "Données", "Compte joint", "Sauvegarde", "Importer", "Préférences"]:
         check(h.lower() in main.lower(), "Réglages : « %s » absent" % h)
+    # v139 : plus de guide dans l'app
+    check("guide" not in main.lower(), "Réglages : le guide est encore là")
     nh = a.js("return D.healthChecks().length;")
     st = pg.locator("button.st-card").inner_text()
     check(("à regarder" in st) if nh else ("Sauvegarde à faire" in st), "carte d'état (%d points) : %r" % (nh, st))
