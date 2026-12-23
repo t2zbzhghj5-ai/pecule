@@ -541,15 +541,6 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .set-foot{display:flex;justify-content:center;gap:10px}
 .set-foot .link{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;font-size:15px;font-weight:600}
 .tile .s{font-size:12.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dtile{font:inherit;color:inherit;text-align:left;width:100%;min-width:0;border:0}
-.ktiles{display:grid;grid-template-columns:1fr;gap:8px;position:relative}
-.ktiles.many{grid-template-columns:repeat(3,1fr)}
-.ktiles.many .ktile:first-child{grid-column:1/-1}
-.ktile{padding:10px 12px;min-width:0;text-align:left}
-.ktile .l{display:flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ktile .v{font-size:17px;white-space:nowrap}
-.ktile .l.kname{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow:hidden;line-height:1.25;word-break:break-word}
-.ktile .s{font-size:11.5px}
 
 /* Maquette R : blocs pastel. .pc + --pb (fond) / --pi (texte de la couleur) posés en ligne ou par .p-xxx */
 .p-butter{--pb:var(--p-butter);--pi:var(--pi-butter)}.p-sky{--pb:var(--p-sky);--pi:var(--pi-sky)}.p-lilac{--pb:var(--p-lilac);--pi:var(--pi-lilac)}
@@ -797,26 +788,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .prow svg{color:var(--pi)}
 /* v124 : accueil, vignettes de budget en grille et « N à valider › » sous le solde validé */
 .bgrid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.bgrid2 .bpill{width:auto;min-width:0}
-.kval{display:inline-flex;align-items:center;margin-top:6px;border:0;border-radius:10px;padding:4px 9px;min-height:28px;background:var(--aov);color:var(--pi);font-size:12.5px;font-weight:700;white-space:nowrap}
 @media (min-width: 1000px){.bgrid2{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}}
-.ktiles .dtile{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
 /* v125 (maquette A « les bulles ») : restant dans un grand cercle, solde et cartes en pilules, budgets en bulles */
-.rblock.rround{background:none;padding:0;align-items:center;text-align:center;align-self:center;position:relative;width:192px;height:192px;border-radius:50%}
-.rround .rr-ring{position:absolute;inset:0;width:100%;height:100%}
-.rround .rr-bg{fill:var(--p-butter)}.rround.neg .rr-bg{fill:var(--p-rose)}
-.rround .rr-tr,.rround .rr-on{fill:none;stroke-width:8}.rround .rr-tr{stroke:var(--track)}
-.rround .rr-on{stroke:var(--pi-butter);stroke-linecap:round;opacity:.55}.rround.neg .rr-on{stroke:var(--pi-rose)}
-.rround .rr-in{position:absolute;inset:12px;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.rround .rb-l{font-size:12px;font-weight:600;white-space:nowrap}
-.rround .rb-big{margin-top:2px;line-height:1.1;white-space:nowrap}
-.rround .rb-pill{margin-top:5px;min-height:28px;border-radius:14px;font-size:11px;padding:0 7px;white-space:nowrap}
-.ktiles.kpills{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.ktiles.kpills.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
-.kpills.n1 .ktile{grid-column:2}
-.kpills .ktile{border-radius:39px;min-height:78px;padding:8px 8px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:0}
-.kpills .ktile .l,.kpills .ktile .l.kname{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:unset;font-size:12px}
-.kpills .ktile .v{font-size:16px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.kpills .ktile .s{font-size:11px;white-space:nowrap}
-.kpills .kval{margin-top:1px;padding:2px 0;min-height:24px;background:none;font-size:11.5px}
 .bgrid2.bbubs{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 6px}
 .bbubs .bpill{background:none;padding:0;border-radius:0;align-items:center;text-align:center;gap:3px;width:auto;min-width:0}
 .bbubs .bb-c{position:relative;display:block;width:96px;height:96px;flex:none}
@@ -857,3 +830,16 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .cap-pbox{display:flex;flex-direction:column;gap:10px;margin:12px 0}
 .cap-paste{width:100%;box-sizing:border-box;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px dashed var(--muted);border-radius:14px;padding:12px;resize:none;min-height:96px}
 .cap-pbox .qk-pst{align-self:flex-start}
+/* v140 (maquette E) : le compte choisi en grand cercle à sa couleur, les autres comptes en petits cercles, jamais de carte */
+.hgl{display:flex;flex-direction:column;align-items:center;gap:18px;padding:10px 0 8px}
+.haccs{display:flex;align-items:center;justify-content:center;gap:16px;max-width:100%}.haccs.many{flex-direction:column}
+.hbig{width:224px;height:224px;box-sizing:border-box;border-radius:50%;border:7px solid var(--pc,var(--pi));background:var(--pb);color:var(--pi);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;flex:none;font-size:13px;font-weight:500}
+.hb-n{font-size:19px;font-weight:700;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hb-l{white-space:nowrap}
+.hb-v{font-family:var(--display);font-weight:700;letter-spacing:-.035em;line-height:1.2;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.hb-d{border:0;border-radius:14px;min-height:28px;padding:0 10px;background:var(--aov);color:inherit;font:inherit;font-weight:600;white-space:nowrap}
+.hsms{display:flex;flex-direction:column;gap:14px}.haccs.many .hsms{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:12px}
+.hsm{width:104px;height:104px;border:0;border-radius:50%;padding:0 6px;background:var(--pb);color:var(--pi);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:inherit}
+.hs-n{font-size:14px;font-weight:700;max-width:88px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hs-v{font-size:18px;font-weight:700;letter-spacing:-.02em;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}.hs-v.long{font-size:15px}
+.hgo{border:0;border-radius:22px;min-height:44px;padding:0 18px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:600}
+@media (max-width:359px){.hbig{width:196px;height:196px}.hsm{width:88px;height:88px}.haccs{gap:10px}}

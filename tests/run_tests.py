@@ -135,9 +135,16 @@ class App:
         return self.js("return Object.values(D.A().acc).find(a => a.name === arg)?.id || null;", name)
 
     def pick(self, name):
+        # v140 : l'accueil n'a plus de menu, le compte se choisit en touchant son cercle (ailleurs : menu « Choisir un compte »)
         if not self.pg.locator(".accpill").count():
             self.pg.evaluate("location.hash = '#comptes'")
             self.wait(400)
+            i = self.acc_id(name)
+            if self.pg.locator('main .hbig[data-acc="%s"]' % i).count():
+                return
+            self.pg.click('main .hsm[data-acc="%s"]' % i)
+            self.wait(500)
+            return
         self.pg.click(".accpill")
         self.pg.click('.sheet .row:has-text("%s")' % name)
         self.wait(500)
@@ -262,9 +269,10 @@ def check_cards(a, n=None):
     for c in cards:
         check(near(c["nx"], -occ_cut[c["name"]]), "%s : prochain débit %s ≠ encours à la clôture %s" % (c["name"], c["nx"], -occ_cut[c["name"]]))
         check(near(-c["val"] + c["pend"] + (c["nx"] + c["enc"]), c["nx"]), "%s : validé %s + à valider %s + prévus ≠ %s" % (c["name"], -c["val"], c["pend"], c["nx"]))
-        a.pick(c["name"])
+        a.js("D.NAV.push({v: 'acc', id: arg});", a.acc_id(c["name"])); a.wait(500)  # v140 : les cartes ne sont plus sur l'accueil
         t = a.pg.inner_text("main section")
-        check(("%.2f" % c["nx"]).replace(".", ",") in t.replace(" ", "").replace(" ", ""), "%s : montant du prochain débit absent de l'accueil" % c["name"])
+        check(("%.2f" % c["nx"]).replace(".", ",") in t.replace(" ", "").replace(" ", ""), "%s : montant du prochain débit absent de la page de la carte" % c["name"])
+    a.js("D.NAV.tab('prev')"); a.wait(500)
     a.pg.click(".accpill")
     t = a.pg.inner_text(".sheet")
     for c in cards:
@@ -2129,8 +2137,7 @@ def reorganiser_comptes(br, url):
     a = App(br, url)
     a.import_ic(FICTIF)
     def cards_home():
-        a.pick("Joint")
-        return [x.split(" : ")[0] for x in a.pg.locator("button.ktile").evaluate_all("l => l.map(b => b.getAttribute('aria-label'))")]
+        return a.js("return D.kidsOf(D.accList(), arg).map(c => c.name);", a.acc_id("Joint"))  # v140 : plus de cartes sur l'accueil
     before = cards_home()
     check(len(before) == 2, "cartes sous le Joint : %s" % before)
     a.pg.evaluate("location.hash = '#mes'")
@@ -2144,7 +2151,7 @@ def reorganiser_comptes(br, url):
     a.wait(500)
     a.pg.click('[aria-label="Terminer la réorganisation"]')
     after = cards_home()
-    check(after == before[::-1], "ordre des cartes sur l'accueil : %s (attendu %s)" % (after, before[::-1]))
+    check(after == before[::-1], "ordre des cartes : %s (attendu %s)" % (after, before[::-1]))
     a.pg.evaluate("location.hash = '#mes'")
     a.wait(300)
     a.pg.click("text=Réorganiser")
@@ -2153,6 +2160,9 @@ def reorganiser_comptes(br, url):
     a.wait(500)
     rows = a.pg.locator("main .card .row .t1").all_inner_texts()
     check(rows[:4] == ["Joint", after[0], after[1], "Courant"], "Joint monté avec ses cartes : %s" % rows[:5])
+    a.pick("Livret")
+    small = a.pg.locator("main .hsm .hs-n").all_inner_texts()
+    check(small[:2] == ["Joint", "Courant"], "petits cercles pas dans l'ordre des comptes : %s" % small)
     a.no_errors("réorganiser")
     a.close()
 
@@ -2253,7 +2263,7 @@ def rentrees_et_solde_de_depart(br, url):
     a.js("D.Store.put({k: 'tx', id: 'tx_prime', account: arg, date: '2026-11-28', name: 'Prime', amount: 300, splits: [{amount: 300}], st: 'saisie'});", c)
     a.pick("Courant")
     t = a.pg.inner_text("main section")
-    check("rentrée" not in t.lower() and "Solde validé" in t, "accueil : %s" % t.replace("\n", " | ")[:300])
+    check("rentrée" not in t.lower() and "Tu peux encore dépenser" in t, "accueil : %s" % t.replace("\n", " | ")[:300])
     a.js("D.SHEET.open({type: 'acc', id: arg});", c)
     a.wait(500)
     check(not a.pg.locator(".sheet .banner[role=status]").count(), "avertissement affiché sans changement")
@@ -2569,45 +2579,46 @@ def reglages_clarte(br, url):
 
 
 @test
-def accueil_debit_cartes(br, url):
-    """Accueil (maquette K) : solde validé puis une tuile par carte du compte (son débit différé, sa date) ; toucher une carte l'ouvre."""
+def accueil_comptes_sans_cartes(br, url):
+    """v140 (maquette E) : l'accueil montre les comptes en cercles, jamais une carte ni un prêt ; toucher un petit cercle le passe en grand et ses budgets suivent ; « Voir le compte » ouvre sa page ; une carte choisie dans Prévisions laisse l'accueil sur son compte ; livret : solde moins ce qui reste dans ses budgets."""
     a = App(br, url)
     a.import_ic(FICTIF)
     pg = a.pg
     norm = lambda x: x.replace("\u202f", " ").replace("\xa0", " ")
-    a.pick("Joint")
-    j = a.acc_id("Joint")
-    # v132 (Nicolas) : la tuile montre le solde validé de la carte (l'encours de la banque), plus le prochain débit prévu
-    want = a.js("return D.kidsOf(D.accList(), arg).filter(c => c.type === 'carte').map(c => [c.name, D.balance(c.id, {cleared: true}), (D.cardNext(c) || {}).amt || 0, D.cardPending(c.id).n]);", j)
-    tiles = pg.locator("button.ktile")
-    check(tiles.count() == len(want) == 2, "tuiles de cartes du Joint : %d (attendu %d)" % (tiles.count(), len(want)))
-    for i, (nm, val, nxt, npend) in enumerate(want):
-        t = norm(tiles.nth(i).inner_text())
-        f = lambda x: ("−" if x < 0 else "") + "{:,.2f}".format(abs(x)).replace(",", " ").replace(".", ",")
-        check(f(val) in t and "débit le" in t and nm in t and "à valider" not in t, "tuile %s : %r (attendu %s validé)" % (nm, t, f(val)))
-        if abs(nxt + val) > 0.005:
-            check(f(-nxt) not in t, "tuile %s : prochain débit affiché %r" % (nm, t))
-    # liste « Choisir un compte » : la date du débit seulement sous la carte, le solde validé à droite
-    pg.locator(".gh-pill, .accpill").first.click(); a.wait(400)
-    sh = norm(pg.inner_text(".sheet"))
-    check("débit de " not in sh and "débit le " in sh, "Choisir un compte : %r" % sh[:300])
-    pg.keyboard.press("Escape"); a.wait(300)
-    if pg.locator(".sheet").count(): pg.locator(".sheet .link").filter(has_text="Annuler").first.click(); a.wait(300)
-    check("Solde validé" in pg.inner_text("main section") and "rentrée" not in pg.inner_text("main section").lower(), "solde validé absent ou rentrée affichée")
-    cc = a.acc_id("Carte Claire")
-    a.js("D.Store.put({...D.A().acc[arg], name: 'CB 1234'});", cc)
-    a.wait(400)
-    check("CB 1234" in pg.locator("button.ktile").nth(1).inner_text(), "nom de carte raccourci : %r" % pg.locator("button.ktile").nth(1).inner_text())
-    a.js("D.Store.put({...D.A().acc[arg], name: 'Carte Claire'});", cc)
-    a.wait(400)
-    pg.locator('button.ktile[aria-label^="Carte Claire"]').click()
-    a.wait(500)
-    check(a.js("return D.A().acc[D.S().mainAcc].name;") == "Carte Claire", "toucher la tuile n'ouvre pas la carte")
-    # un compte sans carte : une seule tuile, le solde validé
-    liv = a.js("return D.accList().find(x => x.type !== 'carte' && x.type !== 'pret' && !D.kidsOf(D.accList(), x.id).some(k => k.type === 'carte')).name;")
-    a.pick(liv)
-    check(pg.locator("button.ktile").count() == 0 and "Solde validé" in pg.inner_text("main section"), "compte sans carte (%s)" % liv)
-    a.no_errors("accueil, une tuile par carte")
+    want = a.js("return D.accList().filter(x => ['courant', 'epargne', 'especes'].includes(x.type)).map(x => x.id);")
+    shown = lambda: pg.locator("main [data-acc]").evaluate_all("l => l.map(e => e.dataset.acc)")
+    cards = a.js("return D.accList().filter(x => ['carte', 'pret'].includes(x.type)).map(x => x.name);")
+    seen = {}
+    for nm in ("Courant", "Joint", "Livret"):
+        a.pick(nm); a.wait(300)
+        check(pg.locator("main .hbig").get_attribute("data-acc") == a.acc_id(nm), "%s pas en grand" % nm)
+        check(sorted(shown()) == sorted(want), "comptes de l'accueil (%s) : %s" % (nm, shown()))
+        t = pg.inner_text("main")
+        check(not any(c in t for c in cards) and "débit le" not in t and "Solde validé" not in t, "carte, prêt ou solde validé sur l'accueil : %r" % t[:300])
+        seen[nm] = pg.locator("main .bbubs .bpn").all_inner_texts()
+        if nm != "Livret":
+            v = a.js("const x = D.A().acc[arg], g = D.glanceState(arg); return g.eomB;", a.acc_id(nm))
+            f = ("−" if v < 0 else "") + "{:,}".format(int(abs(v) + 0.5)).replace(",", " ") + " €"
+            check(f == norm(pg.locator("main .hb-v").inner_text()), "restant du %s : %r (attendu %s)" % (nm, pg.locator("main .hb-v").inner_text(), f))
+            check(pg.locator("main .hb-d").inner_text().startswith("jusqu'au"), "date du restant absente")
+    check(seen["Courant"] != seen["Joint"] or seen["Joint"] != seen["Livret"], "les budgets ne suivent pas le compte : %s" % seen)
+    # livret : 380 € encore réservés dans une enveloppe de 500 € (120 € dépensés)
+    liv = a.acc_id("Livret")
+    b0 = a.js("return D.balance(arg, {upTo: D.today()});", liv)
+    a.js("""D.Store.bulk([['put', {k: 'cat', id: 'cat_hl', name: 'Réserve test', type: 'dep', parent: null}],
+      ['put', {k: 'bdg', id: 'bdg_hl', name: 'Réserve test', accounts: [arg], remaining: true, remAcc: arg, hidden: false, order: 50}],
+      ['put', {k: 'bud', id: 'bud_hl', budget: 'bdg_hl', cat: 'cat_hl', amount: 500, income: false, start: '2026-01-01', end: null, dur: {n: 1, u: 'y'}, carry: false, hist: []}],
+      ['put', {k: 'tx', id: 'tx_hl', account: arg, date: D.today(), name: 'Essai', amount: -120, splits: [{amount: -120, cat: 'cat_hl'}], st: 'saisie', pay: 'cb'}]]);""", liv); a.wait(500)
+    v = b0 - 120 - 380
+    f = "{:,}".format(int(abs(v) + 0.5)).replace(",", " ") + " €"
+    t = norm(pg.locator("main .hbig").inner_text())
+    check(f in t and ("Libre" in t if v >= 0 else "Il manque" in t), "livret : %r (attendu %s)" % (t, f))
+    # une carte choisie ailleurs : l'accueil reste sur le compte débité
+    a.js("D.Store.put({...D.S(), k: 'set', id: 'set_main', mainAcc: arg});", a.acc_id("Carte Claire")); a.wait(400)
+    check(pg.locator("main .hbig").get_attribute("data-acc") == a.acc_id("Joint"), "carte choisie : l'accueil devrait montrer le Joint")
+    pg.click("main .hgo"); a.wait(600)
+    check(pg.locator("header h1").inner_text() == "Joint" and "Solde validé" in pg.inner_text("main"), "« Voir le compte » n'ouvre pas la page du Joint")
+    a.no_errors("accueil, comptes sans cartes")
     a.close()
 
 
@@ -2747,7 +2758,7 @@ def mise_a_jour(br, url):
     check("Version 999 disponible" in t and "Mettre à jour" in t, "nouvelle version dans Réglages : %r" % t)
     a.js("D.NAV.tab('comptes')"); a.wait(500)
     check(pg.locator("main .updb").count() == 1 and "Mettre à jour" in pg.locator("main .updb").inner_text(), "bandeau absent")
-    check(pg.locator("main .updb").bounding_box()["y"] < pg.locator("main .rblock").bounding_box()["y"], "bandeau pas au-dessus du restant")
+    check(pg.locator("main .updb").bounding_box()["y"] < pg.locator("main .hbig").bounding_box()["y"], "bandeau pas au-dessus du restant")
     pg.locator('.updb-x').click(); a.wait(300)
     check(pg.locator("main .updb").count() == 0, "« Plus tard » ne cache pas le bandeau")
     a.js("window.__avant = 1; D.UPD.hide = false; D.NAV.push({v: 'settings'})"); a.wait(400)
@@ -2774,9 +2785,9 @@ def design_enveloppes(br, url):
         a.import_ic(FICTIF)
         pg = a.pg
         a.pick("Joint")
-        blk = pg.locator("main .rblock").first
+        blk = pg.locator("main .hbig").first
         check(blk.count() == 1 and "Tu peux encore dépenser" in blk.inner_text(), "bloc du restant absent")
-        check(pg.locator("main .ktile.pc").count() == 3, "tuiles pastel : %d" % pg.locator("main .ktile.pc").count())
+        check(pg.locator("main .hsm[class*=' p-']").count() == 2, "petits cercles des autres comptes : %d" % pg.locator("main .hsm").count())
         check(pg.locator("main .bpill.pc").count() >= 1, "budgets de l'accueil sans couleur")
         a.js("D.NAV.tab('budgets')"); a.wait(600)
         check(pg.locator(".bpoche.apoche[class*=' p-']").count() == pg.locator(".bpoche").count() > 0, "poches de budgets sans couleur")
@@ -2790,7 +2801,7 @@ def design_enveloppes(br, url):
 
 @test
 def accueil_bulles(br, url):
-    """v125 (maquette A « les bulles »), v126 (maquette C « le trio » : cercle de 192 px, solde et cartes en pilules égales sur une ligne) : le restant dans un grand cercle rond avec l'anneau des jours restants, solde validé et cartes en pilules, budgets en bulles (3 par ligne, anneau qui se vide, rose quand c'est dépassé) ; en clair et en sombre, sur le Courant (une carte) et le Joint (deux cartes)."""
+    """v125 (maquette A « les bulles »), v140 (maquette E) : le compte choisi dans un grand cercle à sa couleur, les autres comptes en petits cercles à droite, budgets en bulles (3 par ligne, anneau qui se vide, rose quand c'est dépassé) ; en clair et en sombre, sur le Courant (une carte) et le Joint (deux cartes)."""
     for dark in (False, True):
         a = App(br, url, dark=dark)
         a.import_ic(FICTIF)
@@ -2801,22 +2812,15 @@ def accueil_bulles(br, url):
         nover = 0
         for acc in ("Courant", "Joint"):
             a.pick(acc); a.wait(400)
-            r = pg.locator("main .rblock.rround").first
-            box = r.bounding_box()
-            check(r.count() == 1 and abs(box["width"] - box["height"]) < 1, "restant pas rond (%s) : %s" % (acc, box))
-            check(pg.locator("main .rround .rr-on").count() == 1, "anneau des jours absent (%s)" % acc)
-            pill = pg.locator("main .rround .rb-pill").inner_text().replace("\u202f", " ").replace("\xa0", " ")
-            ib, bb = pg.locator("main .rround .rr-in").bounding_box(), pg.locator("main .rround .rb-big").bounding_box()
-            check(bb["width"] <= ib["width"] + 1, "montant du restant plus large que le cercle (%s) : %s > %s" % (acc, bb["width"], ib["width"]))
-            check(pill.startswith("jusqu'au") and "jour" not in pill and "aujourd'hui" not in pill and "·" not in pill, "pastille du restant (date seule) : %r" % pill)
-            for sel in (".rb-l", ".rb-pill"):
-                w = pg.locator("main .rround " + sel).bounding_box()["width"]
-                check(w <= 158, "%s touche le bord du cercle (%s) : %s px" % (sel, acc, w))
-            check(abs(box["width"] - 192) < 2, "cercle du restant pas à 192 px (%s) : %s" % (acc, box["width"]))
-            ys = pg.locator("main .kpills .ktile").evaluate_all("l => l.map(e => [Math.round(e.getBoundingClientRect().top), Math.round(e.getBoundingClientRect().width)])")
-            check(len(set(y for y, w in ys)) == 1 and max(w for y, w in ys) - min(w for y, w in ys) <= 1, "pilules pas égales sur une ligne (%s) : %s" % (acc, ys))
-            rr = pg.locator("main .kpills .ktile").evaluate_all("l => l.map(e => parseFloat(getComputedStyle(e).borderTopLeftRadius))")
-            check(rr and all(x >= 30 for x in rr), "pilules pas arrondies (%s) : %s" % (acc, rr))
+            box = pg.locator("main .hbig").bounding_box()
+            check(abs(box["width"] - box["height"]) < 1 and abs(box["width"] - 224) < 2, "grand cercle pas rond ou pas à 224 px (%s) : %s" % (acc, box))
+            for sel in (".hb-n", ".hb-l", ".hb-v", ".hb-d"):
+                w = pg.locator("main .hbig " + sel).first.bounding_box()["width"]
+                check(w <= 186, "%s touche le bord du cercle (%s) : %s px" % (sel, acc, w))
+            for sm in pg.locator("main .hsm").all():
+                b = sm.bounding_box()
+                check(abs(b["width"] - b["height"]) < 1 and b["x"] >= box["x"] + box["width"] and b["x"] + b["width"] <= 390, "petit cercle mal placé (%s) : %s" % (acc, b))
+                check(sm.locator(".hs-v").bounding_box()["width"] <= 92, "montant plus large que le petit cercle (%s)" % acc)
             bub = pg.locator("main .bbubs .bpill")
             if bub.count():
                 c = bub.first.locator(".bb-c").bounding_box()
@@ -3459,8 +3463,7 @@ def accueil_retouches(br, url):
       ['put', {k: 'bud', id: 'bud_t_acc', budget: 'bdg_t_acc', cat: 'cat_t_acc', amount: 300, income: false, start: (([y, m]) => (m === 12 ? y + 1 : y) + '-' + String(m === 12 ? 1 : m + 1).padStart(2, '0') + '-01')(D.today().split('-').map(Number)), end: null, dur: {n: 1, u: 'm'}, carry: false, hist: []}]]);""", cour); a.wait(300)
     a.js("D.NAV.tab('comptes')"); a.wait(400)
     a.pick("Courant")
-    pill = pg.locator('header [aria-label^="Changer de compte"]')
-    check("tinted p-" in pill.get_attribute("class"), "pastille du compte sans sa couleur : %s" % pill.get_attribute("class"))
+    check(" p-" in pg.locator("main .hbig").get_attribute("class"), "grand cercle sans la couleur du compte")  # v140 : plus de menu sur l'accueil
     soon = pg.locator(".bpill", has_text="Sorties")
     check(soon.count() == 1 and "300" in soon.inner_text() and "à partir du" in soon.inner_text(), "budget à venir sans montant : %s" % (soon.inner_text() if soon.count() else None))
     check(pg.locator(".dops").count() == 0, "liste d'opérations encore sur l'accueil (v124)")

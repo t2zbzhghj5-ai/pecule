@@ -1106,10 +1106,6 @@ function pvReg(hx) {
   }
   return k;
 }
-const CARD_FAMS = ["lilac", "peach", "mint", "rose"];
-/* v129 : la tuile d'une carte prend la couleur de la carte ; deux cartes de même couleur (ou sans couleur) gardent les anciennes familles, pour rester distinctes */
-const cardFam = (cards, i) => { const col = x => String(x.color || "").toLowerCase(), c = col(cards[i]);
-  return /^#[0-9a-f]{6}$/.test(c) && !cards.some((x, j) => j !== i && col(x) === c) ? pfam(c) : CARD_FAMS[i % CARD_FAMS.length]; };
 const budColor = b => b.color || BUD_COLORS[(budgets(true).findIndex(x => x.id === b.id) + BUD_COLORS.length) % BUD_COLORS.length];
 /* v116 (maquette A « le mois sous les vignettes ») : sous le montant d'une vignette de l'accueil, la période à laquelle il se rapporte */
 function bdgWhen(ls, st) {
@@ -1237,54 +1233,41 @@ function MaqChart({pts}) {
     ${dots.map(i => html`<circle cx=${x(i)} cy=${y(vals[i])} r="4.5" fill=${vals[i] < 0 ? "var(--low)" : "var(--accent)"} stroke="var(--surface)" stroke-width="2" />`)}
   </svg>`;
 }
+/* v140 (maquette E « mélange de A et D ») : l'accueil ne montre que les comptes de dépôt et d'épargne, jamais une carte ni un prêt.
+   Le compte choisi en grand, les autres en petits cercles (toucher = il passe en grand et ses budgets suivent). */
+const homeAccs = () => accList().filter(a => ["courant", "especes", "epargne"].includes(a.type));
+/* Le compte affiché en grand : celui choisi ; si c'est une carte (choisie dans Prévisions), le compte où elle est débitée */
+const homeAcc = () => { const l = homeAccs(), m = A().acc[mainAcc()]; return (m && (l.find(a => a.id === m.id) || (m.type === "carte" && l.find(a => a.id === m.linked)))) || l[0] || null; };
+const homeName = a => { const n = a.name.replace(/^compte\s+/i, "").trim(); return n ? n.charAt(0).toUpperCase() + n.slice(1) : a.name; };
+/* Ce que dit le cercle : le restant à la fin de la période ; pour l'épargne, le solde du jour moins ce qui reste à dépenser dans ses budgets */
+function homeSum(a) {
+  if (a.type !== "epargne") { const [E, v] = accEnd(a); return {l: "Tu peux encore dépenser", v, E}; }
+  const t = today(); let res = 0, n = 0;
+  for (const b of budgets()) { if (b.remaining === false || budRemAcc(b) !== a.id) continue;
+    for (const l of linesOf(b.id)) { if (l.income) continue; const x = lineAt(l, t); if (x && x.bud > 0) { n++; res += Math.max(0, x.bud - x.spent); } } }
+  const v = r2(balance(a.id, {upTo: t}) - res);
+  return n && v < -0.004 ? {l: "Il manque", v, abs: true, s: "pour tes budgets"} : {l: n ? "Libre" : "Disponible", v, s: n ? "hors budgets" : "aujourd'hui"};
+}
 function Glance() {
-  const id = mainAcc(); if (!id) return null;
-  const g = glanceState(id), t = today(), a = g.a;
-  const isCard = a.type === "carte", isLoan = a.type === "pret";
-  if (isLoan) return html`<section class="hero"><div class="cap" style="margin:0">Capital restant dû</div><div class="big">${fmt(-g.b)}</div></section>`;
-  if (isCard) { const nx = cardNext(a), val = balance(id, {cleared: true}), pend = cardPending(id), enc = balance(id), diff = nx ? r2(nx.amt + enc) : 0, lk = a.linked && A().acc[a.linked];
-    return html`<section style="display:flex;flex-direction:column;gap:10px"><div class="hero">
-      <div class="cap" style="margin:0">${nx ? "Prochain débit le " + dayShort(nx.date) : "Encours"}</div><div class="big">${nx ? fmt(nx.amt) : fmt(enc)}</div>
-      ${nx && Math.abs(diff) > 0.004 && html`<div style="font-size:14px;color:var(--muted);margin-top:4px">${diff > 0 ? "dont " + fmt(diff) + " prévus d'ici le " + dayShort(nx.cut || nx.date) : fmt(-diff) + " d'achats après le " + dayShort(nx.cut || nx.date) + " partiront au débit suivant"}</div>`}
-      ${lk && html`<button class="link" style="margin-top:10px;font-size:14px;font-weight:500;color:var(--muted);padding:6px 0;text-align:left" onClick=${() => Store.put({...S(), k: "set", id: "set_main", mainAcc: a.linked})}>Débitée sur le <b style="color:var(--accent)">${A().acc[a.linked].name.replace(/^Compte/, "compte")}</b>${nx ? "" : " le " + dayShort(nextDebit(a))} ›</button>`}</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-        <div class="tile pc p-sky"><div class="l">Solde validé</div><div class="v">${fmt(-val)}</div></div>
-        <div class="tile pc p-lilac"><div class="l">${"À valider" + (pend.n ? " · " + pend.n + (pend.n > 1 ? " opérations" : " opération") : "")}</div><div class="v">${fmt(pend.amt)}</div></div>
-      </div></section>`; }
-  /* Débit différé des cartes du compte (maquette F) : à la place de l'ancienne « Prochaine rentrée » */
-  const cards = kidsOf(accList(), id).filter(c => c.type === "carte");
-  /* v124 (maquette A « accueil sans opérations ») : les opérations restent sur la page du compte ; l'accueil dit seulement combien attendent */
-  /* v132 (demande de Nicolas) : plus de « n à valider › » sous le solde validé ; les opérations à valider sont sur la page du compte */
-  /* Maquette K : une tuile par carte, à côté du solde validé, avec le nom exact de la carte */
-  /* Maquette R : le restant dans un bloc jaune (rose s'il passe sous zéro), puis des tuiles pastel */
-  /* v126 (maquette C « le trio ») : cercle de 192 px, solde et cartes en pilules égales sur une ligne (3 par ligne au plus)
-     v125 (maquette A « les bulles ») : le restant dans un grand cercle, l'anneau = les jours qui restent jusqu'à la fin du restant ; solde et cartes en pilules */
-  /* v128 (demande de Nicolas) : la pastille ne montre que la date, plus le nombre de jours (débit différé : la date choisie compte, pas le décompte) */
-  const [ps0] = accPeriod(a), dLeft = Math.max(0, daysBetween(t, g.pe)), dTot = Math.max(1, daysBetween(ps0 < g.pe ? ps0 : t, g.pe) + 1), dFrac = Math.min(1, dLeft / dTot);
-  const RC = 2 * Math.PI * 110, rTxt = fmt(g.eomB), rSize = rTxt.length <= 8 ? 34 : rTxt.length <= 10 ? 29 : rTxt.length <= 12 ? 25 : 22;
-  return html`<section style="display:flex;flex-direction:column;gap:12px;padding-top:2px">
-    <div class=${"rblock rround" + (g.eomB < 0 ? " neg" : "")}>
-      <svg class="rr-ring" viewBox="0 0 236 236" aria-hidden="true"><circle cx="118" cy="118" r="110" class="rr-bg" /><circle cx="118" cy="118" r="110" class="rr-tr" /><circle cx="118" cy="118" r="110" class="rr-on" stroke-dasharray=${(RC * dFrac).toFixed(1) + " " + RC.toFixed(1)} transform="rotate(-90 118 118)" /></svg>
-      <div class="rr-in">
-        <div class="rb-l">Tu peux encore dépenser</div>
-        <div class="rb-big" style=${"font-size:" + rSize + "px"}>${rTxt}</div>
-        <button class="rb-pill" onClick=${() => SHEET.open({type: "reset", id})} aria-label=${"Restant calculé jusqu'au " + dayShort(g.pe) + ", toucher pour changer la date"}>jusqu'au ${dayShort(g.pe)}</button>
+  const a = homeAcc(); if (!a) return null;
+  const g = homeSum(a), rest = homeAccs().filter(x => x.id !== a.id), many = rest.length > 2;
+  const big = fmt0(g.abs ? -g.v : g.v), size = big.length <= 7 ? 42 : big.length <= 8 ? 37 : big.length <= 10 ? 31 : 25;
+  return html`<section class="hgl">
+    <div class=${"haccs" + (many ? " many" : "")}>
+      <div class=${"hbig p-" + accFam(a)} data-acc=${a.id} key=${a.id}>
+        <b class="hb-n">${homeName(a)}</b><span class="hb-l">${g.l}</span>
+        <span class="hb-v" style=${"font-size:" + size + "px" + (g.v < -0.004 ? ";color:var(--neg)" : "")}>${big}</span>
+        ${g.E ? html`<button class="hb-d" onClick=${() => SHEET.open({type: "reset", id: a.id})} aria-label=${"Restant calculé jusqu'au " + dayShort(g.E) + ", toucher pour changer la date"}>jusqu'au ${dayShort(g.E)}</button>` : html`<span class="hb-l">${g.s}</span>`}
       </div>
+      ${rest.length > 0 && html`<div class="hsms">${rest.map(x => { const q = homeSum(x), v = fmt0(q.v);
+        return html`<button class=${"hsm p-" + accFam(x)} key=${x.id} data-acc=${x.id} onClick=${() => Store.put({...S(), k: "set", id: "set_main", mainAcc: x.id})} aria-label=${"Afficher " + x.name + " : " + q.l.toLowerCase() + " " + fmt0(q.abs ? -q.v : q.v)}>
+          <span class="hs-n">${homeName(x)}</span><span class=${"hs-v" + (v.length > 8 ? " long" : "")} style=${q.v < -0.004 ? "color:var(--neg)" : ""}>${v}</span></button>`; })}</div>`}
     </div>
-    <div class=${"ktiles kpills n" + Math.min(3, 1 + cards.length)}>
-      <div class="tile ktile pc p-sky"><div class="l">Solde validé</div><div class="v" style=${g.b < 0 ? "color:var(--neg)" : ""}>${fmt(g.b)}</div><div class="s">à la banque</div></div>
-      ${cards.map((c, i) => {
-        /* v132 (demande de Nicolas) : sur l'accueil, hors restant, les montants sont ceux de la banque : la tuile d'une carte montre son solde validé
-           (l'« Encours » de l'app de la banque), plus le prochain débit prévu ; dessous, la date du débit seulement (pas de « n à valider », demande de Nicolas) */
-        const v = balance(c.id, {cleared: true}), d = isImm(c) ? null : nextDebit(c);
-        const sub = isImm(c) ? "débit immédiat" : d ? "débit le " + dayShort(d) : "";
-        return html`<button class=${"tile ktile dtile pc p-" + cardFam(cards, i)} onClick=${() => Store.put({...S(), k: "set", id: "set_main", mainAcc: c.id})} aria-label=${c.name + " : solde validé " + fmt(v) + (sub ? ", " + sub : "") + ". Ouvrir la carte"}>
-          <div class="l kname">${c.name}</div><div class="v">${fmt(v)}</div><div class="s">${sub}</div></button>`; })}
-    </div>
+    <button class="hgo" onClick=${() => NAV.push({v: "acc", id: a.id})}>Voir le compte ›</button>
   </section>`;
 }
 function GlanceBudgets() {
-  const id = mainAcc(); if (!id) return null; const g = glanceState(id);
+  const id = homeAcc()?.id; if (!id) return null; const g = glanceState(id);
   return html`<${BudgetCursors} id=${id} cardIds=${g.cardIds} card />`;
 }
 const ALL_IC = html`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" /></svg>`;
@@ -1340,9 +1323,9 @@ function AccPickSheet({close, cur, onPick, allLbl, keep}) {
   </${Sheet}>`;
 }
 function Accounts() {
-  const main = mainAcc();
+  const main = homeAcc();
   return html`
-    <header class="top" style="align-items:center;gap:8px"><span style="display:flex;align-items:center;gap:6px;min-width:0;flex:1"><${AccPill} tint /></span><span class="muted" style="font-size:13px;font-weight:500;white-space:nowrap">${(d => d.charAt(0).toUpperCase() + d.slice(1))(P(today()).toLocaleDateString("fr-FR", {weekday: "short", day: "numeric", month: "short"}))}</span></header>
+    <header class="top" style="align-items:center;gap:8px"><h1 style="flex:1">Accueil</h1><span class="muted" style="font-size:13px;font-weight:500;white-space:nowrap">${(d => d.charAt(0).toUpperCase() + d.slice(1))(P(today()).toLocaleDateString("fr-FR", {weekday: "short", day: "numeric", month: "short"}))}</span></header>
     <main class="scr home" style="gap:20px">
       <div><${UpdBanner} /><${BackupNudge} /><${DataNudge} /><${Half50Banner} /><${CloseCard} /><${RestBanners} /></div>
       <${Glance} />
