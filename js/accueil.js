@@ -1239,28 +1239,22 @@ const homeAccs = () => accList().filter(a => ["courant", "especes", "epargne"].i
 /* Le compte affiché en grand : celui choisi ; si c'est une carte (choisie dans Prévisions), le compte où elle est débitée */
 const homeAcc = () => { const l = homeAccs(), m = A().acc[mainAcc()]; return (m && (l.find(a => a.id === m.id) || (m.type === "carte" && l.find(a => a.id === m.linked)))) || l[0] || null; };
 const homeName = a => { const n = a.name.replace(/^compte\s+/i, "").trim(); return n ? n.charAt(0).toUpperCase() + n.slice(1) : a.name; };
-/* Ce que dit le cercle : le restant à la fin de la période ; pour l'épargne, le solde du jour moins ce qui reste à dépenser dans ses budgets */
-function homeSum(a) {
-  if (a.type !== "epargne") { const [E, v] = accEnd(a); return {l: "Tu peux encore dépenser", v, E}; }
-  const t = today(); let res = 0, n = 0;
-  for (const b of budgets()) { if (b.remaining === false || budRemAcc(b) !== a.id) continue;
-    for (const l of linesOf(b.id)) { if (l.income) continue; const x = lineAt(l, t); if (x && x.bud > 0) { n++; res += Math.max(0, x.bud - x.spent); } } }
-  const v = r2(balance(a.id, {upTo: t}) - res);
-  return n && v < -0.004 ? {l: "Il manque", v, abs: true, s: "pour tes budgets"} : {l: n ? "Libre" : "Disponible", v, s: n ? "hors budgets" : "aujourd'hui"};
-}
+/* Ce que dit le cercle : le restant à la fin de la période, pour tous les comptes.
+   v141 : l'épargne aussi (en v140, elle retirait dès aujourd'hui toutes ses enveloppes, même celles qui partent dans plusieurs mois, sans date à choisir) */
+const homeSum = a => { const [E, v] = accEnd(a); return {l: "Tu peux encore dépenser", v, E}; };
 function Glance() {
   const a = homeAcc(); if (!a) return null;
   const g = homeSum(a), rest = homeAccs().filter(x => x.id !== a.id), many = rest.length > 2;
-  const big = fmt0(g.abs ? -g.v : g.v), size = big.length <= 7 ? 42 : big.length <= 8 ? 37 : big.length <= 10 ? 31 : 25;
+  const big = fmt0(g.v), size = big.length <= 7 ? 42 : big.length <= 8 ? 37 : big.length <= 10 ? 31 : 25;
   return html`<section class="hgl">
     <div class=${"haccs" + (many ? " many" : "")}>
       <div class=${"hbig p-" + accFam(a)} data-acc=${a.id} key=${a.id}>
         <b class="hb-n">${homeName(a)}</b><span class="hb-l">${g.l}</span>
         <span class="hb-v" style=${"font-size:" + size + "px" + (g.v < -0.004 ? ";color:var(--neg)" : "")}>${big}</span>
-        ${g.E ? html`<button class="hb-d" onClick=${() => SHEET.open({type: "reset", id: a.id})} aria-label=${"Restant calculé jusqu'au " + dayShort(g.E) + ", toucher pour changer la date"}>jusqu'au ${dayShort(g.E)}</button>` : html`<span class="hb-l">${g.s}</span>`}
+        <button class="hb-d" onClick=${() => SHEET.open({type: "reset", id: a.id})} aria-label=${"Restant calculé jusqu'au " + dayShort(g.E) + ", toucher pour changer la date"}>jusqu'au ${dayShort(g.E)}</button>
       </div>
       ${rest.length > 0 && html`<div class="hsms">${rest.map(x => { const q = homeSum(x), v = fmt0(q.v);
-        return html`<button class=${"hsm p-" + accFam(x)} key=${x.id} data-acc=${x.id} onClick=${() => Store.put({...S(), k: "set", id: "set_main", mainAcc: x.id})} aria-label=${"Afficher " + x.name + " : " + q.l.toLowerCase() + " " + fmt0(q.abs ? -q.v : q.v)}>
+        return html`<button class=${"hsm p-" + accFam(x)} key=${x.id} data-acc=${x.id} onClick=${() => Store.put({...S(), k: "set", id: "set_main", mainAcc: x.id})} aria-label=${"Afficher " + x.name + " : " + q.l.toLowerCase() + " " + v}>
           <span class="hs-n">${homeName(x)}</span><span class=${"hs-v" + (v.length > 8 ? " long" : "")} style=${q.v < -0.004 ? "color:var(--neg)" : ""}>${v}</span></button>`; })}</div>`}
     </div>
     <button class="hgo" onClick=${() => NAV.push({v: "acc", id: a.id})}>Voir le compte ›</button>

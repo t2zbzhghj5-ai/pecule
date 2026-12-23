@@ -48,9 +48,10 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 140;
+const APP_VERSION = 141;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
+  141: ["Accueil : le cercle d'un compte d'épargne montre de nouveau ce qu'il restera à la date de ton choix, virements prévus compris. Touche « jusqu'au … » pour changer le jour."],
   140: ["Accueil : tes comptes en cercles, sans les cartes. Le compte choisi est en grand avec ses budgets dessous ; touche un petit cercle pour passer à un autre compte.", "« Voir le compte » ouvre ses opérations. Les cartes et les soldes validés sont dans l'onglet Comptes."],
   139: ["Le guide et son lexique sont retirés de l'app (bouton « ? » de l'accueil et lien dans les Réglages)."],
   138: ["Saisie : l'accueil n'apparaît plus un instant quand tu choisis le type d'opération ou que tu reviens en arrière."],

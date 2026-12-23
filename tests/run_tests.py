@@ -2580,7 +2580,7 @@ def reglages_clarte(br, url):
 
 @test
 def accueil_comptes_sans_cartes(br, url):
-    """v140 (maquette E) : l'accueil montre les comptes en cercles, jamais une carte ni un prêt ; toucher un petit cercle le passe en grand et ses budgets suivent ; « Voir le compte » ouvre sa page ; une carte choisie dans Prévisions laisse l'accueil sur son compte ; livret : solde moins ce qui reste dans ses budgets."""
+    """v140 (maquette E) : l'accueil montre les comptes en cercles, jamais une carte ni un prêt ; toucher un petit cercle le passe en grand et ses budgets suivent ; « Voir le compte » ouvre sa page ; une carte choisie dans Prévisions laisse l'accueil sur son compte ; livret (v141) : même calcul que les autres comptes, une enveloppe lointaine n'est pas retirée avant sa date, la date se choisit."""
     a = App(br, url)
     a.import_ic(FICTIF)
     pg = a.pg
@@ -2596,23 +2596,38 @@ def accueil_comptes_sans_cartes(br, url):
         t = pg.inner_text("main")
         check(not any(c in t for c in cards) and "débit le" not in t and "Solde validé" not in t, "carte, prêt ou solde validé sur l'accueil : %r" % t[:300])
         seen[nm] = pg.locator("main .bbubs .bpn").all_inner_texts()
-        if nm != "Livret":
-            v = a.js("const x = D.A().acc[arg], g = D.glanceState(arg); return g.eomB;", a.acc_id(nm))
-            f = ("−" if v < 0 else "") + "{:,}".format(int(abs(v) + 0.5)).replace(",", " ") + " €"
-            check(f == norm(pg.locator("main .hb-v").inner_text()), "restant du %s : %r (attendu %s)" % (nm, pg.locator("main .hb-v").inner_text(), f))
-            check(pg.locator("main .hb-d").inner_text().startswith("jusqu'au"), "date du restant absente")
+        v = a.js("const x = D.A().acc[arg], g = D.glanceState(arg); return g.eomB;", a.acc_id(nm))
+        f = ("−" if v < 0 else "") + "{:,}".format(int(abs(v) + 0.5)).replace(",", " ") + " €"
+        check(f == norm(pg.locator("main .hb-v").inner_text()), "restant du %s : %r (attendu %s)" % (nm, pg.locator("main .hb-v").inner_text(), f))
+        check(pg.locator("main .hb-d").inner_text().startswith("jusqu'au"), "date du restant absente")
     check(seen["Courant"] != seen["Joint"] or seen["Joint"] != seen["Livret"], "les budgets ne suivent pas le compte : %s" % seen)
-    # livret : 380 € encore réservés dans une enveloppe de 500 € (120 € dépensés)
+    # livret (v141) : une enveloppe datée dans 200 jours, plus grosse que le solde, ne rend pas le restant négatif ; il suit la date choisie
     liv = a.acc_id("Livret")
-    b0 = a.js("return D.balance(arg, {upTo: D.today()});", liv)
-    a.js("""D.Store.bulk([['put', {k: 'cat', id: 'cat_hl', name: 'Réserve test', type: 'dep', parent: null}],
+    eur = lambda v: ("−" if v < -0.5 else "") + "{:,}".format(int(abs(v) + 0.5)).replace(",", " ") + " €"
+    big = lambda: norm(pg.locator("main .hb-v").inner_text())
+    before = big()
+    a.js("""const f = D.addDays(D.today(), 200); return D.Store.bulk([['put', {k: 'cat', id: 'cat_hl', name: 'Réserve test', type: 'dep', parent: null}],
       ['put', {k: 'bdg', id: 'bdg_hl', name: 'Réserve test', accounts: [arg], remaining: true, remAcc: arg, hidden: false, order: 50}],
-      ['put', {k: 'bud', id: 'bud_hl', budget: 'bdg_hl', cat: 'cat_hl', amount: 500, income: false, start: '2026-01-01', end: null, dur: {n: 1, u: 'y'}, carry: false, hist: []}],
-      ['put', {k: 'tx', id: 'tx_hl', account: arg, date: D.today(), name: 'Essai', amount: -120, splits: [{amount: -120, cat: 'cat_hl'}], st: 'saisie', pay: 'cb'}]]);""", liv); a.wait(500)
-    v = b0 - 120 - 380
-    f = "{:,}".format(int(abs(v) + 0.5)).replace(",", " ") + " €"
-    t = norm(pg.locator("main .hbig").inner_text())
-    check(f in t and ("Libre" in t if v >= 0 else "Il manque" in t), "livret : %r (attendu %s)" % (t, f))
+      ['put', {k: 'bud', id: 'bud_hl', budget: 'bdg_hl', cat: 'cat_hl', amount: 90000, income: false, first: f, once: false, start: D.dueStart(f, false), end: null, dur: {n: 1, u: 'y'}, carry: false, hist: [], dueSince: D.today()}]]);""", liv); a.wait(500)
+    check(a.js("return D.lineAt(D.lineById('bud_hl'), D.today()).rest;") == 90000, "enveloppe de test pas en cours")
+    check(big() == before and "Il manque" not in pg.locator("main .hbig").inner_text(), "enveloppe lointaine retirée trop tôt du livret : %s puis %s" % (before, big()))
+    # un virement prévu le mois suivant : compté seulement si la date choisie va jusque-là
+    a.js("""const [y, m] = D.today().split('-').map(Number), d = (m === 12 ? y + 1 : y) + '-' + String(m === 12 ? 1 : m + 1).padStart(2, '0') + '-10';
+      return D.Store.put({k: 'tx', id: 'tx_hl', account: arg, date: d, name: 'Versement test', amount: 777, splits: [{amount: 777, cat: null}], st: 'prevue', pay: 'virement'});""", liv); a.wait(400)
+    check(big() == before, "versement du mois suivant compté trop tôt")
+    d0 = pg.locator("main .hb-d").inner_text()
+    pg.click("main .hb-d"); a.wait(400)
+    sh = pg.locator(".sheet").last
+    sh.locator("#rs-d").select_option("25"); sh.locator(".seg button", has_text="Le mois suivant").click(); a.wait(200)
+    sh.locator(".btn.pri", has_text="Enregistrer").click(); a.wait(600)
+    d1 = pg.locator("main .hb-d").inner_text()
+    check(d1 != d0 and "24" in d1, "date du livret pas changée : %s puis %s" % (d0, d1))
+    v = a.js("return D.glanceState(arg).eomB;", liv)
+    a.js("return D.Store.put({...D.A().tx.tx_hl, st: 'annulee'});"); a.wait(400)
+    v2 = a.js("return D.glanceState(arg).eomB;", liv)
+    check(abs(v - v2 - 777) < 0.01, "versement prévu pas compté à la date choisie : %s puis %s" % (v, v2))
+    v = v2
+    check(big() == eur(v), "livret à la date choisie : %s (attendu %s)" % (big(), eur(v)))
     # une carte choisie ailleurs : l'accueil reste sur le compte débité
     a.js("D.Store.put({...D.S(), k: 'set', id: 'set_main', mainAcc: arg});", a.acc_id("Carte Claire")); a.wait(400)
     check(pg.locator("main .hbig").get_attribute("data-acc") == a.acc_id("Joint"), "carte choisie : l'accueil devrait montrer le Joint")
