@@ -394,17 +394,10 @@ function EnvDetail({b, lines, line, d0}) {
       <span class="grow" style="min-width:0;display:flex;flex-direction:column;gap:5px"><span><div class="t1">${capF(lineName(x.l))}</div><div class="t2" style=${!x.l.income && x.rest < 0 ? "color:var(--neg)" : ""}>${x.l.first ? "le " + dayShort(dueDay(x.l, x.pe)) + " · " : mixed ? "jusqu'au " + dayShort(x.pe) + " · " : ""}${fmt0(x.act)} ${x.l.income ? "reçus" : "dépensés"} · ${x.l.income ? (x.rest > 0 ? "encore " + fmt0(x.rest) : "atteint") : x.rest >= 0 ? "reste " + fmt0(x.rest) : "dépassé de " + fmt0(-x.rest)}</div></span>
       <${BudBar} col=${x.l.income ? "var(--pos)" : budColor(b)} pct=${x.bud > 0 ? x.spent / x.bud : x.spent > 0 ? 1 : 0} ppct=${x.bud > 0 ? x.plan / x.bud : 0} over=${!x.l.income && x.act > x.bud + .004} h=${6} /></span></button>
     ${amtRow(x)}</div>`)}</div>`;
-  /* Réglages */
-  const tgt = line ? [line] : lines.filter(l => !l.income), carryOn = tgt.length > 0 && tgt.every(l => l.carry);
-  const setCarry = v => Store.bulk(tgt.map(l => ["put", {...A().bud[l.id], carry: v}]));
-  const prAll = !!b.prorata || (lines.length > 0 && lines.every(l => l.prorata)), prSome = lines.filter(l => l.prorata);
-  const setPr = v => Store.bulk([["put", {...A().bdg[b.id], prorata: v}], ...(v ? [] : prSome.map(l => ["put", {...A().bud[l.id], prorata: false}]))]);
-  const prWho = `ton virement au ${accName(halfJoint())} et la ligne ${deN((PR()?.name || "").trim() || "l'autre personne")}`;
-  const catAct = () => line || lines.length === 1 ? SHEET.open({type: "line", id: (line || lines[0]).id}) : lines.length ? SHEET.open({type: "bdgLines", budget: b.id}) : SHEET.open({type: "line", budget: b.id});
   return html`
     <${Top} title=${line ? lineName(line) : b.name} sub=${line ? b.name : capF(bAccLabel(b)) + (pr ? " · au prorata" : "")} back right=${line
       ? html`<button class="ibtn" aria-label="Modifier la ligne" onClick=${() => SHEET.open({type: "line", id: line.id})}><${Ic} n="edit" /></button>`
-      : html`<button class="ibtn" aria-label="Actions du budget" onClick=${() => SHEET.open({type: "bdgActions", id: b.id})}><${Ic} n="more" /></button>`} />
+      : html`<button class="ibtn" aria-label="Réglages du budget" onClick=${() => NAV.push({v: "bdgSet", id: b.id})}><${Ic} n="edit" /></button>`} />
     <main class="scr">
       ${e.main.length > 0 && html`<section class="card" style="padding:16px 18px;display:flex;flex-direction:column;gap:10px" aria-label="Situation">
         <span class="t2" style="margin:0">${mixed ? "En cours" : capF(budPer(ref, e.ps, e.pe))} · ${e.income ? "reçu" : e.rest >= 0 ? "il reste" : "dépassé de"}</span>
@@ -430,16 +423,7 @@ function EnvDetail({b, lines, line, d0}) {
         <p class="help" style="margin:10px 0 0">Pointillés : le montant prévu. Touche une barre pour revoir cette période.</p></section>`}
       ${!lines.length && html`<div class="card"><div class="empty"><b>Aucune catégorie</b>Ajoute la catégorie que ce budget doit suivre.<div class="btns" style="margin-top:14px"><button class="btn" onClick=${() => addMissing(b)}>Toutes les catégories</button><button class="btn pri" onClick=${() => SHEET.open({type: "line", budget: b.id})}>Ajouter une catégorie</button></div></div></div>`}
       ${off.length > 0 && html`<section><div class="sec-h"><h2>Pas en cours à cette date</h2></div><div class="card">${off.map(l => html`<button class="row planned" onClick=${() => SHEET.open({type: "line", id: l.id})}><span class="grow"><div class="t1">${lineName(l)}</div><div class="t2">${l.start > d ? "commence le " + dayShort(l.start) + " " + l.start.slice(0, 4) : "terminée le " + dayShort(l.end) + " " + l.end.slice(0, 4)}</div></span><span class="muted">›</span></button>`)}</div></section>`}
-      <section><div class="sec-h"><h2>Réglages</h2></div><div class="card setcard">
-        <button class="row" onClick=${catAct}><span class="grow t1">${!line && lines.length > 1 ? "Catégories" : "Catégorie et période"}</span><span class="t2" style="max-width:55%">${line ? lineName(line) + ", " + durLabel(line.dur) : lines.length ? lines.map(lineName).join(", ") + (lines.length === 1 ? ", " + durLabel(lines[0].dur) : "") : "à ajouter"}</span><span class="muted">›</span></button>
-        ${!line && html`<button class="row" onClick=${() => SHEET.open({type: "bdg", id: b.id})}><span class="grow t1">Comptes</span><span class="t2" style="max-width:55%">${capF(bAccLabel(b))}</span><span class="muted">›</span></button>`}
-        ${tgt.length > 0 && html`<${Toggle} on=${carryOn} set=${setCarry} label="Reporter le reste" sub=${`Ce qui n'est pas dépensé s'ajoute ${w.nxt}, un dépassement s'en retire.`} />`}
-        ${prLineOk(b.id) && (line
-          ? (b.prorata ? html`<div class="row" style="min-height:0"><span class="t2" style="white-space:normal">Tout le budget « ${b.name} » est au prorata des salaires.</span></div>`
-            : html`<${Toggle} on=${!!line.prorata} set=${v => Store.put({...A().bud[line.id], prorata: v})} label="Au prorata des salaires" sub=${line.prorata ? "Comptée chaque mois dans " + prWho + "." : "Partager cette enveloppe au prorata de vos salaires."} />`)
-          : html`<${Toggle} on=${prAll} set=${setPr} label="Au prorata des salaires" sub=${prAll ? "Compté chaque mois dans " + prWho + "." : prSome.length ? "Seulement pour : " + prSome.map(lineName).join(", ") + ". Active pour tout le budget." : "Partager ce budget au prorata de vos salaires."} />`)}
-        ${!line && html`<button class="row" onClick=${() => SHEET.open({type: "bdgActions", id: b.id})}><span class="grow t1">Plus d'options</span><span class="t2">dates, moyenne, supprimer…</span><span class="muted">›</span></button>`}
-      </div></section>
+      <button class="row prow p-lilac" onClick=${() => NAV.push({v: "bdgSet", id: b.id})}><${Ic} n="edit" /><span class="grow"><div class="t1">Réglages du budget</div><div class="t2" style="white-space:normal">montant, catégories, dates, ce qui reste</div></span><span style="color:var(--pi)" aria-hidden="true">›</span></button>
     </main>`;
 }
 /* « Modifier le montant » : nouveau montant, et à partir de quand */
@@ -478,15 +462,6 @@ function AmtSheet({line, d, close}) {
     ${err && html`<div class="banner" role="alert">${err}</div>`}
     <button class="btn pri" onClick=${save}>Enregistrer</button>
     ${hasOv && html`<button class="btn" onClick=${back}>Revenir à ${fmt0(habit)} pour ${N}</button>`}
-  </${Sheet}>`;
-}
-function BdgLines({budget, close}) {
-  const b = A().bdg[budget], ls = linesOf(budget), t = today();
-  const go = f => { close(); setTimeout(f, 30); };
-  return html`<${Sheet} title="Catégories" close=${close} left=${html`<button class="link" onClick=${close}>Fermer</button>`}>
-    <div class="help">« ${b?.name || "Budget"} » suit les opérations de ces catégories. Touche une ligne pour changer sa catégorie, sa période ou ses dates.</div>
-    <div class="card">${ls.map(l => html`<button class="row" onClick=${() => go(() => SHEET.open({type: "line", id: l.id}))}>${lineGlyph(l, l.income ? "var(--pos)" : b ? budColor(b) : null)}<span class="grow"><div class="t1">${capF(lineName(l))}</div><div class="t2">${fmt0(baseAmt(l, (periodAt(l, t) || [l.start])[0]))} ${durLabel(l.dur)}${l.income ? " · revenu attendu" : ""}</div></span><span class="muted">›</span></button>`)}</div>
-    <button class="btn" onClick=${() => go(() => SHEET.open({type: "line", budget}))}><${Ic} n="plus" s=${18} />Ajouter une catégorie</button>
   </${Sheet}>`;
 }
 /* Regrouper des budgets qui suivent la même catégorie (maquette 1b « Regrouper », v64) */
@@ -530,56 +505,191 @@ function LineTxView({id, ps, pe}) {
     <main class="scr"><div class="card">${list.length ? list.map(t => html`<${TxRow} t=${t} showAcc />`) : html`<div class="empty">Aucune opération sur cette période.</div>`}</div>
     <p class="help">Une part peut être rattachée au mois précédent ou suivant, ou exclue des budgets, depuis la fiche de l'opération.</p></main>`;
 }
-function BdgSheet({id, pre, close}) {
-  const b0 = id ? A().bdg[id] : null;
-  const ls0 = b0 ? linesOf(b0.id) : [];
-  const same = k => ls0.length && ls0.every(l => (l[k] || "") === (ls0[0][k] || "")) ? (ls0[0][k] || "") : null;
-  const s0 = b0 ? (ls0.length ? same("start") : b0.start || "") : ym(today()) + "-01", e0 = b0 ? (ls0.length ? same("end") : b0.end || "") : "";
-  const [rows, setRows] = useState(() => pre && pre.lines?.length ? pre.lines.map(l => ({cat: l.cat, amt: l.amount ? amtStr(l.amount) : ""})) : [{cat: null, amt: ""}]), [dur, setDur] = useState(pre?.dur || "m");
-  const setRow = (i, o) => setRows(r => r.map((x, j) => j === i ? {...x, ...o} : x));
-  const [f, setF] = useState(() => ({...(b0 ? {...clone(b0), accounts: (b0.accounts || []).filter(id => A().acc[id])} : {name: pre?.name || "", emoji: "🎯", accounts: pre?.accounts || [], hidden: false, remaining: true, remAcc: "", color: pre?.color || null}), start: pre?.start || s0 || "", end: pre?.end || e0 || ""}));
-  const set = (k, v) => setF(o => ({...o, [k]: v}));
+/* ============ v142 : réglages d'un budget (maquette B « des questions, des réponses ») ============
+   Une seule page (`BdgSet`, écran « bdgSet ») : combien, pour quoi, quand, et s'il en reste, me prévenir ; le reste dans « Plus d'options » (`BdgOpt`).
+   Chaque réglage n'existe qu'à un seul endroit. Les dates sont gardées par ligne (catégorie) : une réponse commune les change toutes,
+   sauf quand elles diffèrent (enveloppes de séjours) : chaque catégorie a alors la sienne. Ouvrir une fenêtre ne change jamais rien. */
+const curPer = l => { const t = today(); return (l.start > t ? periodsOf(l, l.start, l.start)[0] : periodAt(l, t) || periodsOf(l, l.start, l.end || t).slice(-1)[0]) || null; };
+const curAmt = l => baseAmt(l, (curPer(l) || [l.start])[0]);
+const oneMonth = l => !l.first && (l.dur.u || "m") === "m" && (Number(l.dur.n) || 1) === 1 && !!l.end && l.end === eom(ym(l.start));
+const perKind = l => { const n = Number(l.dur.n) || 1, u = l.dur.u || "m"; return l.first ? "d" : n === 1 && u !== "d" ? u : n === 12 && u === "m" ? "y" : "x"; };
+const dateKey = l => JSON.stringify([l.start, l.end || null, Number(l.dur.n) || 1, l.dur.u || "m", l.first || null, !!l.once, l.school && !l.once ? [l.school.v, l.school.edge] : null]);
+const sameDates = ls => new Set(ls.map(dateKey)).size < 2;
+const perTxt = l => l.once || oneMonth(l) ? "une seule fois" : l.first || perKind(l) === "y" ? "par an" : durLabel(l.dur);
+const moisAn = k => MOIS_L[Number(k.slice(5, 7)) - 1] + " " + k.slice(0, 4);
+const jourMois = d => (Number(d.slice(8)) === 1 ? "1er" : Number(d.slice(8))) + " " + MOIS_L[Number(d.slice(5, 7)) - 1];
+function whenTxt(l) {
+  if (l.first) { const p = curPer(l), du = p ? dueDay(l, p[1]) : l.first;
+    return ["Le " + jourMois(du), l.once ? "une seule fois, en " + du.slice(0, 4) : l.school ? (l.school.edge === "fin" ? "dernier" : "premier") + " jour des vacances " + VAC_N[l.school.v][1] + ", chaque année" : "chaque année"]; }
+  if (oneMonth(l)) return ["En " + moisAn(l.start), "une seule fois"];
+  const k = perKind(l), day1 = l.start.slice(8) === "01", eoM = l.end && l.end === eom(ym(l.end));
+  return [{m: "Tous les mois", w: "Toutes les semaines", y: "Tous les ans"}[k] || capF(durLabel(l.dur)),
+    (l.start > today() ? "à partir " + (day1 ? deN(moisAn(l.start)) : "du " + jourMois(l.start) + " " + l.start.slice(0, 4)) : "depuis " + (day1 ? moisAn(l.start) : "le " + jourMois(l.start) + " " + l.start.slice(0, 4)))
+    + (l.end ? ", jusqu'" + (eoM ? "à fin " + moisAn(l.end) : "au " + jourMois(l.end) + " " + l.end.slice(0, 4)) : ", sans fin")];
+}
+/* Ce que devient le reste. Budget mensuel : seulement le choix proposé à la clôture du mois ; autre période : report automatique ; enveloppe datée : Pécule demande */
+const restOpts = l => monthCal(l) ? [["0", "Remis sur le compte", "proposé en fin de mois, tu valides"], ["1", "Gardé pour le mois suivant", "proposé en fin de mois, tu valides"]]
+  : [["0", "Repart à zéro", "rien n'est reporté"], ["1", "Ajouté à la période suivante", "automatiquement ; un dépassement s'en retire"]];
+function restTxt(ls) {
+  const reg = ls.filter(l => !l.income && !l.first), dat = ls.filter(l => !l.income && l.first);
+  if (!reg.length) return dat.length ? ["Pécule te demande", "une fois passé le mois de la dépense, tu choisis"] : null;
+  if (dat.length || new Set(reg.map(l => !!l.carry)).size > 1 || new Set(reg.map(monthCal)).size > 1) return ["Selon la catégorie", "touche pour voir"];
+  const o = restOpts(reg[0])[reg[0].carry ? 1 : 0]; return [o[1], o[2]];
+}
+const WARN_T = {0: ["Jamais", ""], 80: ["À 80 % dépensés", ""], 100: ["À 100 % dépensés", ""]};
+/* Dates d'une nouvelle catégorie : celles des autres si elles sont toutes pareilles */
+function newLineBase(bid) {
+  const ls = linesOf(bid), b = A().bdg[bid] || {}, l = ls[0];
+  if (l && sameDates(ls)) return {start: l.start, end: l.end || null, dur: clone(l.dur), ...(l.first ? {first: l.first, once: !!l.once, school: l.school || null, dueSince: today()} : {})};
+  return {start: b.start || ym(today()) + "-01", end: b.end || null, dur: DUR_DEF};
+}
+const lineClash = (nl, skip) => linesOf(nl.budget).some(x => !skip.includes(x.id) && x.cat === nl.cat && !!x.income === !!nl.income && (!x.end || x.end >= nl.start) && (!nl.end || x.start <= nl.end));
+const BqBlock = ({fam, q, a, s, on, children}) => { const c = html`<span class="grow"><span class="bq-q">${q}</span><span class="bq-a">${a}</span>${s && html`<span class="bq-s">${s}</span>`}</span>`;
+  return on ? html`<button type="button" class=${"bq pc p-" + fam} onClick=${on}>${c}<span class="bq-go" aria-hidden="true">›</span></button>` : html`<div class=${"bq pc p-" + fam}>${c}</div>`; };
+function BdgSet({id}) {
+  const b = A().bdg[id];
+  if (!b) return html`<${Top} title="Budget" back /><main class="scr"><div class="empty">Ce budget n'existe plus.</div></main>`;
+  const ls = linesOf(id), exp = ls.filter(l => !l.income), inc = ls.filter(l => l.income), one = ls.length === 1 ? ls[0] : null, main = exp.length ? exp : inc;
+  const same = sameDates(ls), samePer = new Set(main.map(perTxt)).size < 2, tot = r2(main.reduce((s, l) => s + curAmt(l), 0));
+  const w = !ls.length ? null : same ? whenTxt(ls[0]) : ["Selon la catégorie", nWord(ls.length, "catégorie") + ", chacune sa date"];
+  const r = restTxt(ls), warn = Number(b.warnAt) || 0, wt = WARN_T[warn] || ["À " + warn + " % dépensés", ""], pay = "payé avec " + bAccLabel(b);
+  const what = () => SHEET.open({type: "bWhat", budget: id});
+  return html`<${Top} title=${b.name} sub="Touche une réponse pour la changer" back /><main class="scr bqs">
+    ${main.length > 0 && html`<${BqBlock} fam="mint" q=${exp.length ? "Combien ?" : "Combien attendu ?"} a=${fmt0(tot) + (samePer ? " " + perTxt(main[0]) : "")} s=${one ? "" : samePer ? "le total de tes catégories" : "le total, sur des périodes différentes"} on=${one ? () => SHEET.open({type: "amt", line: one.id, d: (curPer(one) || [one.start])[0]}) : null} />`}
+    ${one ? html`<${BqBlock} fam="sky" q="Pour quoi ?" a=${capF(lineName(one))} s=${pay} on=${what} />`
+      : html`<section class="bq bq-l pc p-sky" aria-label="Pour quoi ?"><button type="button" class="bq-h" onClick=${what}><span class="grow"><span class="bq-q">Pour quoi ?</span><span class="bq-s">${pay}</span></span><span class="bq-go" aria-hidden="true">›</span></button>
+        ${ls.map(l => html`<button type="button" class="bq-c" key=${l.id} onClick=${() => SHEET.open({type: "line", id: l.id})}><span class="grow">${capF(lineName(l))}${l.income && exp.length ? html`<small>revenu attendu</small>` : ""}${!same ? html`<small>${whenTxt(l)[0]}</small>` : ""}</span><b>${fmt0(curAmt(l))} ›</b></button>`)}
+        <button type="button" class="bq-add" onClick=${() => SHEET.open({type: "line", budget: id})}>+ Ajouter une catégorie</button></section>`}
+    ${w && html`<${BqBlock} fam="lilac" q="Quand ?" a=${w[0]} s=${w[1]} on=${() => SHEET.open(same ? {type: "bWhen", ids: ls.map(l => l.id)} : {type: "bEach", budget: id})} />`}
+    ${r && html`<${BqBlock} fam="butter" q="Et s'il en reste ?" a=${r[0]} s=${r[1]} on=${exp.some(l => !l.first) ? () => SHEET.open({type: "bRest", budget: id}) : null} />`}
+    ${exp.length > 0 && html`<${BqBlock} fam="peach" q="Me prévenir ?" a=${wt[0]} s=${wt[1]} on=${() => SHEET.open({type: "bWarn", budget: id})} />`}
+    <button type="button" class="bq-more" onClick=${() => NAV.push({v: "bdgOpt", id})}><span class="grow"><span class="t1">Plus d'options</span><span class="t2" style="display:block">nom, couleur, prévisions${prLineOk(id) ? ", prorata" : ""}…</span></span><span class="muted" aria-hidden="true">›</span></button>
+    <button type="button" class="link bq-del" onClick=${() => delBudget(b, () => NAV.tab("budgets"))}>Supprimer le budget</button>
+  </main>`;
+}
+/* « Pour quoi ? » : les catégories et les comptes */
+function BWhat({budget, close}) {
+  const b = A().bdg[budget]; if (!b) return null;
+  const ls = linesOf(budget), own = (b.accounts || []).filter(id => A().acc[id]);
+  const setA = v => Store.put({...A().bdg[budget], accounts: v});
+  return html`<${Sheet} title="Pour quoi ?" close=${close} left=${html`<button class="link" onClick=${close}>Fermer</button>`}>
+    <div class="fgh">Catégories</div>
+    <div class="card" style="flex:none">${ls.map(l => html`<button class="row" key=${l.id} onClick=${() => SHEET.open({type: "line", id: l.id})}>${lineGlyph(l, l.income ? "var(--pos)" : budColor(b))}<span class="grow"><div class="t1">${capF(lineName(l))}</div></span><span class="muted">›</span></button>`)}
+      <button class="row" onClick=${() => SHEET.open({type: "line", budget})}><${Ic} n="plus" s=${18} /><span class="grow t1">Ajouter une catégorie</span></button></div>
+    <div class="fgh">Payé avec</div>
+    <div class="chips" role="group" aria-label="Comptes"><button type="button" class=${"chip" + (!own.length ? " on" : "")} aria-pressed=${!own.length ? "true" : "false"} onClick=${() => setA([])}>Tous les comptes</button>
+      ${accList().filter(a => a.type !== "pret").map(a => html`<button type="button" class=${"chip" + (own.includes(a.id) ? " on" : "")} aria-pressed=${own.includes(a.id) ? "true" : "false"} onClick=${() => setA(own.includes(a.id) ? own.filter(x => x !== a.id) : [...own, a.id])}>${a.name}</button>`)}</div>
+    <div class="help">Seules les opérations de ces comptes comptent dans le budget.</div>
+  </${Sheet}>`;
+}
+/* Dates différentes : on choisit la catégorie à changer */
+function BEach({budget, close}) {
+  const b = A().bdg[budget]; if (!b) return null;
+  return html`<${Sheet} title="Quand ?" close=${close} left=${html`<button class="link" onClick=${close}>Fermer</button>`}>
+    <div class="help">Chaque catégorie de ce budget a sa propre date. Touche celle que tu veux changer.</div>
+    <div class="card" style="flex:none">${linesOf(budget).map(l => { const w = whenTxt(l); return html`<button class="row" key=${l.id} onClick=${() => SHEET.open({type: "bWhen", ids: [l.id]})}>${lineGlyph(l, l.income ? "var(--pos)" : budColor(b))}<span class="grow"><div class="t1">${capF(lineName(l))}</div><div class="t2" style="white-space:normal">${w[0]} · ${w[1]}</div></span><span class="muted">›</span></button>`; })}</div>
+  </${Sheet}>`;
+}
+function MonthGrid({v, set, label, min}) {
+  const [y, setY] = useState(() => Number((v || ym(today())).slice(0, 4)));
+  return html`<div class="mgrid pc p-lilac" role="group" aria-label=${label}><div class="mg-h"><button type="button" class="ibtn plain" aria-label="Année précédente" onClick=${() => setY(y - 1)}><${Ic} n="back" s=${20} /></button><span><small>${label}</small><b>${y}</b></span><button type="button" class="ibtn plain" aria-label="Année suivante" onClick=${() => setY(y + 1)}><span style="display:inline-flex;transform:rotate(180deg)"><${Ic} n="back" s=${20} /></span></button></div>
+    <div class="mg-m">${MOIS_L.map((m, i) => { const k = y + "-" + pad(i + 1), on = v === k; return html`<button type="button" class=${on ? "on" : ""} disabled=${!!min && k < min} aria-pressed=${on ? "true" : "false"} aria-label=${m + " " + y} onClick=${() => set(k)}>${monthShort(k)}</button>`; })}</div></div>`;
+}
+/* « Quand ? » : période, mois de départ et de fin, ou date de la dépense. On choisit un mois, jamais un jour :
+   un budget mensuel ou annuel part du 1er. Un ancien début en cours de mois reste tel quel tant qu'aucun mois n'est touché. */
+function BWhen({ids, x, close}) {
+  const t = today(), [l0s] = useState(() => ids.map(lineById).filter(Boolean)), l = l0s[0];
+  const [f, setF] = useState(() => { if (!l) return {}; const p = curPer(l), k = x && !l.first ? "x" : perKind(l);
+    return {k, n: Number(l.dur.n) || 1, u: l.dur.u || "m", start: l.first ? ym(t) + "-01" : l.start, end: l.first ? "" : l.end || "", first: l.first || p?.[1] || "", once: !!l.once, school: l.school && !l.once ? l.school : null}; });
   const [err, setErr] = useState("");
-  const tog = a => set("accounts", f.accounts.includes(a) ? f.accounts.filter(x => x !== a) : [...f.accounts, a]);
-  const save = () => {
-    if (!f.name.trim()) return setErr("Donne un nom au budget.");
-    if (f.start && f.end && f.end < f.start) return setErr("La date de fin est avant le début.");
-    const b = {...(b0 || {}), k: "bdg", id: b0?.id || uid("bdg"), name: f.name.trim(), emoji: f.emoji || "🎯", color: f.color || (b0 ? b0.color || null : BUD_COLORS[budgets(true).length % BUD_COLORS.length]), accounts: f.accounts, noCards: !!f.noCards, hidden: !!f.hidden, prorata: !!f.prorata && prOn() && f.accounts.some(x => prAccs().has(x)), remaining: f.remaining !== false, remAcc: null, payWith: f.payWith || null, order: f.order ?? Object.keys(A().bdg).length, start: f.start || null, end: f.end || null};
-    delete b.endOn;
-    const ops = [["put", b]];
-    if (!b0) { const seen = new Set(); for (const r of rows) { if (!r.cat || seen.has(r.cat)) continue; seen.add(r.cat); const v = calc(r.amt || "0"); const c = cat(r.cat); ops.push(["put", {k: "bud", id: uid("bud"), budget: b.id, cat: r.cat, amount: isNaN(v) ? 0 : Math.abs(v), income: (c?.type || cat(c?.parent)?.type) === "rev", carry: false, start: f.start || ym(today()) + "-01", end: f.end || null, dur: {n: 1, u: dur}, hist: []}]); } }
-    const chS = f.start && f.start !== (s0 || ""), chE = f.end !== (e0 ?? "") && !(e0 === null && !f.end);
-    if (chS || chE) for (const l of ls0) { const o = {...A().bud[l.id]}; if (chS) o.start = f.start; if (chE) o.end = f.end || null; ops.push(["put", o]); }
-    Store.bulk(ops); close(); if (b0 && (chS || chE) && ls0.length) toast("Dates appliquées aux " + ls0.length + " lignes"); if (!b0) setTimeout(() => NAV.push({v: "budget", id: b.id}), 30);
+  if (!l) return html`<${Sheet} title="Quand ?" close=${close}><div class="empty">Ce budget n'existe plus.</div></${Sheet}>`;
+  const set = o => { setErr(""); setF(v => ({...v, ...o})); };
+  const k0 = perKind(l), dated = f.k === "d", n = Math.max(1, Math.round(Number(f.n) || 1)), dur = f.k === "x" ? {n, u: f.u} : f.k === k0 ? l.dur : {n: 1, u: f.k}, byDay = !dated && (dur.u === "w" || dur.u === "d");
+  const chg = dated !== !!l.first || (!dated && ((Number(dur.n) || 1) !== (Number(l.dur.n) || 1) || dur.u !== (l.dur.u || "m")));
+  const raws = l0s.map(y => A().bud[y.id]).filter(Boolean), adj = raws.some(o => Object.keys(o.ov || {}).length || Object.keys(o.mv || {}).length || (o.hist || []).length > 1);
+  const save = async () => {
+    const nx = dated && f.school && vacNext(f.school, t);
+    if (dated && f.school && !nx) return setErr("Ces vacances ne sont pas dans le calendrier de Pécule.");
+    if (dated && !f.school && !f.first) return setErr("Indique la date de la dépense.");
+    if (dated && !f.school && f.once && f.first < ym(t) + "-01" && !(l.once && l.first === f.first)) return setErr("Choisis une date à venir.");
+    if (!dated && !f.start) return setErr("Indique le début.");
+    if (!dated && f.end && f.end < f.start) return setErr("La fin est avant le début.");
+    const out = [];
+    for (const o0 of raws) { const li = lineById(o0.id); let o = {...o0};
+      if (chg) o = {...o, ov: {}, mv: {}, done: {}, hist: [], amount: curAmt(li)};
+      if (dated) o = nx ? datedLine(o, li, nx.d, false, f.school) : datedLine(o, li, f.first, f.once);
+      else { if (li.first) o = {...o, first: null, once: null, school: null};
+        /* un début avancé garde le premier montant connu pour les mois ajoutés */
+        if (!chg && f.start < li.start && (o.hist || []).length) { const h = o.hist.slice().sort((p, q) => p.from.localeCompare(q.from)); h[0] = {...h[0], from: h[0].from < f.start ? h[0].from : f.start}; o.hist = h; }
+        o = {...o, start: f.start, end: f.end || null, dur}; }
+      if (lineClash(normLine(o), ids)) return setErr("Une autre ligne couvre déjà cette catégorie sur ces dates.");
+      out.push(o); }
+    const b = A().bdg[l.budget], ops = out.map(o => ["put", o]);
+    if (b && !dated && linesOf(b.id).length === out.length) ops.push(["put", {...b, start: f.start, end: f.end || null}]);
+    await Store.bulk(ops); close(); toast(chg && out.length === 1 ? "Enregistré : " + fmt0(out[0].amount || 0) + " " + perTxt(normLine(out[0])) : "Dates enregistrées");
   };
-  return html`<${Sheet} title=${b0 ? "Modifier le budget" : "Nouveau budget"} close=${close} right=${html`<button class="link" onClick=${save}>Enregistrer</button>`}>
-    <div class="grid2" style="grid-template-columns:72px 1fr"><${Field} label="Icône" id="bg-e"><input id="bg-e" value=${f.emoji} onInput=${e => set("emoji", e.target.value)} style="text-align:center;font-size:22px" /></${Field}>
-      <${Field} label="Nom" id="bg-n"><input id="bg-n" value=${f.name} onInput=${e => set("name", e.target.value)} placeholder="Ex. Foyer, Perso, Vacances" /></${Field}></div>
-    <div class="field"><span class="lb">Couleur</span><div style="display:flex;flex-wrap:wrap;gap:10px">${BUD_COLORS.map(c => { const cur = f.color || (b0 ? budColor(b0) : BUD_COLORS[budgets(true).length % BUD_COLORS.length]); return html`<button type="button" aria-label=${"Couleur " + c} aria-pressed=${cur === c} onClick=${() => set("color", c)} style=${`width:34px;height:34px;border-radius:50%;background:${c};border:3px solid ${cur === c ? "var(--ink)" : "transparent"};box-shadow:inset 0 0 0 2px var(--surface)`}></button>`; })}</div></div>
-    ${!b0 && html`<div class="field"><span class="lb">Catégories</span>
-      ${rows.map((r, i) => html`<div style="display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--line);border-radius:16px;background:var(--surface)">
-        <${CatField} id=${"bg-c" + i} v=${r.cat} set=${v => setRow(i, {cat: v})} />
-        ${r.cat && html`<div style="display:flex;gap:8px;align-items:center"><input id=${"bg-a" + i} inputmode="decimal" placeholder="Montant" aria-label=${"Montant pour " + catName(r.cat)} value=${r.amt} onInput=${e => setRow(i, {amt: e.target.value})} style="flex:1" /><span class="muted" style="white-space:nowrap;font-weight:600">€ / ${dur === "m" ? "mois" : dur === "w" ? "semaine" : "an"}</span>${rows.length > 1 && html`<button type="button" class="ibtn plain" aria-label="Retirer" onClick=${() => setRows(rows.filter((_, j) => j !== i))}><${Ic} n="x" s=${18} /></button>`}</div>`}
-      </div>`)}
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><button type="button" class="link" onClick=${() => setRows([...rows, {cat: null, amt: ""}])}>+ Ajouter une catégorie</button>
-        <select aria-label="Période" value=${dur} onChange=${e => setDur(e.target.value)} style="width:auto;min-height:36px;padding:6px 10px"><option value="m">par mois</option><option value="w">par semaine</option><option value="y">par an</option></select></div>
-      <div class="help">Le budget suit les dépenses de ces catégories. Tu pourras en ajouter ou en retirer plus tard.</div></div>`}
-    <div class="field"><span class="lb">Dates du budget</span>
-      <div class="grid2"><${Field} label="Début" id="bg-s"><input id="bg-s" type="date" value=${f.start} placeholder=${s0 === null ? "selon les lignes" : ""} onInput=${e => set("start", e.target.value)} /></${Field}>
-        <${Field} label="Fin" id="bg-f"><input id="bg-f" type="date" value=${f.end} min=${f.start || null} onInput=${e => set("end", e.target.value)} /></${Field}></div>
-      <div class="help">${f.end ? html`Le budget s'arrête le ${dayShort(f.end)} ${f.end.slice(0, 4)}. <button type="button" class="link" onClick=${() => set("end", "")}>Sans fin</button>` : "Sans date de fin : le budget continue de période en période."}${b0 && ls0.length ? html`<br />` : ""}${b0 && ls0.length ? (s0 === null || e0 === null ? " Tes lignes ont des dates différentes : ce que tu changes ici s'applique à toutes." : "Les dates s'appliquent à toutes les lignes.") : ""}</div></div>
-    <div class="field"><span class="lb">Comptes surveillés</span>
-      <div class="chips"><button type="button" class=${"chip" + (!f.accounts.length ? " on" : "")} onClick=${() => set("accounts", [])}>Tous les comptes</button>
-      ${accList().filter(a => a.type !== "pret").map(a => html`<button type="button" class=${"chip" + (f.accounts.includes(a.id) ? " on" : "")} aria-pressed=${f.accounts.includes(a.id) ? "true" : "false"} onClick=${() => tog(a.id)}>${a.emoji} ${a.name}</button>`)}</div>
-      <div class="help">Seules les opérations de ces comptes comptent.</div></div>
-    ${f.accounts.length > 0 && html`<${Toggle} on=${!f.noCards} set=${v => set("noCards", !v)} label="Inclure les cartes débitées sur ces comptes" sub=${(() => { const c = Object.values(A().acc).filter(a => a.type === "carte" && f.accounts.includes(a.linked) && !f.accounts.includes(a.id)); return c.length ? "Ajoute automatiquement : " + c.map(a => a.name).join(", ") + "." : "Aucune carte à débit différé n'est débitée sur ces comptes."; })()} />`}
-    <${Toggle} on=${f.remaining !== false} set=${v => set("remaining", v)} label="Compter le reste comme une dépense prévue" sub=${"Ce qu'il reste à dépenser est déduit de ton solde prévu en fin de période" + ((r => r ? ", sur " + accName(r) : "")(budRemAcc({id: "tmp", accounts: f.accounts, noCards: f.noCards}))) + "."} />
-    ${prOn() && f.accounts.some(x => prAccs().has(x)) && html`<${Toggle} on=${!!f.prorata} set=${v => set("prorata", v)} label="Au prorata des salaires" sub=${f.prorata ? `Toutes les enveloppes de ce budget sont comptées chaque mois dans ton virement au ${accName(halfJoint())} et la ligne ${(PR().name || "").trim()}` : "Partager les enveloppes de ce budget au prorata de vos salaires"} />`}
-    ${b0 && html`<${Toggle} on=${!!f.hidden} set=${v => set("hidden", v)} label="Masquer le budget" />`}
+  const kinds = [["m", "Tous les mois"], ["y", "Tous les ans"], ["w", "Toutes les semaines"], ...(l0s.some(y => y.income) ? [] : [["d", "À une date"]]), ...(x || k0 === "x" ? [["x", "Autre durée"]] : [])];
+  return html`<${Sheet} title="Quand ?" close=${close} right=${html`<button class="link" onClick=${save}>Enregistrer</button>`}>
+    ${linesOf(l.budget).length > 1 && html`<div class="help">${l0s.length > 1 ? "Pour toutes les catégories du budget." : "Pour « " + capF(lineName(l)) + " » seulement."}</div>`}
+    <${WzChips} fam="lilac" label="Période" v=${f.k} set=${k => set({k})} opts=${kinds} />
+    ${f.k === "x" && html`<${Field} label="Une période dure" id="bw-n"><div style="display:flex;gap:8px"><input id="bw-n" type="number" min="1" style="width:90px" value=${f.n} onInput=${e => set({n: e.target.value})} /><select aria-label="Unité" value=${f.u} onChange=${e => set({u: e.target.value})}><option value="d">jours</option><option value="w">semaines</option><option value="m">mois</option><option value="y">ans</option></select></div></${Field}>`}
+    ${dated ? html`<${DueField} pre="bw" first=${f.first} setFirst=${v => set({first: v})} once=${f.once} setOnce=${v => set({once: v})} school=${f.school} setSchool=${v => set({school: v})} />`
+    : byDay ? html`<div class="grid2"><${Field} label="Commence le" id="bw-s"><input id="bw-s" type="date" value=${f.start} onInput=${e => set({start: e.target.value})} /></${Field}><${Field} label="Se termine le" id="bw-e"><input id="bw-e" type="date" min=${f.start || null} value=${f.end} onInput=${e => set({end: e.target.value})} /></${Field}></div><div class="help">Sans date de fin, le budget continue.</div>`
+    : html`<${MonthGrid} label="Commence en" v=${f.start.slice(8) === "01" ? ym(f.start) : ""} set=${k => set({start: k + "-01"})} />
+      ${f.start.slice(8) !== "01" && html`<div class="help">Il commence aujourd'hui le ${jourMois(f.start)} ${f.start.slice(0, 4)}. Si tu choisis un mois, il partira du 1er.</div>`}
+      <${Field} label="Se termine"><${Seg} v=${f.end ? "m" : "0"} set=${v => set({end: v === "m" ? f.end || eom(ym(f.start > t ? f.start : t)) : ""})} opts=${[["0", "Jamais"], ["m", "Choisir un mois"]]} /></${Field}>
+      ${f.end && html`<${MonthGrid} label="Se termine fin" v=${ym(f.end)} min=${ym(f.start)} set=${k => set({end: eom(k)})} />`}`}
+    ${chg && html`<div class="banner">${l0s.length === 1 ? "Le montant devient " + fmt0(curAmt(l)) + " " + (dated ? f.once ? "une seule fois" : "par an" : durLabel(dur)) + ". Tu pourras le changer dans « Combien ? »." : "Les montants restent les mêmes, mais " + (dated ? f.once ? "une seule fois" : "par an" : durLabel(dur)) + "."}${adj ? " Les ajustements des périodes passées sont effacés." : ""}</div>`}
     ${err && html`<div class="banner" role="alert">${err}</div>`}
     <button class="btn pri" onClick=${save}>Enregistrer</button>
-    ${b0 && html`<button class="btn danger" onClick=${() => delBudget(b0, () => { close(); NAV.pop(); })}><${Ic} n="trash" s=${18} />Supprimer le budget</button>`}
   </${Sheet}>`;
+}
+const BPick = ({on, t, s, go}) => html`<button type="button" role="radio" aria-checked=${on ? "true" : "false"} class=${"pick" + (on ? " on" : "")} onClick=${go}><span class="rad"></span><span class="grow" style="min-width:0"><div class="t1" style="white-space:normal">${t}</div>${s && html`<div class="t2" style="white-space:normal">${s}</div>`}</span></button>`;
+function BRest({budget, close}) {
+  const ls = linesOf(budget).filter(l => !l.income), reg = ls.filter(l => !l.first), dat = ls.length - reg.length;
+  if (!reg.length) return null;
+  const set = (xs, v) => Store.bulk(xs.map(l => ["put", {...A().bud[l.id], carry: v === "1"}]));
+  const same = new Set(reg.map(l => (l.carry ? 1 : 0) + "|" + monthCal(l))).size < 2;
+  const grp = (xs, done) => html`<div role="radiogroup" aria-label="Ce qui reste" style="display:flex;flex-direction:column;gap:8px">${restOpts(xs[0]).map(([v, a, s]) => html`<${BPick} on=${!!xs[0].carry === (v === "1")} t=${a} s=${s} go=${() => { set(xs, v); if (done) close(); }} />`)}</div>`;
+  return html`<${Sheet} title="Et s'il en reste ?" close=${close} left=${html`<button class="link" onClick=${close}>Fermer</button>`}>
+    ${same ? grp(reg, true) : reg.map(l => html`<div class="fgh">${capF(lineName(l))}</div>${grp([l])}`)}
+    ${reg.some(monthCal) && html`<div class="help">À la fin du mois, Pécule te propose ce choix sur l'accueil, et le même pour un dépassement. Rien ne change tant que tu ne valides pas.</div>`}
+    ${dat > 0 && html`<div class="help">Pour les enveloppes avec une date de dépense, Pécule te demande quoi faire du reste.</div>`}
+  </${Sheet}>`;
+}
+function BWarn({budget, close}) {
+  const b = A().bdg[budget]; if (!b) return null; const cur = Number(b.warnAt) || 0;
+  return html`<${Sheet} title="Me prévenir ?" close=${close} left=${html`<button class="link" onClick=${close}>Fermer</button>`}>
+    <div role="radiogroup" aria-label="Me prévenir" style="display:flex;flex-direction:column;gap:8px">${[[80, "À 80 % dépensés"], [100, "À 100 % dépensés"], [0, "Jamais"]].map(([v, a]) => html`<${BPick} on=${cur === v} t=${a} go=${() => { Store.put({...A().bdg[budget], warnAt: v}); close(); }} />`)}</div>
+    <div class="help">L'alerte s'affiche dans Pécule quand une catégorie du budget atteint ce seuil.</div>
+  </${Sheet}>`;
+}
+/* « Plus d'options » : les réglages rares */
+function BdgOpt({id}) {
+  const b = A().bdg[id], [nm, setNm] = useState(b?.name || ""), [em, setEm] = useState(b?.emoji || "🎯");
+  /* nom et icône : enregistrés en quittant le champ, ou en quittant l'écran (l'iPhone ne quitte pas toujours le champ avant) */
+  const cur = useRef({}); cur.current = {nm, em};
+  const saveTxt = () => { const o = A().bdg[id]; if (!o) return; const v = cur.current.nm.trim() || o.name, e = cur.current.em.trim() || "🎯"; if (v !== o.name || (e !== o.emoji && (o.emoji || e !== "🎯"))) Store.put({...o, name: v, emoji: e}); };
+  useEffect(() => saveTxt, []);
+  if (!b) return html`<${Top} title="Plus d'options" back /><main class="scr"><div class="empty">Ce budget n'existe plus.</div></main>`;
+  const ls = linesOf(id), put = o => Store.put({...A().bdg[id], ...o}), own = (b.accounts || []).filter(x => A().acc[x]);
+  const cards = Object.values(A().acc).filter(a => a.type === "carte" && own.includes(a.linked) && !own.includes(a.id));
+  const prAll = !!b.prorata || (ls.length > 0 && ls.every(l => l.prorata)), prSome = ls.filter(l => l.prorata), who = prLineOk(id) ? `ton virement au ${accName(halfJoint())} et la ligne ${deN((PR()?.name || "").trim() || "l'autre personne")}` : "";
+  const setPr = v => Store.bulk([["put", {...A().bdg[id], prorata: v}], ...(v ? [] : prSome.map(l => ["put", {...A().bud[l.id], prorata: false}]))]);
+  const ra = budRemAcc(b), regular = ls.length > 0 && sameDates(ls) && !ls[0].first;
+  return html`<${Top} title="Plus d'options" sub=${b.name} back /><main class="scr">
+    <div class="grid2" style="grid-template-columns:72px 1fr"><${Field} label="Icône" id="bo-e"><input id="bo-e" value=${em} onInput=${e => setEm(e.target.value)} onBlur=${saveTxt} style="text-align:center;font-size:22px" /></${Field}>
+      <${Field} label="Nom" id="bo-n"><input id="bo-n" value=${nm} onInput=${e => setNm(e.target.value)} onBlur=${() => { saveTxt(); if (!nm.trim()) setNm(b.name); }} onKeyDown=${e => { if (e.key === "Enter") e.target.blur(); }} /></${Field}></div>
+    <div class="field"><span class="lb">Couleur</span><div style="display:flex;flex-wrap:wrap;gap:6px">${[...new Set([...BUD_COLORS, ...(b.color ? [b.color] : [])])].map(c => html`<button type="button" class="bo-col" aria-label=${"Couleur " + c} aria-pressed=${budColor(b) === c ? "true" : "false"} onClick=${() => put({color: c})}><i style=${`background:${c}`}></i></button>`)}</div></div>
+    <div class="card setcard">
+      ${regular && html`<button class="row" onClick=${() => SHEET.open({type: "bWhen", ids: ls.map(l => l.id), x: true})}><span class="grow t1">Durée d'une période</span><span class="t2">${durLabel(ls[0].dur)}</span><span class="muted">›</span></button>`}
+      ${own.length > 0 && html`<${Toggle} on=${!b.noCards} set=${v => put({noCards: !v})} label="Inclure les cartes" sub=${cards.length ? "Débitées sur ces comptes : " + cards.map(a => a.name).join(", ") : "Celles débitées sur les comptes du budget"} />`}
+      <${Toggle} on=${b.remaining !== false} set=${v => put({remaining: v})} label="Compter dans les Prévisions" sub=${"Ce qui reste est vu comme une dépense à venir" + (ra ? ", sur " + accName(ra) : "")} />
+      ${prLineOk(id) && ls.length > 0 && html`<${Toggle} on=${prAll} set=${setPr} label="Au prorata des salaires" sub=${prAll ? "Compté chaque mois dans " + who + "." : prSome.length ? "Seulement pour : " + prSome.map(lineName).join(", ") + ". Active pour tout le budget." : "Partager ce budget au prorata de vos salaires"} />`}
+      <${Toggle} on=${!!b.hidden} set=${v => put({hidden: v})} label="Masquer le budget" sub="Il garde ses réglages" /></div>
+    <div class="card"><button class="row" onClick=${() => SHEET.open({type: "fillAvg", budget: id})}><span class="grow"><div class="t1" style="white-space:normal">Remplir avec la moyenne</div><div class="t2" style="white-space:normal">Des 3 dernières périodes</div></span><span class="muted">›</span></button>
+      <button class="row" onClick=${() => addMissing(b)}><span class="grow"><div class="t1" style="white-space:normal">Ajouter toutes les catégories</div><div class="t2">À 0 €, à toi de fixer les montants</div></span></button></div>
+  </main>`;
 }
 /* ============ v98 : nouveau budget pas à pas (maquette C) : 1 pour quoi, 2 combien, 3 sur quels comptes ============
    « Me prévenir » (b.warnAt) : Pécule te prévient quand une ligne atteint 80 % ou 100 % de son montant. */
@@ -606,7 +716,7 @@ function BdgWizard({pre, close}) {
   const total = r2(f.cats.reduce((s, c) => s + (amtOf(c) || 0), 0));
   const perL = {m: "par mois", w: "par semaine", y: "par an", 1: "une seule fois"}[f.per];
   const endL = {m: "du mois", w: "de la semaine", y: "de l'année"}[f.per] || "";
-  const nextL = {m: "Passe au mois suivant", w: "Passe à la semaine suivante", y: "Passe à l'année suivante"}[f.per] || "";
+  const nextL = {m: "Gardé pour le mois suivant", w: "Passe à la semaine suivante", y: "Passe à l'année suivante"}[f.per] || "";
   const accs = accList().filter(a => !["carte", "pret"].includes(a.type));
   const mL = k => capF(MOIS_L[Number(k.slice(5, 7)) - 1]) + (k.slice(0, 4) !== t.slice(0, 4) ? " " + k.slice(0, 4) : "");
   const back = () => { setErr(""); if (st) { setSt(st - 1); wzTop(); } else close(); };
@@ -635,7 +745,7 @@ function BdgWizard({pre, close}) {
   else if (st === 1) body = html`<${WzQ} k="Étape 2" q="Combien ?" />
     ${f.cats.map((c, i) => html`<${WzAmt} id=${"wz-b" + i} fam=${cfam(c)} label=${cl(c)} sub=${f.per === "1" ? "en tout" : "pour chaque période"} v=${f.amts[c] || ""} set=${v => setF(x => ({...x, amts: {...x.amts, [c]: v}}))} ph="0" />`)}
     <${WzChips} fam=${fam} label="Période" v=${f.per} set=${v => set({per: v})} opts=${[["m", "par mois"], ["w", "par semaine"], ["y", "par an"], ["1", "une seule fois"]]} />
-    ${f.per !== "1" && html`<${WzSec} t=${"Ce qui reste à la fin " + endL}><${WzChips} fam=${fam} label="Ce qui reste" v=${f.carry ? "1" : "0"} set=${v => set({carry: v === "1"})} opts=${[["0", "Repart à zéro"], ["1", nextL]]} /></${WzSec}>`}
+    ${f.per !== "1" && html`<${WzSec} t=${"Ce qui reste à la fin " + endL}><${WzChips} fam=${fam} label="Ce qui reste" v=${f.carry ? "1" : "0"} set=${v => set({carry: v === "1"})} opts=${[["0", f.per === "m" ? "Remis sur le compte" : "Repart à zéro"], ["1", nextL]]} /></${WzSec}>`}
     <${WzSec} t="Me prévenir"><${WzChips} fam=${fam} label="Me prévenir" v=${f.warn} set=${v => set({warn: v})} opts=${[[80, "à 80 %"], [100, "à 100 %"], [0, "Jamais"]]} /></${WzSec}>
     ${errB}${go("Continuer", next)}`;
   else { const accL = !f.accs.length ? "tous les comptes" : f.accs.length === 1 ? accName(f.accs[0]) : nWord(f.accs.length, "compte");
@@ -657,97 +767,47 @@ function delBudget(b, after) {
   const n = linesOf(b.id).length;
   confirmIt(`Supprimer « ${b.name} » ?`, (n ? `Ses ${n} ligne${n > 1 ? "s" : ""} ser${n > 1 ? "ont" : "a"} supprimée${n > 1 ? "s" : ""}. ` : "") + "Tes opérations ne sont pas touchées.", "Supprimer", async () => { after && after(); await Store.bulk([...linesOf(b.id).map(l => ["del", A().bud[l.id]]), ["del", A().bdg[b.id] || b]]); toast("Budget supprimé"); });
 }
-function BdgActions({id, close}) {
-  const b = A().bdg[id];
-  const go = f => { close(); setTimeout(f, 30); };
-  const It = ({ic, l, f}) => html`<button class="row" onClick=${() => go(f)}><span class="ic sm" style="background:var(--surface2)">${ic}</span><span class="grow t1">${l}</span></button>`;
-  return html`<${Sheet} title=${b.name} close=${close} left=${html`<button class="link" onClick=${close}>Fermer</button>`}>
-    <div class="card">
-      <${It} ic="➕" l="Ajouter une catégorie" f=${() => SHEET.open({type: "line", budget: id})} />
-      <${It} ic="🗂️" l="Ajouter toutes les catégories (à 0 €)" f=${() => addMissing(b)} />
-      <${It} ic="📅" l="Changer les dates de plusieurs lignes" f=${() => SHEET.open({type: "lineDates", budget: id})} />
-      <${It} ic="📊" l="Remplir avec la moyenne des 3 dernières périodes" f=${() => SHEET.open({type: "fillAvg", budget: id})} />
-      <${It} ic="✏️" l="Modifier le budget" f=${() => SHEET.open({type: "bdg", id})} />
-    </div>
-    <button class="btn danger" onClick=${() => delBudget(b, () => { close(); NAV.pop(); })}><${Ic} n="trash" s=${18} />Supprimer le budget</button></${Sheet}>`;
-}
 async function addMissing(b) {
   const have = new Set(linesOf(b.id).flatMap(l => l.cat === "__other__" ? [] : [...catSet(l.cat)]));
-  const start = b.start || ym(today()) + "-01";
-  const ops = topCats().filter(c => !have.has(c.id)).map(c => ["put", {k: "bud", id: uid("bud"), budget: b.id, cat: c.id, amount: 0, income: c.type === "rev", carry: false, start, end: b.end || null, dur: DUR_DEF}]);
+  const base = newLineBase(b.id);
+  const ops = topCats().filter(c => !have.has(c.id)).map(c => ["put", {k: "bud", id: uid("bud"), budget: b.id, cat: c.id, amount: 0, income: c.type === "rev", carry: false, ...base, ...(c.type === "rev" && base.first ? {first: null, once: null, school: null, end: null, start: ym(today()) + "-01"} : {})}]);
   if (!ops.length) { toast("Toutes les catégories ont déjà une ligne"); return; }
   await Store.bulk(ops); toast(ops.length + " lignes ajoutées à 0 €, à toi de fixer les montants");
 }
+/* Une catégorie d'un budget (v142) : sa catégorie, son montant, et une date à part si besoin. Le reste se règle pour tout le budget (`BdgSet`). */
 function LineSheet({id, budget, close}) {
-  const l0 = id ? lineById(id) : null;
-  const bid = l0?.budget || budget;
-  const [f, setF] = useState(() => l0 ? {...clone(l0), amt: amtStr(l0.amount), endOn: !!l0.end, label: l0.label || "", dated: !!l0.first, first: l0.first || "", once: !!l0.once, school: l0.school && !l0.once ? l0.school : null} : {cat: null, amt: "", income: false, carry: false, start: A().bdg[bid]?.start || ym(today()) + "-01", end: A().bdg[bid]?.end || "", endOn: !!A().bdg[bid]?.end, dur: {n: 1, u: "m"}, label: "", dated: false, first: "", once: false, school: null});
-  /* Enveloppe datée (option A, v66) : une date de dépense, chaque année ou une seule fois ; la période en découle */
-  const dated = f.dated && !f.income;
-  const set = (k, v) => setF(o => ({...o, [k]: v}));
+  const l0 = id ? lineById(id) : null, bid = l0?.budget || budget, b = A().bdg[bid];
+  const [f, setF] = useState(() => l0 ? {cat: l0.cat, income: !!l0.income, label: l0.label || "", prorata: !!l0.prorata} : {cat: null, amt: "", income: false, label: "", prorata: false});
+  const set = o => { setErr(""); setF(v => ({...v, ...o})); };
   const [err, setErr] = useState("");
-  const t = today();
-  const avg = f.cat ? avgLine(normLine({...f, id: l0?.id || "tmp", budget: bid, end: f.endOn ? f.end : null}), t) : 0;
-  const build = () => { const o = {...(l0 ? A().bud[l0.id] : {}), k: "bud", id: l0?.id || uid("bud"), budget: bid, cat: f.cat, income: !!f.income, carry: !!f.carry, prorata: prLineOk(bid) && !!f.prorata, start: f.start, end: f.endOn && f.end ? f.end : null, dur: {n: Math.max(1, Number(f.dur.n) || 1), u: f.dur.u}, label: f.label.trim() || null, first: null, once: null};
-    const nx = dated && f.school && vacNext(f.school, today());
-    return dated && nx ? datedLine(o, l0, nx.d, false, f.school) : dated && f.first ? datedLine(o, l0, f.first, f.once) : {...o, school: null}; };
+  if (id && !l0) return html`<${Sheet} title="Catégorie" close=${close}><div class="empty">Cette catégorie n'est plus dans le budget.</div></${Sheet}>`;
+  const base = l0 || newLineBase(bid), all = linesOf(bid), auto = f.cat && f.cat !== "__other__" ? (cat(f.cat)?.type || cat(cat(f.cat)?.parent)?.type) === "rev" : null;
+  const avg = !l0 && f.cat ? avgLine(normLine({...base, cat: f.cat, income: f.income, id: "tmp", budget: bid}), today()) : 0;
   const save = () => {
-    setErr("");
     if (!f.cat) return setErr("Choisis une catégorie ou « autres catégories ».");
-    const v = calc(f.amt || "0"); if (isNaN(v) || v < 0) return setErr("Le montant doit être un nombre positif ou 0.");
-    if (dated && f.school && !vacNext(f.school, t)) return setErr("Ces vacances ne sont pas dans le calendrier de Pécule.");
-    if (dated && !f.school && !f.first) return setErr("Indique la date de la dépense.");
-    if (dated && !f.school && f.once && f.first < ym(t) + "-01") return setErr("Choisis une date à venir.");
-    if (!dated && !f.start) return setErr("Indique la date de début.");
-    if (!dated && f.endOn && f.end && f.end < f.start) return setErr("La date de fin est avant le début.");
-    const nl = build();
-    if (linesOf(bid).some(x => x.id !== l0?.id && x.cat === f.cat && !!x.income === !!f.income && (!x.end || x.end >= nl.start) && (!nl.end || x.start <= nl.end))) return setErr("Une autre ligne couvre déjà cette catégorie sur ces dates.");
-    const firstPe = periodsOf(normLine(nl), nl.start, nl.start)[0]?.[1];
-    if (l0 && Math.abs(v - (l0.amount || 0)) > 0.004 && firstPe && firstPe < t) {
-      const cur = periodAt(normLine(nl), t)?.[0] || t;
-      SHEET.open({type: "choice", title: "Nouveau montant", text: `Le montant passe de ${fmt(l0.amount || 0)} à ${fmt(v)}. Les périodes passées gardent leur montant si tu choisis « à partir de maintenant ».`, options: [
-        ["À partir de la période en cours", () => { const hist = (l0.hist && l0.hist.length ? l0.hist : [{from: l0.start, amount: l0.amount || 0}]).filter(h => h.from < cur); Store.put({...nl, amount: v, hist: [...hist, {from: cur, amount: v}]}); close(); }],
-        ["Toutes les périodes", () => { Store.put({...nl, amount: v, hist: []}); close(); }],
-      ]});
-      return;
-    }
-    Store.put({...nl, amount: v, hist: l0 ? (A().bud[l0.id].hist || []) : []}); close();
+    const v = l0 ? 0 : calc(f.amt || "0"); if (isNaN(v) || v < 0) return setErr("Le montant doit être un nombre positif ou 0.");
+    let o = l0 ? {...A().bud[l0.id]} : {k: "bud", id: uid("bud"), budget: bid, amount: r2(v), carry: !base.first && all.length > 0 && all.filter(x => !x.income && !x.first).every(x => x.carry) && all.some(x => x.carry), hist: [], ...base};
+    o = {...o, cat: f.cat, income: !!f.income, label: f.label.trim() || null, prorata: prLineOk(bid) && !!f.prorata};
+    if (o.income && o.first) return setErr("Un revenu attendu ne peut pas avoir de date de dépense.");
+    if (lineClash(normLine(o), l0 ? [l0.id] : [])) return setErr("Une autre ligne couvre déjà cette catégorie sur ces dates.");
+    Store.put(o); close();
   };
-  return html`<${Sheet} title=${l0 ? "Ligne de budget" : "Nouvelle ligne"} close=${close} right=${html`<button class="link" onClick=${save}>Enregistrer</button>`}>
-    <${Field} label="Catégorie" id="ln-c"><${CatField} id="ln-c" v=${f.cat === "__other__" ? null : f.cat} set=${v => { set("cat", v); const c = cat(v); set("income", (c?.type || cat(c?.parent)?.type) === "rev"); }} />
-      <button type="button" class=${"chip" + (f.cat === "__other__" ? " on" : "")} style="align-self:flex-start" onClick=${() => set("cat", "__other__")}>✳️ Autres catégories (tout ce qui n'a pas sa ligne)</button></${Field}>
-    <${Seg} v=${f.income ? "inc" : "exp"} set=${v => set("income", v === "inc")} opts=${[["exp", "Dépense prévue"], ["inc", "Revenu attendu"]]} />
-    ${!f.income && html`<${Seg} v=${f.dated ? "date" : "per"} set=${v => set("dated", v === "date")} opts=${[["per", "Période régulière"], ["date", "Date de dépense"]]} />`}
-    <${Field} label=${dated ? (f.once ? "Montant" : "Montant par an") : "Montant par période"} id="ln-a" help=${avg > 0 ? html`Moyenne des 3 périodes précédentes : <button class="link" onClick=${() => set("amt", amtStr(Math.round(avg)))}>${fmt(avg)}, l'utiliser</button>` : "0 € est accepté, pour suivre une catégorie sans plafond."}>
-      <input id="ln-a" class="amount-in" style="text-align:left;font-size:30px" inputmode="decimal" value=${f.amt} onInput=${e => set("amt", e.target.value)} placeholder="0,00" /></${Field}>
-    ${dated && html`<${DueField} pre="ln" first=${f.first} setFirst=${v => set("first", v)} once=${f.once} setOnce=${v => set("once", v)} school=${f.school} setSchool=${v => set("school", v)} />`}
-    ${!dated && html`<div class="grid2">
-      <${Field} label="Durée d'une période" id="ln-n"><div style="display:flex;gap:6px"><input id="ln-n" type="number" min="1" style="width:70px" value=${f.dur.n} onInput=${e => set("dur", {...f.dur, n: e.target.value})} /><select aria-label="Unité" value=${f.dur.u} onChange=${e => set("dur", {...f.dur, u: e.target.value})}><option value="d">jours</option><option value="w">semaines</option><option value="m">mois</option><option value="y">ans</option></select></div></${Field}>
-      <${Field} label="Début" id="ln-s"><input id="ln-s" type="date" value=${f.start} onInput=${e => set("start", e.target.value)} /></${Field}>
-    </div>
-    <div class="help">À la fin de chaque période, une nouvelle commence et le compteur repart de zéro. Les périodes sont calées sur la date de début : un 1er du mois donne des mois civils.</div>
-    <${Field} label="Fin" id="ln-e" help=${f.endOn && f.end ? html`<button type="button" class="link" onClick=${() => { set("end", ""); set("endOn", false); }}>Retirer la date de fin</button>` : "Vide : la ligne continue indéfiniment."}><input id="ln-e" type="date" min=${f.start || null} value=${f.endOn ? f.end || "" : ""} onInput=${e => { set("end", e.target.value); set("endOn", !!e.target.value); }} /></${Field}>`}
-    ${prLineOk(bid) && A().bdg[bid]?.prorata && html`<p class="help" style="margin:0">Ce budget est entièrement au prorata des salaires (réglage du budget).</p>`}
-    ${prLineOk(bid) && !A().bdg[bid]?.prorata && html`<${Toggle} on=${!!f.prorata} set=${v => set("prorata", v)} label="Au prorata des salaires" sub=${f.prorata ? `L'enveloppe est comptée chaque mois dans ton virement au ${accName(halfJoint())} et la ligne ${(PR().name || "").trim() || "de l'autre personne"}` : "Partager cette enveloppe au prorata de vos salaires"} />`}
-    ${!dated && html`<${Toggle} on=${!!f.carry} set=${v => set("carry", v)} label="Reporter le reste sur la période suivante" sub=${f.dur && f.dur.n === 1 && f.dur.u === "m" ? "À la fin du mois, Pécule te proposera de garder le reste (ou de retirer le dépassement) pour le mois suivant : tu valides." : "Ce qui n'est pas dépensé s'ajoute à la période d'après, un dépassement s'en retire."} />`}
-    <${Field} label="Nom affiché (facultatif)" id="ln-l"><input id="ln-l" value=${f.label} onInput=${e => set("label", e.target.value)} placeholder=${f.cat ? (f.cat === "__other__" ? "autres catégories" : catName(f.cat)) : ""} /></${Field}>
+  const w = l0 && whenTxt(l0), multi = all.length > 1;
+  return html`<${Sheet} title=${l0 ? capF(lineName(l0)) : "Nouvelle catégorie"} close=${close} right=${html`<button class="link" onClick=${save}>Enregistrer</button>`}>
+    <${Field} label="Catégorie" id="ln-c"><${CatField} id="ln-c" v=${f.cat === "__other__" ? null : f.cat} set=${v => { const c = cat(v); set({cat: v, income: (c?.type || cat(c?.parent)?.type) === "rev"}); }} />
+      <button type="button" class=${"chip" + (f.cat === "__other__" ? " on" : "")} style="align-self:flex-start" onClick=${() => set({cat: "__other__"})}>Toutes les autres catégories</button></${Field}>
+    ${(f.cat === "__other__" || (auto !== null && auto !== f.income)) && html`<${Seg} v=${f.income ? "inc" : "exp"} set=${v => set({income: v === "inc"})} opts=${[["exp", "Dépense prévue"], ["inc", "Revenu attendu"]]} />`}
+    ${!l0 && html`<${WzAmt} id="ln-a" fam="mint" label="Combien ?" sub=${perTxt(normLine({...base, budget: bid}))} v=${f.amt} set=${v => set({amt: v})} ph="0" />
+      ${avg > 0 && html`<div class="help">Moyenne des 3 dernières périodes : <button type="button" class="link" style="font-size:inherit;padding:0" onClick=${() => set({amt: amtStr(Math.round(avg))})}>${fmt0(avg)}</button></div>`}
+      <div class="help">${all.length && sameDates(all) ? "Mêmes dates que le reste du budget." : "Tu pourras ensuite changer sa date."}</div>`}
+    ${l0 && html`<div class="card" style="flex:none">
+      <button class="row" onClick=${() => SHEET.open({type: "amt", line: l0.id, d: (curPer(l0) || [l0.start])[0]})}><span class="grow t1">Combien ?</span><span class="t2">${fmt0(curAmt(l0))} ${perTxt(l0)}</span><span class="muted">›</span></button>
+      ${multi && html`<button class="row" onClick=${() => SHEET.open({type: "bWhen", ids: [l0.id]})}><span class="grow"><div class="t1">${sameDates(all) ? "Donner une date à part" : "Quand ?"}</div><div class="t2" style="white-space:normal">${sameDates(all) ? "Seulement pour cette catégorie" : w[0] + " · " + w[1]}</div></span><span class="muted">›</span></button>`}</div>`}
+    ${prLineOk(bid) && !b?.prorata && (multi || (!l0 && all.length > 0)) && html`<${Toggle} on=${!!f.prorata} set=${v => set({prorata: v})} label="Au prorata des salaires" sub="Partager seulement cette catégorie" />`}
+    <${Field} label="Nom affiché (facultatif)" id="ln-l"><input id="ln-l" value=${f.label} onInput=${e => set({label: e.target.value})} placeholder=${f.cat ? (f.cat === "__other__" ? "autres catégories" : catName(f.cat)) : ""} /></${Field}>
     ${err && html`<div class="banner" role="alert">${err}</div>`}
-    <button class="btn pri" onClick=${save}>Enregistrer</button>
-    ${l0 && html`<button class="btn danger" onClick=${() => confirmIt("Supprimer cette ligne ?", "Les opérations ne sont pas touchées.", "Supprimer", () => { Store.del(A().bud[l0.id]); close(); NAV.pop(); })}>Supprimer la ligne</button>`}
-  </${Sheet}>`;
-}
-function LineDates({budget, close}) {
-  const lines = linesOf(budget);
-  const [sel, setSel] = useState(new Set(lines.map(l => l.id)));
-  const [st, setSt] = useState(""), [en, setEn] = useState(""), [clearEnd, setCE] = useState(false);
-  const tog = id => { const n = new Set(sel); n.has(id) ? n.delete(id) : n.add(id); setSel(n); };
-  const apply = async () => { const ops = lines.filter(l => sel.has(l.id)).map(l => { const o = {...A().bud[l.id]}; if (st) o.start = st; if (clearEnd) o.end = null; else if (en) o.end = en; return ["put", o]; }); close(); await Store.bulk(ops); toast(ops.length + " lignes modifiées"); };
-  return html`<${Sheet} title="Changer les dates" close=${close} right=${html`<button class="link" onClick=${apply}>Appliquer</button>`}>
-    <div class="grid2"><${Field} label="Nouveau début" id="ld-s"><input id="ld-s" type="date" value=${st} onInput=${e => setSt(e.target.value)} /></${Field}><${Field} label="Nouvelle fin" id="ld-e"><input id="ld-e" type="date" value=${en} disabled=${clearEnd} onInput=${e => setEn(e.target.value)} /></${Field}></div>
-    <${Toggle} on=${clearEnd} set=${setCE} label="Retirer la date de fin" />
-    <div class="help">Laisse un champ vide pour ne pas le changer.</div>
-    <div class="card">${lines.map(l => html`<button class="row" onClick=${() => tog(l.id)}><span class=${"check" + (sel.has(l.id) ? " on" : "")}>${sel.has(l.id) && html`<${Ic} n="check" s=${14} w=${3} />`}</span><span class="grow"><div class="t1">${lineName(l)}</div><div class="t2">${dayShort(l.start)} ${l.start.slice(0, 4)} → ${l.end ? dayShort(l.end) + " " + l.end.slice(0, 4) : "sans fin"}</div></span></button>`)}</div>
-    <button class="btn pri" onClick=${apply}>Appliquer à ${sel.size} lignes</button>
+    <button class="btn pri" onClick=${save}>${l0 ? "Enregistrer" : "Ajouter"}</button>
+    ${l0 && multi && html`<button class="btn danger" onClick=${() => confirmIt("Retirer « " + capF(lineName(l0)) + " » du budget ?", "Les opérations ne sont pas touchées.", "Retirer", () => { Store.del(A().bud[l0.id]); close(); })}>Retirer du budget</button>`}
   </${Sheet}>`;
 }
 function FillAvg({budget, close}) {

@@ -843,3 +843,19 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .hs-v{font-size:18px;font-weight:700;letter-spacing:-.02em;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}.hs-v.long{font-size:15px}
 .hgo{border:0;border-radius:22px;min-height:44px;padding:0 18px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:600}
 @media (max-width:359px){.hbig{width:196px;height:196px}.hsm{width:88px;height:88px}.haccs{gap:10px}}
+
+/* v142 : réglages d'un budget (maquette B « des questions, des réponses ») */
+.scr.bqs{gap:14px}
+.bq{display:flex;align-items:center;gap:12px;width:100%;min-height:100px;box-sizing:border-box;padding:14px 18px;border:0;border-radius:24px;background:var(--pb);color:var(--pi);font:inherit;text-align:left}
+.bq .grow{display:flex;flex-direction:column;gap:1px}
+.bq-q{font-size:14px;font-weight:600}.bq-a{font-family:var(--display);font-size:23px;line-height:1.2;font-weight:700;letter-spacing:-.02em;overflow-wrap:anywhere}.bq-s{font-size:14px;font-weight:400;overflow-wrap:anywhere}.bq-go{font-size:20px;flex:none}
+.bq-l{flex-direction:column;align-items:stretch;gap:0;padding:12px 18px 6px}
+.bq-h,.bq-c,.bq-add{border:0;background:none;color:inherit;font:inherit;text-align:left;padding:4px 0;min-height:46px;display:flex;align-items:center;gap:12px;width:100%}
+.bq-c{font-size:18px;font-weight:700}.bq-c small{font-size:13px;font-weight:400}.bq-c b{white-space:nowrap;font-variant-numeric:tabular-nums}.bq-add{font-size:15px;font-weight:600}
+.bq-more{display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 18px;border:0;border-radius:22px;background:var(--card);color:var(--ink);font:inherit;text-align:left}
+.bq-del{color:var(--neg);min-height:44px;align-self:center}
+.mgrid{background:var(--pb);color:var(--pi);border-radius:24px;padding:10px 12px 14px;display:flex;flex-direction:column;gap:6px;flex:none}
+.mg-h{display:flex;align-items:center;justify-content:space-between}.mg-h>span{display:flex;flex-direction:column;align-items:center}.mg-h small{font-size:14px;font-weight:600}.mg-h b{font-family:var(--display);font-size:22px;line-height:1.1}.mg-h .ibtn{width:44px;height:44px;color:inherit}
+.mg-m{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.mg-m button{min-height:44px;border:0;border-radius:14px;background:none;color:inherit;font:inherit;font-weight:600}.mg-m button.on{background:var(--pi);color:var(--pb)}.mg-m button:disabled{opacity:.4}
+.bo-col{width:44px;height:44px;padding:0;border:2px solid transparent;border-radius:50%;background:none;display:grid;place-items:center}.bo-col i{width:32px;height:32px;border-radius:50%}.bo-col[aria-pressed=true]{border-color:var(--ink)}
+.setcard .toggle{background:none}

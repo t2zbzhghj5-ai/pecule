@@ -304,7 +304,7 @@ def all_screens(a):
         a.no_errors("onglet %s" % tab)
     views = [{"v": "settings"}, {"v": "sim"}, {"v": "cats"}, {"v": "rules"}, {"v": "people"}, {"v": "data"}, {"v": "prefs"}, {"v": "hidden"}, {"v": "accList"},
              {"v": "health"}, {"v": "hist"}, {"v": "joint"}, {"v": "close"}, {"v": "acc", "id": ids["acc"]}, {"v": "acc", "id": ids["card"]},
-             {"v": "budget", "id": ids["bdg"]}, {"v": "line", "id": ids["line"]}, {"v": "allTx"}, {"v": "stmts", "id": ids["acc"]},
+             {"v": "budget", "id": ids["bdg"]}, {"v": "line", "id": ids["line"]}, {"v": "bdgSet", "id": ids["bdg"]}, {"v": "bdgOpt", "id": ids["bdg"]}, {"v": "allTx"}, {"v": "stmts", "id": ids["acc"]},
              {"v": "catTx", "cat": ids["cat"], "k": "2026-11", "months": ["2026-10", "2026-11"]},
              {"v": "repCats"}, {"v": "repMonths"}, {"v": "repMine"}, {"v": "repRanger", "k": "2026-11"}]
     for v in views:
@@ -315,8 +315,8 @@ def all_screens(a):
         a.wait(250)
     sheets = [{"type": "quick"}, {"type": "op", "kind": "tx"}, {"type": "op", "kind": "sch"}, {"type": "op", "kind": "tx", "src": "TX"}, {"type": "op", "kind": "sch", "src": "SCH"},
               {"type": "accPick"}, {"type": "half"}, {"type": "icImport"}, {"type": "import"}, {"type": "acc"}, {"type": "accActions", "id": ids["acc"]},
-              {"type": "reconcile", "id": ids["acc"]}, {"type": "bdg", "id": ids["bdg"]}, {"type": "bdgActions", "id": ids["bdg"]}, {"type": "line", "budget": ids["bdg"]},
-              {"type": "line", "id": ids["line"]}, {"type": "lineDates", "budget": ids["bdg"]}, {"type": "amt", "line": ids["line"]}, {"type": "bdgLines", "budget": ids["bdg"]}, {"type": "fillAvg", "budget": ids["bdg"]}, {"type": "cash"}, {"type": "reset", "id": ids["acc"]},
+              {"type": "reconcile", "id": ids["acc"]}, {"type": "bdg"}, {"type": "bWhat", "budget": ids["bdg"]}, {"type": "bEach", "budget": ids["bdg"]}, {"type": "bWhen", "ids": [ids["line"]]}, {"type": "bWhen", "ids": [ids["line"]], "x": True}, {"type": "bRest", "budget": ids["bdg"]}, {"type": "bWarn", "budget": ids["bdg"]}, {"type": "line", "budget": ids["bdg"]},
+              {"type": "line", "id": ids["line"]}, {"type": "amt", "line": ids["line"]}, {"type": "fillAvg", "budget": ids["bdg"]}, {"type": "cash"}, {"type": "reset", "id": ids["acc"]},
               {"type": "simhyp", "t": "add"}, {"type": "simhyp", "t": "del"}, {"type": "simedit", "kind": "newsch"}, {"type": "simedit", "kind": "newbud"}, {"type": "simhyp", "t": "chg"}, {"type": "simfind", "need": 500, "rec": True, "until": "2027-06-01", "hyps": []}, {"type": "jointSetup"}, {"type": "schedImport"}, {"type": "cat"}, {"type": "cat", "id": ids["cat"]}, {"type": "rule"}, {"type": "per"},
               {"type": "schDetail", "id": ids["sch"], "aid": ids["acc"]}, {"type": "export", "ids": [ids["acc"]]}, {"type": "catpick"}, {"type": "archive", "id": ids["acc"]}]
     for s in sheets:
@@ -1633,15 +1633,21 @@ def compte_joint_prorata(br, url):
     a.pg.locator('.sheet button:has-text("Enregistrer")').last.click()
     a.wait(500)
     check(a.js("return !!D.A().sch[arg].prorata;", loyer), "case « Au prorata » de l'échéance non enregistrée")
-    # cocher l'enveloppe Courses (budget du joint) par sa fiche
+    # cocher le budget Courses du joint : « Plus d'options » de ses réglages (v142) ; puis décocher et le cocher par sa ligne (données d'avant la v142)
     lid = a.js("return Object.values(D.A().bud).find(l => D.A().cat[l.cat]?.name === 'Courses').id;")
-    a.js("D.SHEET.open({type: 'line', id: arg});", lid)
+    a.js("D.NAV.push({v: 'bdgOpt', id: D.A().bud[arg].budget});", lid)
     a.wait(500)
-    a.pg.locator('.sheet [role=switch]:has-text("Au prorata des salaires")').click()
-    a.wait(200)
-    a.pg.locator('.sheet button:has-text("Enregistrer")').last.click()
-    a.wait(500)
-    check(a.js("return !!D.A().bud[arg].prorata;", lid), "case « Au prorata » de l'enveloppe non enregistrée")
+    sw = a.pg.locator('main [role=switch]:has-text("Au prorata des salaires")')
+    sw.click()
+    a.wait(400)
+    check(a.js("return !!D.A().bdg[D.A().bud[arg].budget].prorata;", lid), "case « Au prorata » du budget non enregistrée")
+    sw.click()
+    a.wait(400)
+    a.js("D.Store.put({...D.A().bud[arg], prorata: true});", lid)
+    a.wait(300)
+    check(sw.get_attribute("aria-checked") == "true", "une enveloppe déjà au prorata doit rester cochée")
+    a.js("D.NAV.pop();")
+    a.wait(300)
     # pas de case pour une échéance hors joint ; une annuelle sur la carte du joint (lissée) et une rentrée du joint
     epargne = a.js("return Object.values(D.A().sch).find(s => s.name === 'Épargne').id;")
     a.js("D.SHEET.open({type: 'op', kind: 'sch', src: D.A().sch[arg]});", epargne)
@@ -1682,11 +1688,9 @@ def compte_joint_prorata(br, url):
     # budget entier au prorata (réglage du budget) : la ligne Courses compte même décochée
     bid = a.js("return D.A().bud[arg].budget;", lid)
     a.js("D.Store.put({...D.A().bud[arg], prorata: false});", lid)
-    a.js("D.SHEET.open({type: 'bdg', id: arg});", bid)
+    a.js("D.NAV.push({v: 'bdgOpt', id: arg});", bid)
     a.wait(500)
-    a.pg.locator('.sheet [role=switch]:has-text("Au prorata des salaires")').click()
-    a.wait(200)
-    a.pg.locator('.sheet button:has-text("Enregistrer")').last.click()
+    a.pg.locator('main [role=switch]:has-text("Au prorata des salaires")').click()
     a.wait(500)
     check(a.js("return !!D.A().bdg[arg].prorata;", bid), "case « Au prorata » du budget non enregistrée")
     check(any(x["name"].startswith("Courses") for x in a.js("return D.prMonth('2027-01').items;")), "budget au prorata non compté")
@@ -2893,6 +2897,109 @@ def accueil_enveloppe_prochaine(br, url):
 
 
 @test
+def budget_reglages(br, url):
+    """v142 (maquette B) : tous les réglages d'un budget sur une page de questions ; ouvrir ne change rien ; mois de départ et de fin, alerte, reste, comptes, plus d'options, plusieurs catégories, date à part, passage mensuel / annuel, suppression."""
+    a = App(br, url)
+    a.import_ic(FICTIF)
+    pg = a.pg
+    norm = lambda x: x.replace("\u202f", " ").replace("\xa0", " ")
+    cou = a.acc_id("Courant")
+    a.js("""return D.Store.bulk([['put', {k: 'cat', id: 'c1', name: 'Pain test', type: 'dep', parent: null}], ['put', {k: 'cat', id: 'c2', name: 'Bus test', type: 'dep', parent: null}],
+      ['put', {k: 'bdg', id: 'bg', name: 'Budget test', emoji: '🎯', accounts: [arg], remaining: true, remAcc: null, hidden: false, order: 40, start: '2026-11-01', end: null, warnAt: 80}],
+      ['put', {k: 'bud', id: 'l1', budget: 'bg', cat: 'c1', amount: 90, income: false, start: '2026-11-01', end: null, dur: {n: 1, u: 'm'}, carry: false, hist: [{from: '2026-11-01', amount: 80}, {from: '2027-01-01', amount: 90}], ov: {'2026-12-01': 70}}]]);""", cou); a.wait(500)
+    line = lambda i="l1": a.js("return D.A().bud[arg] || null;", i)
+    bdg = lambda: a.js("return D.A().bdg.bg || null;")
+    amt = lambda d, i="l1": a.js("return D.baseAmt(D.A().bud[arg[0]], arg[1]);", [i, d])
+    bq = lambda q: pg.locator("main .bq", has_text=q)
+    sheet = lambda: pg.locator(".sheet").last
+    save = lambda: (sheet().locator(".btn.pri").click(), a.wait(600))
+    a.js("D.NAV.push({v: 'budget', id: 'bg'})"); a.wait(500)
+    l0, b0 = line(), bdg()
+    pg.locator("main .prow", has_text="Réglages du budget").click(); a.wait(500)
+    txt = norm(pg.locator("main").inner_text())
+    for x in ["Combien ?", "80 € par mois", "Pour quoi ?", "Pain test", "payé avec Courant", "Quand ?", "Tous les mois", "depuis novembre 2026, sans fin", "Remis sur le compte", "À 80 % dépensés", "Plus d'options"]:
+        check(x in txt, "« %s » absent des réglages : %s" % (x, txt))
+    pg.screenshot(path=os.path.join(OUT, "budget-reglages.png"), full_page=True)
+    # ouvrir puis enregistrer « Quand ? » sans rien toucher : aucun changement
+    bq("Quand ?").click(); a.wait(400); save()
+    check(line() == l0, "« Quand ? » enregistré sans changement a modifié la ligne : %s puis %s" % (l0, line()))
+    # mois de départ plus tôt, fin choisie : jamais de jour, les montants déjà fixés restent
+    bq("Quand ?").click(); a.wait(400)
+    check(sheet().locator("input[type=date]").count() == 0, "un jour est demandé pour un budget mensuel")
+    sheet().locator('[aria-label="octobre 2026"]').click(); a.wait(200)
+    sheet().locator(".seg button", has_text="Choisir un mois").click(); a.wait(200)
+    g = sheet().locator(".mgrid").last
+    check(g.locator('[aria-label="septembre 2026"]').is_disabled(), "la fin peut précéder le début")
+    g.locator('[aria-label="Année suivante"]').click(); a.wait(200)
+    g.locator('[aria-label="février 2027"]').click(); a.wait(200)
+    pg.screenshot(path=os.path.join(OUT, "budget-quand.png"))
+    save()
+    l = line()
+    check((l["start"], l["end"]) == ("2026-10-01", "2027-02-28") and bdg()["start"] == "2026-10-01", "dates : %s" % l)
+    check([amt(d) for d in ["2026-10-01", "2026-11-01", "2026-12-01", "2027-01-01"]] == [80, 80, 70, 90], "montants changés par le début avancé : %s" % l)
+    check("depuis octobre 2026, jusqu'à fin février 2027" in norm(bq("Quand ?").inner_text()), "texte des dates : %s" % bq("Quand ?").inner_text())
+    # alerte, reste, montant
+    bq("Me prévenir").click(); a.wait(400)
+    sheet().locator("[role=radio]", has_text="100 %").click(); a.wait(400)
+    check(bdg()["warnAt"] == 100 and "100 %" in bq("Me prévenir").inner_text(), "alerte non changée")
+    bq("Et s'il en reste").click(); a.wait(400)
+    sheet().locator("[role=radio]", has_text="Gardé pour le mois suivant").click(); a.wait(400)
+    check(line()["carry"] is True, "reste : choix non enregistré")
+    bq("Combien").click(); a.wait(400)
+    check("À partir de quand ?" in sheet().inner_text(), "« Combien ? » n'ouvre pas le montant")
+    a.js("D.SHEET.close()"); a.wait(300)
+    # deuxième catégorie : mêmes dates, total
+    bq("Pour quoi").click(); a.wait(400)
+    sheet().locator(".row", has_text="Ajouter une catégorie").click(); a.wait(400)
+    sheet().locator("#ln-c").click(); a.wait(300)
+    sheet().locator("button", has_text="Bus test").last.click(); a.wait(300)
+    sheet().locator("#ln-a").fill("20"); save()
+    a.js("D.SHEET.close()"); a.wait(400)
+    l2 = a.js("return D.linesOf('bg').find(l => l.cat === 'c2');")
+    check(l2 and l2["amount"] == 20 and (l2["start"], l2["end"]) == ("2026-10-01", "2027-02-28") and l2["carry"] is True, "nouvelle catégorie : %s" % l2)
+    check("100 € par mois" in norm(bq("Combien").inner_text()) and pg.locator("main .bq-c").count() == 2, "total des catégories : %s" % norm(pg.locator("main").inner_text()))
+    pg.screenshot(path=os.path.join(OUT, "budget-reglages-categories.png"), full_page=True)
+    # une date à part pour une catégorie : l'autre ne bouge pas
+    pg.locator("main .bq-c", has_text="Bus test").click(); a.wait(400)
+    sheet().locator(".row", has_text="Donner une date à part").click(); a.wait(400)
+    sheet().locator(".chip", has_text="Tous les ans").click(); a.wait(200)
+    check("20 € par an" in norm(sheet().inner_text()), "changement de période non annoncé")
+    save(); a.js("D.SHEET.close()"); a.wait(400)
+    check(line(l2["id"])["dur"]["u"] == "y" and line()["dur"]["u"] == "m", "date à part : %s" % line(l2["id"]))
+    check("Selon la catégorie" in bq("Quand ?").inner_text(), "dates différentes non signalées")
+    bq("Quand ?").click(); a.wait(400)
+    check(sheet().locator(".row").count() == 2, "« Quand ? » doit proposer chaque catégorie")
+    a.js("D.SHEET.close()"); a.wait(300)
+    # comptes
+    bq("Pour quoi").locator(".bq-h").click(); a.wait(400)
+    sheet().locator(".chip", has_text="Tous les comptes").click(); a.wait(300)
+    check(bdg()["accounts"] == [], "comptes non changés")
+    a.js("D.SHEET.close()"); a.wait(300)
+    # plus d'options : nom, masquer
+    pg.locator("main .bq-more").click(); a.wait(500)
+    pg.screenshot(path=os.path.join(OUT, "budget-options.png"), full_page=True)
+    pg.locator("#bo-n").fill("Quotidien test")
+    pg.locator("main [role=switch]", has_text="Compter dans les Prévisions").click(); a.wait(400)
+    check(bdg()["name"] == "Quotidien test" and bdg()["remaining"] is False, "options : %s" % bdg())
+    pg.locator("#bo-n").fill("Quotidien bis"); a.js("D.NAV.pop()"); a.wait(400)
+    check(bdg()["name"] == "Quotidien bis", "nom perdu en quittant l'écran : %s" % bdg()["name"])
+    a.no_errors("réglages d'un budget")
+    # un ancien début en cours de mois n'est pas changé en silence
+    a.js("return D.Store.bulk([['del', D.A().bud[arg]], ['put', {...D.A().bud.l1, start: '2026-10-15', end: null}]]);", l2["id"]); a.wait(400)
+    check("depuis le 15 octobre 2026" in norm(bq("Quand ?").inner_text()), "début au 15 : %s" % bq("Quand ?").inner_text())
+    bq("Quand ?").click(); a.wait(400)
+    check("le 15 octobre" in sheet().inner_text(), "début au 15 non expliqué"); save()
+    check(line()["start"] == "2026-10-15", "début au 15 changé sans demande")
+    # supprimer
+    pg.locator("main .bq-del").click(); a.wait(400)
+    sheet().locator(".btn", has_text="Supprimer").click(); a.wait(600)
+    check(bdg() is None and line() is None, "budget non supprimé")
+    check(a.body().count("Budgets") > 0, "retour à la liste des budgets")
+    a.no_errors("budget supprimé")
+    a.close()
+
+
+@test
 def enveloppe_datee(br, url):
     """Enveloppe datée (option A) : une ligne passée en « Date de dépense » ; ce qui reste est retiré à cette date dans les prévisions, une dépense rattachée s'en déduit (les 500 € ne comptent qu'une fois) ; une fois la période finie, le reste est réservé et Pécule demande quoi en faire : garder pour l'an prochain, mettre sur une autre enveloppe."""
     a = App(br, url)
@@ -2905,12 +3012,13 @@ def enveloppe_datee(br, url):
       ['put', {k: 'bud', id: 'bud_t_a', budget: 'bdg_t_v', cat: 'cat_t_a', amount: 500, income: false, start: D.today().slice(0, 8) + '01', end: null, dur: {n: 1, u: 'm'}, carry: false, hist: []}],
       ['put', {...D.S(), k: 'set', id: 'set_main', bdgAcc: arg}]]);""", liv); a.wait(400)
     due = a.js("return D.addDays(D.today(), 60);")
-    # la fiche de la ligne : « Date de dépense », chaque année
-    a.js("D.SHEET.open({type: 'line', id: 'bud_t_a'})"); a.wait(400)
+    # v142 : « Quand ? » › « À une date », chaque année
+    a.js("D.NAV.push({v: 'bdgSet', id: 'bdg_t_v'})"); a.wait(400)
+    pg.locator("main .bq", has_text="Quand ?").click(); a.wait(400)
     sh = pg.locator(".sheet").last
-    sh.locator(".seg button", has_text="Date de dépense").click(); a.wait(200)
-    check("Montant par an" in sh.inner_text() and sh.locator("#ln-n").count() == 0, "fiche : mode date de dépense mal affiché")
-    sh.locator("#ln-d").fill(due); a.wait(200)
+    sh.locator(".chip", has_text="À une date").click(); a.wait(200)
+    check("500 € par an" in norm(sh.inner_text()) and sh.locator(".mgrid").count() == 0, "« Quand ? » : mode date de dépense mal affiché : %s" % norm(sh.inner_text()))
+    sh.locator("#bw-d").fill(due); a.wait(200)
     sh.locator(".btn.pri", has_text="Enregistrer").click(); a.wait(600)
     l = a.js("return D.A().bud.bud_t_a;")
     check(l["first"] == due and l["dur"]["u"] == "y" and not l["once"] and l["dueSince"] == a.js("return D.today();") and l["start"] == a.js("return D.dueStart(arg, false);", due), "ligne datée : %s" % l)
@@ -3618,11 +3726,17 @@ def budgets_enveloppe(br, url):
     pg.locator("text=Revenir à ce mois-ci").click()
     a.wait(300)
     check("Novembre · " in a.body(), "retour à novembre")
-    # reporter le reste
-    pg.locator('.setcard [role=switch]', has_text="Reporter le reste").click()
-    a.wait(300)
+    # réglages du budget (v142) : ce que devient le reste
+    pg.locator("main .prow", has_text="Réglages du budget").click()
+    a.wait(500)
+    pg.locator("main .bq", has_text="Et s'il en reste").click()
+    a.wait(400)
+    pg.locator(".sheet [role=radio]", has_text="Gardé pour le mois suivant").click()
+    a.wait(400)
     check(a.js("return !!D.A().bud[arg].carry;", lid), "report non activé")
     a.no_errors("réglages du budget")
+    a.js("D.NAV.pop();")
+    a.wait(300)
     a.js("D.NAV.pop();")
     a.wait(300)
     # budget à plusieurs catégories : une ligne par catégorie, chacune avec son montant
@@ -4757,7 +4871,7 @@ def creation_budget_pas_a_pas(br, url):
     check(pg.locator(".wz .qk-amt").count() == 2, "un montant par catégorie")
     pg.fill("#wz-b0", "400")
     pg.fill("#wz-b1", "60")
-    wz_chip(a, "Ce qui reste", "Passe au mois suivant")
+    wz_chip(a, "Ce qui reste", "Gardé pour le mois suivant")
     wz_chip(a, "Me prévenir", "100")
     wz_go(a)
     wz_chip(a, "Comptes", "Courant")
