@@ -109,8 +109,8 @@ function HBars({rows, total}) {
 }
 const ACC_FLT = {};
 /* v143 : courbe des 30 prochains jours sur la page d'un compte (canevas « Pécule — aperçu des prévisions sur la page d'un compte ») : solde de chaque jour,
-   à partir d'aujourd'hui, avec les mêmes opérations que Prévisions. En marches et non lissée : une courbe lissée peut passer sous zéro à l'écran sans que le
-   compte y passe. Ligne du zéro toujours visible, passages sous zéro en rouge, point plein à la date choisie dans Prévisions. */
+   à partir d'aujourd'hui, avec les mêmes opérations que Prévisions. Angles arrondis (v145) d'un jour au suivant seulement : entre deux jours, la courbe ne
+   dépasse jamais leurs deux soldes, donc pas de faux passage sous zéro. Ligne du zéro toujours visible, passages sous zéro en rouge, point plein à la date choisie dans Prévisions. */
 const AHEAD = 30;
 const aheadSer = a => { const t = today(), to = addDays(t, AHEAD); return dailySeries([a.id], t, to).filter(p => p[0] >= t); };
 const aheadNeg = ser => { const out = []; let c = null; ser.forEach(([d, v], i) => { if (v < -.004) { if (c) { c.to = d; c.j = i; } else out.push(c = {from: d, to: d, i, j: i}); } else c = null; }); return out; };
@@ -131,14 +131,14 @@ function AheadChart({ser, mark}) {
   const H = 150, T = 14, B = 26, n = ser.length - 1, vals = ser.map(p => p[1]), neg = aheadNeg(ser);
   let mn = Math.min(0, ...vals), mx = Math.max(0, ...vals); if (mx - mn < 1) mx = mn + 1; if (mn < 0) mn -= (mx - mn) * .2;
   const X = i => 6 + i * (W - 12) / n, Y = v => T + (H - T - B) * (1 - (v - mn) / (mx - mn)), y0 = Y(0), f = v => v.toFixed(1);
-  const step = (i, j) => { let d = f(X(i)) + " " + f(Y(vals[i])); for (let k = i + 1; k <= j; k++) if (vals[k] !== vals[k - 1]) d += "L" + f(X(k)) + " " + f(Y(vals[k - 1])) + "L" + f(X(k)) + " " + f(Y(vals[k])); return d + "L" + f(X(Math.min(n, j + (j < n ? 1 : 0)))) + " " + f(Y(vals[j])); };
-  const line = "M" + step(0, n), lo = vals.indexOf(Math.min(...vals)), seg = neg.find(x => lo >= x.i && lo <= x.j), mi = ser.findIndex(p => p[0] === mark);
-  const lx = seg ? (X(lo) + X(Math.min(n, seg.j + 1))) / 2 : X(lo), lab = seg ? fmt0(vals[lo]) : "", half = lab.length * 4 + 2, showD = lx > 100 && lx < W - 72;
+  const line = vals.reduce((d, v, i) => { if (!i) return "M" + f(X(0)) + " " + f(Y(v)); const m = f((X(i - 1) + X(i)) / 2); return d + "C" + m + " " + f(Y(vals[i - 1])) + " " + m + " " + f(Y(v)) + " " + f(X(i)) + " " + f(Y(v)); }, ""), area = line + `L${f(X(n))} ${f(y0)}L${f(X(0))} ${f(y0)}Z`;
+  const lo = vals.indexOf(Math.min(...vals)), seg = neg.find(x => lo >= x.i && lo <= x.j), mi = ser.findIndex(p => p[0] === mark);
+  const lx = seg ? (X(lo) + X(seg.j)) / 2 : X(lo), lab = seg ? fmt0(vals[lo]) : "", half = lab.length * 4 + 2, showD = lx > 100 && lx < W - 72;
   return html`<svg class="chart ahead" viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${"Solde jour après jour, d'aujourd'hui au " + dayShort(ser[n][0]) + ". " + aheadTxt(ser)}>
-    <path class="ah-f" d=${line + `L${f(X(n))} ${f(y0)}L${f(X(0))} ${f(y0)}Z`} />
-    ${neg.map(x => html`<path class="ah-nf" d=${`M${f(X(x.i))} ${f(y0)}L${step(x.i, x.j)}L${f(X(Math.min(n, x.j + 1)))} ${f(y0)}Z`} />`)}
-    <line class="ah-0" x1="0" x2=${W} y1=${f(y0)} y2=${f(y0)} /><path class="ah-l" d=${line} />
-    ${neg.map(x => html`<path class="ah-nl" d=${`M${f(X(x.i))} ${f(y0)}L${step(x.i, x.j)}${x.j < n ? `L${f(X(x.j + 1))} ${f(y0)}` : ""}`} />`)}
+    <defs><clipPath id="ah-up"><rect x="0" y="0" width=${W} height=${f(y0)} /></clipPath><clipPath id="ah-dn"><rect x="0" y=${f(y0)} width=${W} height=${H} /></clipPath></defs>
+    <path class="ah-f" d=${area} clip-path="url(#ah-up)" />${neg.length > 0 && html`<path class="ah-nf" d=${area} clip-path="url(#ah-dn)" />`}
+    <line class="ah-0" x1="0" x2=${W} y1=${f(y0)} y2=${f(y0)} /><path class="ah-l" d=${line} clip-path=${neg.length ? "url(#ah-up)" : null} />
+    ${neg.length > 0 && html`<path class="ah-nl" d=${line} clip-path="url(#ah-dn)" />`}
     ${lab && html`<text class="ah-nt" x=${f(Math.min(W - half, Math.max(half, lx)))} y=${f(Y(vals[lo]) + 17)} text-anchor="middle">${lab}</text>`}
     <circle class="ah-t" cx=${f(X(0))} cy=${f(Y(vals[0]))} r="5" />${mi >= 0 && html`<circle class="ah-m" cx=${f(X(mi))} cy=${f(Y(vals[mi]))} r="5" />`}
     <text class="ah-d on" x="0" y=${H - 5}>aujourd'hui</text>${showD && html`<text class="ah-d" x=${f(lx)} y=${H - 5} text-anchor="middle">${dayShort(ser[lo][0])}</text>`}<text class="ah-d" x=${W} y=${H - 5} text-anchor="end">${dayShort(ser[n][0])}</text>

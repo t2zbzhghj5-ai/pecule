@@ -3468,6 +3468,10 @@ def page_compte_30_jours(br, url):
     txt = norm(hero.inner_text())
     check("Les 30 prochains jours" in txt and "Sous zéro du " in txt and hero.locator(".ah-nl").count() == 1 and "40 €" in norm(hero.locator(".ah-nt").text_content()), "passage sous zéro mal affiché : %r" % txt)
     pg.screenshot(path=os.path.join(OUT, "compte-30-jours-zero.png"))
+    # v145 : courbe arrondie, jamais au-delà des soldes des deux jours voisins (pas de faux passage sous zéro)
+    ys = a.js("""const p = document.querySelector('.ah-l'), L = p.getTotalLength(), z = +document.querySelector('.ah-0').getAttribute('y1'), x9 = 6 + 8 * (p.ownerSVGElement.viewBox.baseVal.width - 12) / 30;
+      let bad = 0; for (let i = 0; i <= 600; i++) { const q = p.getPointAtLength(L * i / 600); if (q.x < x9 && q.y > z) bad++; } return [bad, p.getAttribute('d').includes('C')];""")
+    check(ys == [0, True], "courbe arrondie : faux passage sous zéro : %s" % ys)
     a.js("return D.Store.put({...D.A().tx.t30a, amount: -60, splits: [{amount: -60, cat: null}]});"); a.wait(400)
     txt = norm(hero.inner_text())
     check("Au plus bas : 40 € le " in txt and hero.locator(".ah-nl").count() == 0, "point le plus bas : %r" % txt)
