@@ -48,9 +48,10 @@ function calc(str) {
 /* ============ Stockage synchronisé ============ */
 const STANDALONE = true; /* version hébergée hors de Claude : données sur cet appareil uniquement */
 /* Numéro de version : le même que CACHE dans sw.js (pecule-vNN), à augmenter ensemble à chaque mise à jour */
-const APP_VERSION = 143;
+const APP_VERSION = 144;
 /* Nouveautés montrées une fois après une mise à jour (quelques mots, du point de vue de l'utilisateur) */
 const NEWS = {
+  144: ["Mode sombre en noir profond : le fond est un vrai noir et les cartes un gris très foncé. Les couleurs de tes comptes et de tes budgets ne changent pas, le mode clair non plus."],
   143: ["Page d'un compte : la courbe montre maintenant ton solde jour après jour sur les 30 prochains jours. La ligne du zéro est toujours visible, et ce qui passe dessous est en rouge avec ses dates.", "Touche la courbe pour ouvrir les prévisions de ce compte."],
   142: ["Budgets : tous les réglages d'un budget sont sur une seule page, en questions simples (Combien ? Pour quoi ? Quand ? Et s'il en reste ? Me prévenir ?). Touche une réponse pour la changer.", "« Quand ? » : tu choisis un mois, et le budget va du 1er au dernier jour. Tes budgets gardent leurs montants et leurs dates.", "L'alerte à 80 ou 100 % peut maintenant se changer après la création du budget."],
   141: ["Accueil : le cercle d'un compte d'épargne montre de nouveau ce qu'il restera à la date de ton choix, virements prévus compris. Touche « jusqu'au … » pour changer le jour."],

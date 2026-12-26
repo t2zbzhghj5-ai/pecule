@@ -12,18 +12,18 @@
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#13141D; --surface:#191A26; --card:#1E2030; --surface2:#262839; --ink:#F2F3F8; --muted:#A3A7BD; --line:#2A2C3E;
-    --accent:#F2F3F8; --onacc:#13141D; --accent2:#8FDDB6; --hero:#2A2346; --hero2:#3A2F66; --hero-ink:#FFF1C2; --hero-muted:#FFDF7A; --sun:#FFD25E;
-    --pos:#8FDDB6; --neg:#FF9FB5; --warn:#FFB98F; --low:#FFB98F; --shadow:none; --bmix:100%; --track:rgba(255,255,255,.14); --segon:#2E3044;
+    --bg:#000000; --surface:#101012; --card:#161618; --surface2:#232326; --ink:#F5F5F7; --muted:#A1A1A8; --line:#2A2A2E;
+    --accent:#F5F5F7; --onacc:#000000; --accent2:#8FDDB6; --hero:#2A2346; --hero2:#3A2F66; --hero-ink:#FFF1C2; --hero-muted:#FFDF7A; --sun:#FFD25E;
+    --pos:#8FDDB6; --neg:#FF9FB5; --warn:#FFB98F; --low:#FFB98F; --shadow:none; --bmix:100%; --track:rgba(255,255,255,.14); --segon:#2F2F33;
     --p-butter:#3A3115; --pi-butter:#FFDF7A; --pn-butter:#FFF1C2; --p-sky:#1B2A44; --pi-sky:#9EC2FF; --p-lilac:#2A2346; --pi-lilac:#C4B3FF;
     --p-peach:#3C2517; --pi-peach:#FFB98F; --p-mint:#163427; --pi-mint:#8FDDB6; --p-rose:#3E1C26; --pi-rose:#FF9FB5; --pv-bar:#6E5C24; --pv-neg:#FF7A98; --aov:rgba(255,255,255,.08); --aov2:rgba(255,255,255,.06);
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#13141D; --surface:#191A26; --card:#1E2030; --surface2:#262839; --ink:#F2F3F8; --muted:#A3A7BD; --line:#2A2C3E;
-  --accent:#F2F3F8; --onacc:#13141D; --accent2:#8FDDB6; --hero:#2A2346; --hero2:#3A2F66; --hero-ink:#FFF1C2; --hero-muted:#FFDF7A; --sun:#FFD25E;
-  --pos:#8FDDB6; --neg:#FF9FB5; --warn:#FFB98F; --low:#FFB98F; --shadow:none; --bmix:100%; --track:rgba(255,255,255,.14); --segon:#2E3044;
+  --bg:#000000; --surface:#101012; --card:#161618; --surface2:#232326; --ink:#F5F5F7; --muted:#A1A1A8; --line:#2A2A2E;
+  --accent:#F5F5F7; --onacc:#000000; --accent2:#8FDDB6; --hero:#2A2346; --hero2:#3A2F66; --hero-ink:#FFF1C2; --hero-muted:#FFDF7A; --sun:#FFD25E;
+  --pos:#8FDDB6; --neg:#FF9FB5; --warn:#FFB98F; --low:#FFB98F; --shadow:none; --bmix:100%; --track:rgba(255,255,255,.14); --segon:#2F2F33;
   --p-butter:#3A3115; --pi-butter:#FFDF7A; --pn-butter:#FFF1C2; --p-sky:#1B2A44; --pi-sky:#9EC2FF; --p-lilac:#2A2346; --pi-lilac:#C4B3FF;
   --p-peach:#3C2517; --pi-peach:#FFB98F; --p-mint:#163427; --pi-mint:#8FDDB6; --p-rose:#3E1C26; --pi-rose:#FF9FB5; --pv-bar:#6E5C24; --pv-neg:#FF7A98; --aov:rgba(255,255,255,.08); --aov2:rgba(255,255,255,.06);
   color-scheme:dark;
@@ -106,7 +106,7 @@ button.row:active{background:var(--surface2)}
 .tab.on svg{stroke-width:2.2;background:var(--p-butter);border-radius:15px;padding:4px 16px;box-sizing:content-box;margin:-4px 0}
 .tab-plus{display:flex;justify-content:center}
 .tab-plus button:not(.bub){width:56px;height:56px;margin-top:-24px;border-radius:28px;border:4px solid var(--surface);background:var(--accent);color:var(--onacc);display:flex;align-items:center;justify-content:center}
-.wiz{position:fixed;inset:0 0 var(--vvb, 0px) 0;z-index:20;background:var(--surface);display:flex;justify-content:center}
+.wiz{position:fixed;inset:0 0 var(--vvb, 0px) 0;z-index:20;background:var(--bg);display:flex;justify-content:center}
 .wiz-in{width:100%;max-width:480px;display:flex;flex-direction:column;gap:14px;padding:calc(14px + env(safe-area-inset-top)) 20px calc(18px + env(safe-area-inset-bottom));overflow-y:auto}
 .wiz-q{font-family:var(--display);font-size:28px;font-weight:700;letter-spacing:-0.02em;margin:0;line-height:1.15}
 .wiz-k{font-size:13px;color:var(--muted);font-weight:500}
@@ -868,3 +868,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .ah-f{fill:var(--pi);opacity:.16}.ah-nf{fill:var(--p-rose)}.ah-l{fill:none;stroke:var(--pi);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}.ah-nl{fill:none;stroke:var(--pv-neg);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
 .ah-0{stroke:var(--pi);stroke-width:1.5;stroke-dasharray:3 4}.ah-t{fill:var(--bg);stroke:var(--pi);stroke-width:2.6}.ah-m{fill:var(--ink)}
 .ahero .chart text.ah-d{font-size:13px;fill:var(--pi)}.ahero .chart text.ah-d.on{font-weight:700;fill:var(--ink)}.ahero .chart text.ah-nt{font-size:14px;font-weight:700;fill:var(--neg)}
+
+/* v144 : noir profond : sur un fond noir, un filet marque le haut des fenêtres */
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .sheet{box-shadow:0 0 0 1px var(--line)}}
+:root[data-theme="dark"] .sheet{box-shadow:0 0 0 1px var(--line)}

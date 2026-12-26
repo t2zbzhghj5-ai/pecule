@@ -3490,6 +3490,22 @@ def page_compte_30_jours(br, url):
 
 
 @test
+def mode_sombre_noir(br, url):
+    """v144 : mode sombre en noir profond (fond, saisie, barre d'état du téléphone), cartes en gris neutre ; mode clair inchangé."""
+    a = App(br, url, dark=True)
+    col = lambda v: a.js("return getComputedStyle(document.documentElement).getPropertyValue(arg).trim();", v).upper()
+    check(col("--bg") == "#000000" and a.js("return getComputedStyle(document.body).backgroundColor;") == "rgb(0, 0, 0)", "fond sombre : %s" % col("--bg"))
+    c = col("--card")
+    check(c != "#000000" and abs(int(c[1:3], 16) - int(c[5:7], 16)) <= 4, "carte sombre ni visible ni neutre : %s" % c)
+    metas = a.js("return [...document.querySelectorAll('meta[name=theme-color]')].map(m => m.content.toUpperCase());")
+    check(metas == ["#FFFFFF", "#000000"], "barre d'état : %s" % metas)
+    a.pg.emulate_media(color_scheme="light")
+    a.wait(300)
+    check(col("--bg") == "#FFFFFF" and col("--card") == "#F5F5F8", "mode clair changé : %s, %s" % (col("--bg"), col("--card")))
+    a.close()
+
+
+@test
 def page_compte(br, url):
     """v81 (maquette A « tout sur une page ») : en-tête à la couleur du compte ; À valider, À venir (avec « puis »), Validées ; la loupe ouvre la liste complète ; carte : débit et cycle dans l'en-tête ; joint : partage au prorata ; le + du bas saisit sur le compte ouvert."""
     a = App(br, url)
