@@ -34,7 +34,7 @@ sys.path.insert(0, HERE)
 import fixture_icompta  # noqa: E402
 
 # ---------------------------------------------------------------- serveur (avec accès de test aux calculs)
-HOOK = ('window.__dbg = {A, S, Store, Hist, NAV, SHEET, occurrences, quickParse, balance, amtFor, accList, today, budgets, lineAt, cardNext, cardPending, '
+HOOK = ('window.__dbg = {A, aheadSer, aheadNeg, aheadTxt, accEnd, S, Store, Hist, NAV, SHEET, occurrences, quickParse, balance, amtFor, accList, today, budgets, lineAt, cardNext, cardPending, '
         'halfWanted, halfPartsOf, halfParts, halfName, halfFrom, halfJoint, halfNeedsOk, halfDate, healthChecksAll, dataChecks, lineBudget, lineActual, prOn, prMonth, glanceState, shownBal, cats, catIc, guessIc, baseAmt, envAt, lineAt, lineById, linesOf, setLineAmount, restEndOf, parseBankText, half50, half50Due, half50Msg, healthChecks, hKey, kidsOf, cardNext, runBal, addDays, updCheck, UPD, APP_VERSION, prItems, nextPending, fitViewport, bdgGroups, dueAsks, dueStart, dailySeries, lineMoved, lineMoves, flows, monthBilan, repMonth, repPlanned, immOps, cardSpent30, qkSuggest, SIM, sims, simStale, simResult, simView, withView, simHyps, SIMPG, mainAcc, loanMonthly, prRatio, simSeries, fmt0, addMonths, simPoints, simStopDay, dayShort, dayShort1, fmt, SIMED, ETSI, etsiSet, etsiRow, simKey, prevPoints, lineName, normLine, periodsOf, dueDay, vacSeq, vacNext, datedLine, prMonth, supAt, PR_IDS, ymAdd, lineBudget, accBuckets, halfPlan, prTxMonth};\n')
 
 
@@ -303,7 +303,7 @@ def all_screens(a):
         a.wait(600)
         a.no_errors("onglet %s" % tab)
     views = [{"v": "settings"}, {"v": "sim"}, {"v": "cats"}, {"v": "rules"}, {"v": "people"}, {"v": "data"}, {"v": "prefs"}, {"v": "hidden"}, {"v": "accList"},
-             {"v": "health"}, {"v": "hist"}, {"v": "joint"}, {"v": "close"}, {"v": "acc", "id": ids["acc"]}, {"v": "acc", "id": ids["card"]},
+             {"v": "health"}, {"v": "hist"}, {"v": "joint"}, {"v": "close"}, {"v": "acc", "id": ids["acc"]}, {"v": "prev", "id": ids["acc"]}, {"v": "acc", "id": ids["card"]},
              {"v": "budget", "id": ids["bdg"]}, {"v": "line", "id": ids["line"]}, {"v": "bdgSet", "id": ids["bdg"]}, {"v": "bdgOpt", "id": ids["bdg"]}, {"v": "allTx"}, {"v": "stmts", "id": ids["acc"]},
              {"v": "catTx", "cat": ids["cat"], "k": "2026-11", "months": ["2026-10", "2026-11"]},
              {"v": "repCats"}, {"v": "repMonths"}, {"v": "repMine"}, {"v": "repRanger", "k": "2026-11"}]
@@ -3446,6 +3446,50 @@ def page_compte_mois_par_mois(br, url):
 
 
 @test
+def page_compte_30_jours(br, url):
+    """v143 : page d'un compte, courbe des 30 prochains jours : mêmes montants que Prévisions à la date choisie, passage sous zéro daté et en rouge, point le plus bas sinon, toucher ouvre les Prévisions de ce compte sans changer celui de l'accueil ; ni sur une carte ni sur un prêt."""
+    a = App(br, url)
+    a.import_ic(FICTIF)
+    pg = a.pg
+    norm = lambda s: s.replace("\u202f", " ").replace("\xa0", " ")
+    for n in ["Courant", "Joint", "Livret"]:
+        r = a.js("const x = D.A().acc[arg], s = D.aheadSer(x), [E, v] = D.accEnd(x); return {n: s.length, d0: s[0][0] === D.today(), at: s.find(p => p[0] === E)?.[1], v};", a.acc_id(n))
+        check(r["n"] == 31 and r["d0"], "%s : 30 jours à partir d'aujourd'hui attendus : %s" % (n, r))
+        check(r["at"] is None or near(r["at"], r["v"]), "%s : la courbe ne passe pas par le montant de la date choisie : %s" % (n, r))
+    # compte neuf : 100 €, −140 € dans 9 jours, +200 € dans 13 jours
+    a.js("""const t = D.today(); return D.Store.bulk([['put', {k: 'acc', id: 'ac30', name: 'Test 30', type: 'courant', initial: 100, order: 90, color: '#2F6FED'}],
+      ['put', {k: 'tx', id: 't30a', account: 'ac30', date: D.addDays(t, 9), name: 'Gros achat', amount: -140, splits: [{amount: -140, cat: null}], st: 'prevue'}],
+      ['put', {k: 'tx', id: 't30b', account: 'ac30', date: D.addDays(t, 13), name: 'Rentrée', amount: 200, splits: [{amount: 200, cat: null}], st: 'prevue'}]]);"""); a.wait(400)
+    main0 = a.js("return D.mainAcc();")
+    a.js("D.NAV.push({v: 'acc', id: 'ac30'})"); a.wait(600)
+    hero = pg.locator("section.acc-hero")
+    neg = a.js("return D.aheadNeg(D.aheadSer(D.A().acc.ac30)).map(x => [x.from, x.to]);")
+    check(neg == [a.js("return [D.addDays(D.today(), 9), D.addDays(D.today(), 12)];")], "jours sous zéro : %s" % neg)
+    txt = norm(hero.inner_text())
+    check("Les 30 prochains jours" in txt and "Sous zéro du " in txt and hero.locator(".ah-nl").count() == 1 and "40 €" in norm(hero.locator(".ah-nt").text_content()), "passage sous zéro mal affiché : %r" % txt)
+    pg.screenshot(path=os.path.join(OUT, "compte-30-jours-zero.png"))
+    a.js("return D.Store.put({...D.A().tx.t30a, amount: -60, splits: [{amount: -60, cat: null}]});"); a.wait(400)
+    txt = norm(hero.inner_text())
+    check("Au plus bas : 40 € le " in txt and hero.locator(".ah-nl").count() == 0, "point le plus bas : %r" % txt)
+    # plusieurs passages, puis sous zéro jusqu'au bout, puis aucun mouvement
+    say = lambda vs: a.js("return D.aheadTxt(arg.map((v, i) => [D.addDays('2026-11-11', i), v]));", vs)
+    check(norm(say([10, -5, 10, -5, -5, 10])) == "Sous zéro 3 jours, d'abord le 12 nov.", "plusieurs passages : %s" % say([10, -5, 10, -5, -5, 10]))
+    check(norm(say([10, 10, -5, -5])) == "Sous zéro à partir du 13 nov.", "sous zéro jusqu'au bout : %s" % say([10, 10, -5, -5]))
+    check(norm(say([-5, -5, 10])) == "Sous zéro jusqu'au 12 nov.", "déjà sous zéro : %s" % say([-5, -5, 10]))
+    check(say([10, 10, 10]).startswith("Aucun mouvement"), "aucun mouvement : %s" % say([10, 10, 10]))
+    # toucher la courbe : Prévisions de ce compte, retour possible, accueil inchangé
+    hero.locator(".ah-b").click(); a.wait(600)
+    check("Prévisions" in pg.inner_text("main") and "Test 30" in pg.inner_text("header"), "Prévisions du compte non ouvertes : %s" % pg.inner_text("header"))
+    pg.locator('header [aria-label="Retour"]').click(); a.wait(500)
+    check(pg.locator("section.acc-hero .ah-b").count() == 1 and a.js("return D.mainAcc();") == main0, "retour, ou compte de l'accueil changé")
+    for n in ["Carte Joint", "Prêt"]:
+        a.js("D.NAV.push({v: 'acc', id: arg})", a.acc_id(n)); a.wait(500)
+        check(pg.locator("section.acc-hero .ah-b").count() == 0, "courbe affichée sur %s" % n)
+    a.no_errors("courbe des 30 jours")
+    a.close()
+
+
+@test
 def page_compte(br, url):
     """v81 (maquette A « tout sur une page ») : en-tête à la couleur du compte ; À valider, À venir (avec « puis »), Validées ; la loupe ouvre la liste complète ; carte : débit et cycle dans l'en-tête ; joint : partage au prorata ; le + du bas saisit sur le compte ouvert."""
     a = App(br, url)
@@ -3457,7 +3501,7 @@ def page_compte(br, url):
     a.wait(600)
     check(pg.locator(".seg", has_text="Tableau de bord").count() == 0, "les onglets sont encore là")
     hero = pg.locator("section.acc-hero")
-    check(" p-" in " " + hero.get_attribute("class") and "Solde validé" in hero.inner_text() and "Après le prévu, au" in norm(hero.inner_text()), "en-tête : %r" % hero.inner_text())
+    check(" p-" in " " + hero.get_attribute("class") and "Solde validé" in hero.inner_text() and "Il te restera" in norm(hero.inner_text()), "en-tête : %r" % hero.inner_text())
     heads = pg.locator("main .sec-h h2").all_inner_texts()
     check(heads[:3] == ["À valider", "À venir", "Validées"], "sections : %s" % heads)
     up = pg.locator("main section", has=pg.locator("h2", has_text="À venir")).locator(".row")

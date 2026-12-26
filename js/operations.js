@@ -108,6 +108,42 @@ function HBars({rows, total}) {
   </button>`)}</div>`;
 }
 const ACC_FLT = {};
+/* v143 : courbe des 30 prochains jours sur la page d'un compte (canevas « Pécule — aperçu des prévisions sur la page d'un compte ») : solde de chaque jour,
+   à partir d'aujourd'hui, avec les mêmes opérations que Prévisions. En marches et non lissée : une courbe lissée peut passer sous zéro à l'écran sans que le
+   compte y passe. Ligne du zéro toujours visible, passages sous zéro en rouge, point plein à la date choisie dans Prévisions. */
+const AHEAD = 30;
+const aheadSer = a => { const t = today(), to = addDays(t, AHEAD); return dailySeries([a.id], t, to).filter(p => p[0] >= t); };
+const aheadNeg = ser => { const out = []; let c = null; ser.forEach(([d, v], i) => { if (v < -.004) { if (c) { c.to = d; c.j = i; } else out.push(c = {from: d, to: d, i, j: i}); } else c = null; }); return out; };
+const duAu = (x, y) => x === y ? "le " + dayShort(x) : "du " + (x.slice(0, 7) === y.slice(0, 7) ? (Number(x.slice(8)) === 1 ? "1er" : Number(x.slice(8))) : dayShort(x)) + " au " + dayShort(y);
+function aheadTxt(ser) {
+  const t = ser[0][0], end = ser[ser.length - 1][0], neg = aheadNeg(ser), vals = ser.map(p => p[1]), mn = Math.min(...vals);
+  if (neg.length) { const n = neg[0], days = neg.reduce((s, x) => s + x.j - x.i + 1, 0);
+    if (neg.length > 1) return "Sous zéro " + days + " jours, d'abord " + duAu(n.from, n.to);
+    return "Sous zéro " + (n.from === t && n.to === end ? "pendant ces 30 jours" : n.to === end ? "à partir du " + dayShort(n.from) : n.from === t ? (n.to === t ? "aujourd'hui" : "jusqu'au " + dayShort(n.to)) : duAu(n.from, n.to)); }
+  if (Math.max(...vals) - mn < .005) return "Aucun mouvement prévu d'ici là";
+  const d = ser[vals.indexOf(mn)][0]; return "Au plus bas : " + fmt0(mn) + (d === t ? " aujourd'hui" : " le " + dayShort(d));
+}
+function AheadChart({ser, mark}) {
+  /* largeur du dessin = largeur affichée : les textes gardent leur taille, aussi quand la fenêtre du Mac change */
+  const wOf = () => innerWidth >= 1000 ? 756 : Math.max(280, Math.min(488, innerWidth - 72)), [W, setW] = useState(wOf);
+  useEffect(() => { const f = () => setW(wOf()); addEventListener("resize", f); return () => removeEventListener("resize", f); }, []);
+  if (ser.length < 2) return null;
+  const H = 150, T = 14, B = 26, n = ser.length - 1, vals = ser.map(p => p[1]), neg = aheadNeg(ser);
+  let mn = Math.min(0, ...vals), mx = Math.max(0, ...vals); if (mx - mn < 1) mx = mn + 1; if (mn < 0) mn -= (mx - mn) * .2;
+  const X = i => 6 + i * (W - 12) / n, Y = v => T + (H - T - B) * (1 - (v - mn) / (mx - mn)), y0 = Y(0), f = v => v.toFixed(1);
+  const step = (i, j) => { let d = f(X(i)) + " " + f(Y(vals[i])); for (let k = i + 1; k <= j; k++) if (vals[k] !== vals[k - 1]) d += "L" + f(X(k)) + " " + f(Y(vals[k - 1])) + "L" + f(X(k)) + " " + f(Y(vals[k])); return d + "L" + f(X(Math.min(n, j + (j < n ? 1 : 0)))) + " " + f(Y(vals[j])); };
+  const line = "M" + step(0, n), lo = vals.indexOf(Math.min(...vals)), seg = neg.find(x => lo >= x.i && lo <= x.j), mi = ser.findIndex(p => p[0] === mark);
+  const lx = seg ? (X(lo) + X(Math.min(n, seg.j + 1))) / 2 : X(lo), lab = seg ? fmt0(vals[lo]) : "", half = lab.length * 4 + 2, showD = lx > 100 && lx < W - 72;
+  return html`<svg class="chart ahead" viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${"Solde jour après jour, d'aujourd'hui au " + dayShort(ser[n][0]) + ". " + aheadTxt(ser)}>
+    <path class="ah-f" d=${line + `L${f(X(n))} ${f(y0)}L${f(X(0))} ${f(y0)}Z`} />
+    ${neg.map(x => html`<path class="ah-nf" d=${`M${f(X(x.i))} ${f(y0)}L${step(x.i, x.j)}L${f(X(Math.min(n, x.j + 1)))} ${f(y0)}Z`} />`)}
+    <line class="ah-0" x1="0" x2=${W} y1=${f(y0)} y2=${f(y0)} /><path class="ah-l" d=${line} />
+    ${neg.map(x => html`<path class="ah-nl" d=${`M${f(X(x.i))} ${f(y0)}L${step(x.i, x.j)}${x.j < n ? `L${f(X(x.j + 1))} ${f(y0)}` : ""}`} />`)}
+    ${lab && html`<text class="ah-nt" x=${f(Math.min(W - half, Math.max(half, lx)))} y=${f(Y(vals[lo]) + 17)} text-anchor="middle">${lab}</text>`}
+    <circle class="ah-t" cx=${f(X(0))} cy=${f(Y(vals[0]))} r="5" />${mi >= 0 && html`<circle class="ah-m" cx=${f(X(mi))} cy=${f(Y(vals[mi]))} r="5" />`}
+    <text class="ah-d on" x="0" y=${H - 5}>aujourd'hui</text>${showD && html`<text class="ah-d" x=${f(lx)} y=${H - 5} text-anchor="middle">${dayShort(ser[lo][0])}</text>`}<text class="ah-d" x=${W} y=${H - 5} text-anchor="end">${dayShort(ser[n][0])}</text>
+  </svg>`;
+}
 /* v81 : page d'un compte, maquette A « tout sur une page » (canevas « Pécule — page d'un compte ») : en-tête à la couleur du compte,
    puis « À valider », « À venir » jusqu'à la fin de la période (ou au débit d'une carte), « Validées » ; la loupe ouvre la liste complète (recherche, filtres, sélection) */
 function AccHero({a, nPend}) {
@@ -126,13 +162,16 @@ function AccHero({a, nPend}) {
       <span class="acyc-s">Cycle du ${dayShort1(cs)} au ${dayShort(ce)} · ${left ? "se termine dans " + left + (left > 1 ? " jours" : " jour") : "se termine aujourd'hui"}</span>
       ${prevDebit && html`<span class="acyc-s" style="color:var(--warn)">Le débit du ${dayShort(prevDebit.date)} (${fmt(-prevDebit.amount)}, cycle précédent) attend ta validation.</span>`}</div>`;
   } else if (pret) { const lp = loanPlan(a); if (lp && isFinite(lp.n)) hint = `${lp.n} échéances · fin ${monthShort(ym(lp.end))} ${lp.end.slice(0, 4)}`; }
-  const ser = card || pret ? null : dailySeries([a.id], addDays(t, -45), E);
+  const ser = card || pret ? null : aheadSer(a), sz = ser && aheadNeg(ser).length > 0, inR = !!ser && E <= ser[ser.length - 1][0];
   return html`<section class=${"hero acc-hero ahero p-" + accFam(a)}>
     <div class="cap">${pret ? "Capital restant dû" : "Solde validé"}</div>
     <div class="big">${fmt(pret ? -b : b)}</div>
-    ${!card && !pret ? html`<div class=${"hint" + (eomBal < 0 ? " bad" : "")}>Après le prévu, <span style="white-space:nowrap">au ${dayShort(E)} : <b>${fmt(eomBal)}</b></span>${low ? " · sous l'alerte" : ""}</div>` : hint && html`<div class="hint">${hint}</div>`}
+    ${!card && !pret ? html`<button type="button" class="ah-b" aria-label=${"Ouvrir les prévisions de " + a.name} onClick=${() => NAV.push({v: "prev", id: a.id})}>
+      <span class=${"ah-h" + (eomBal < 0 ? " bad" : "")}>${inR && html`<i aria-hidden="true"></i>`}<span class="grow">Il te restera <b>${fmt(eomBal)}</b> <span style="white-space:nowrap">le ${dayShort(E)}</span>${low ? " · sous l'alerte" : ""}</span><span aria-hidden="true" style="font-size:20px;line-height:1">›</span></span>
+      <span class="ah-c">Les 30 prochains jours</span>
+      <${AheadChart} ser=${ser} mark=${E} />
+      <span class=${"ah-s" + (sz ? " bad" : "")}>${aheadTxt(ser)}</span></button>` : hint && html`<div class="hint">${hint}</div>`}
     ${box}
-    ${ser && html`<${AreaChart} series=${ser} split=${t} col="var(--pi)" h=${74} />`}
   </section>`;
 }
 /* Ce que montre la page : à valider (avant aujourd'hui), à venir (jusqu'à la fin de la période, ou jusqu'au débit pour une carte), validées de la période */

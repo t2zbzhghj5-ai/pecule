@@ -1335,9 +1335,11 @@ function prevPoints(aa, N) {
   return {out, now: byD[t] ?? null, ser: ser.filter(p => p[0] >= t)};
 }
 /* Prévisions : restant en fin de période, sur 12 mois, en barres */
-function Previsions() {
+/* acc : ouvert depuis la page d'un compte (v143) ; le compte affiché ici ne change alors pas celui de l'accueil */
+function Previsions({acc} = {}) {
+  const [cur, setCur] = useState(acc || null);
   const hy = useEtsi(); SIMED.get = () => ETSI.h; SIMED.set = etsiSet;
-  const id = mainAcc(), a = id && A().acc[id], t = today(), N = [12, 24, 36].includes(S().prevSpan) ? S().prevSpan : 12, step = N / 12, gap = N > 12 ? 2 : 5;
+  const id = (cur && A().acc[cur] ? cur : null) || mainAcc(), a = id && A().acc[id], t = today(), N = [12, 24, 36].includes(S().prevSpan) ? S().prevSpan : 12, step = N / 12, gap = N > 12 ? 2 : 5;
   /* v113 : avec des changements « Et si… », les barres sont calculées dans la vue simulée ; ta compta reste en pointillés */
   const rv = !a || a.type === "pret" ? {out: [], now: null} : prevPoints(a, N), on = hy.length > 0 && rv.out.length > 0;
   const pv = on ? withView(simView(hy), simKey(hy), () => prevPoints(a, N)) : rv, pts = pv.out, rpts = on ? rv.out : [];
@@ -1356,7 +1358,7 @@ function Previsions() {
   const neg = pts.filter(p => p[1] < 0), last = pts[pts.length - 1];
   const dEnd = pts.length ? Number(pts[0][0].slice(8)) : 0, monthEnd = pts.length > 0 && pts.every(p => p[0] === eom(ym(p[0])));
   const sub = monthEnd ? "Ce qu'il te restera à chaque fin de mois" : "Ce qu'il te restera chaque " + (dEnd === 1 ? "1er" : dEnd) + " du mois";
-  return html`<header class="top" style="align-items:center"><${AccPill} tint /></header>
+  return html`<header class="top" style="align-items:center">${acc && html`<button class="ibtn" aria-label="Retour" onClick=${() => NAV.pop()}><${Ic} n="back" /></button>`}${acc ? html`<${AccPill} tint cur=${id} onPick=${x => { setSel(0); setCur(x); }} />` : html`<${AccPill} tint />`}</header>
   <main class="scr wide" style="gap:14px">
     <div style="padding:0 4px"><h1 style="margin:4px 0 2px;font-family:var(--display);font-size:28px;font-weight:700;letter-spacing:-0.02em">Prévisions</h1><div class="muted" style="font-size:14px">${pts.length ? sub : "Ce qu'il te restera, période après période"}</div></div>
     ${on && html`<div class="etsiband p-mint" role="status"><span class="grow" style="min-width:0"><b>✨ Et si… · ${hy.length} changement${hy.length > 1 ? "s" : ""}</b><span>Ta compta ne bouge pas</span></span><button onClick=${() => etsiSet(() => [])}>Ma compta</button></div>`}

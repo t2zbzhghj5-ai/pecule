@@ -68,6 +68,7 @@ function SheetHost({s, close}) {
 }
 function View({v}) {
   switch (v.v) {
+    case "prev": return html`<${Previsions} key=${v.id} acc=${v.id} />`;
     case "acc": return html`<${AccountView} id=${v.id} />`;
     case "settings": return html`<${Settings} />`;
     case "sim": return html`<${SimPage} />`;

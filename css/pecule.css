@@ -859,3 +859,12 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .mg-m{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.mg-m button{min-height:44px;border:0;border-radius:14px;background:none;color:inherit;font:inherit;font-weight:600}.mg-m button.on{background:var(--pi);color:var(--pb)}.mg-m button:disabled{opacity:.4}
 .bo-col{width:44px;height:44px;padding:0;border:2px solid transparent;border-radius:50%;background:none;display:grid;place-items:center}.bo-col i{width:32px;height:32px;border-radius:50%}.bo-col[aria-pressed=true]{border-color:var(--ink)}
 .setcard .toggle{background:none}
+
+/* v143 : courbe des 30 prochains jours (page d'un compte) */
+.ah-b{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:12px;padding:0;border:0;background:none;color:var(--pi);font:inherit;text-align:left}
+.ah-h{display:flex;align-items:center;gap:8px;font-size:16px}.ah-h i{width:10px;height:10px;border-radius:50%;background:var(--ink);flex:none}.ah-h b{color:var(--ink);white-space:nowrap}.ah-h.bad b{color:var(--neg)}
+.ah-c{font-size:14px;font-weight:600}.ah-s{font-size:15px;font-weight:600}.ah-s.bad{color:var(--neg)}
+.hero .chart.ahead{margin:0;display:block;width:100%;height:auto}
+.ah-f{fill:var(--pi);opacity:.16}.ah-nf{fill:var(--p-rose)}.ah-l{fill:none;stroke:var(--pi);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}.ah-nl{fill:none;stroke:var(--pv-neg);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.ah-0{stroke:var(--pi);stroke-width:1.5;stroke-dasharray:3 4}.ah-t{fill:var(--bg);stroke:var(--pi);stroke-width:2.6}.ah-m{fill:var(--ink)}
+.ahero .chart text.ah-d{font-size:13px;fill:var(--pi)}.ahero .chart text.ah-d.on{font-weight:700;fill:var(--ink)}.ahero .chart text.ah-nt{font-size:14px;font-weight:700;fill:var(--neg)}
